@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "syscore_power:item/spring_trip_actuator"
+  }
+}

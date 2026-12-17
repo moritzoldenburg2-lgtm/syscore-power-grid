@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "syscore_power:lithium_electrolyte",
+    "syscore_power:lithium_electrolyte_flowing"
+  ]
+}

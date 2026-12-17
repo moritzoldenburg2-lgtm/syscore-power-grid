@@ -1,0 +1,34 @@
+package de.mts.syscore.power;
+
+import de.mts.syscore.power.core.lockout.PowerGridLockouts;
+import de.mts.syscore.power.platform.PowerCableBootstrap;
+import de.mts.syscore.power.registry.PowerBlocks;
+import de.mts.syscore.power.registry.PowerCreativeTabs;
+import de.mts.syscore.power.registry.PowerFluids;
+import de.mts.syscore.power.registry.PowerGridToolActions;
+import de.mts.syscore.power.registry.PowerItems;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+
+/** Entry point of SysCore: Power &amp; Grid (Phase 1: content foundation). */
+@Mod(SysCorePowerConstants.MOD_ID)
+public final class SysCorePowerMod {
+
+    public SysCorePowerMod(IEventBus modEventBus) {
+        PowerGridLockouts.bootstrap();
+        PowerGridToolActions.bootstrap();
+
+        PowerBlocks.BLOCKS.register(modEventBus);
+        PowerItems.ITEMS.register(modEventBus);
+        PowerFluids.FLUID_TYPES.register(modEventBus);
+        PowerFluids.FLUIDS.register(modEventBus);
+        PowerCreativeTabs.TABS.register(modEventBus);
+
+        modEventBus.addListener(this::onCommonSetup);
+    }
+
+    private void onCommonSetup(FMLCommonSetupEvent event) {
+        event.enqueueWork(PowerCableBootstrap::registerCables);
+    }
+}

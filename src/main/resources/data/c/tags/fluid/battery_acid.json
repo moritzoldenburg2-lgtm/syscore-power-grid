@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "syscore_power:battery_acid",
+    "syscore_power:battery_acid_flowing"
+  ]
+}

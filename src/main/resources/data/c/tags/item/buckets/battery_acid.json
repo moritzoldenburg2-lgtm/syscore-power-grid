@@ -1,0 +1,6 @@
+{
+  "replace": false,
+  "values": [
+    "syscore_power:battery_acid_bucket"
+  ]
+}

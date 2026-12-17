@@ -1,0 +1,80 @@
+#Per-ore, mineral deposit, and rubber tree world generation toggles for Modpack integration.
+[worldgen]
+	#Enable world generation for native silver ore veins.
+	silver = true
+	#Enable world generation for native bismuth ore veins.
+	bismuth = true
+	#Enable world generation for native antimony ore veins.
+	antimony = true
+	#Enable world generation for native platinum ore veins.
+	platinum = true
+	#Enable world generation for native osmium ore veins.
+	osmium = true
+	#Enable world generation for native graphite ore veins.
+	graphite = true
+	#Enable world generation for native sulfur ore veins.
+	sulfur = true
+	#Enable world generation for bauxite deposits.
+	bauxite = true
+	#Enable world generation for cassiterite deposits.
+	cassiterite = true
+	#Enable world generation for galena deposits.
+	galena = true
+	#Enable world generation for sphalerite deposits.
+	sphalerite = true
+	#Enable world generation for pentlandite deposits.
+	pentlandite = true
+	#Enable world generation for ilmenite deposits.
+	ilmenite = true
+	#Enable world generation for chromite deposits.
+	chromite = true
+	#Enable world generation for cinnabar deposits.
+	cinnabar = true
+	#Enable world generation for fluorite deposits.
+	fluorite = true
+	#Enable world generation for monazite deposits.
+	monazite = true
+	#Enable world generation for wolframite deposits.
+	wolframite = true
+	#Enable world generation for coltan deposits.
+	coltan = true
+	#Enable world generation for uraninite deposits.
+	uraninite = true
+	#Enable world generation for evaporite deposits.
+	evaporite = true
+	#Enable world generation for Rubber Trees in forest, jungle, and swamp biomes.
+	rubber_tree = true
+
+#Global machine energy, processing speed, and generator output multipliers.
+[balance]
+	#Multiplier applied to machine processing energy consumption (0.1 .. 10.0).
+	# Default: 1.0
+	# Range: 0.1 ~ 10.0
+	machineEnergyMultiplier = 1.0
+	#Multiplier applied to machine processing duration in ticks (0.1 .. 10.0).
+	# Default: 1.0
+	# Range: 0.1 ~ 10.0
+	machineTimeMultiplier = 1.0
+	#Multiplier applied to Coal Alternator 230V AC rated current and power output (0.25 .. 5.0).
+	# Default: 1.0
+	# Range: 0.25 ~ 5.0
+	generatorPowerMultiplier = 1.0
+	#Require Arc Smelter / Induction Smelter instead of Blast Furnace for refractory metals.
+	requireArcFurnaceForRefractories = true
+
+#Feature flags and cross-mod FE <-> 230V AC conversion parameters.
+[features]
+	#Enable the Bidirectional FE <-> 230V AC Inverter block and crafting recipe.
+	enableFeInverter = true
+	#Conversion ratio in Forge Energy (FE) per Watt-tick (1 .. 100).
+	# Default: 4
+	# Range: 1 ~ 100
+	fePerWattTick = 4
+	#Fixed energy loss percentage when converting between FE and 230V AC (0 .. 50).
+	# Default: 15
+	# Range: 0 ~ 50
+	inverterConversionLossPercent = 15
+	#Enable active survival hazard effects (water-reactive, radioactive, corrosive, cryogenic).
+	enableHazardEffects = true
+	#Automatically give new players a SysCore Technical Manual on first world join.
+	giveManualOnFirstJoin = true

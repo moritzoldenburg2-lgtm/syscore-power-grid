@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "syscore_power:block/molten_electrical_steel_block"
+    }
+  }
+}

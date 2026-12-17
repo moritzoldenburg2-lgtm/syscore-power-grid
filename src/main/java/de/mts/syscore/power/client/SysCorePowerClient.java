@@ -1,0 +1,59 @@
+package de.mts.syscore.power.client;
+
+import de.mts.syscore.power.SysCorePowerConstants;
+import de.mts.syscore.power.registry.PowerFluids;
+import net.minecraft.client.Camera;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.block.FluidModel;
+import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.resources.Identifier;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.RegisterFluidModelsEvent;
+import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
+import net.neoforged.neoforge.client.fluid.FluidTintSources;
+import org.joml.Vector4f;
+
+/** Client entry point: fluid models and fog tint for the add-on fluids. */
+@Mod(value = SysCorePowerConstants.MOD_ID, dist = Dist.CLIENT)
+public final class SysCorePowerClient {
+
+    public SysCorePowerClient(IEventBus modEventBus) {
+        modEventBus.addListener(this::onRegisterFluidModels);
+        modEventBus.addListener(this::onRegisterClientExtensions);
+    }
+
+    private void onRegisterFluidModels(RegisterFluidModelsEvent event) {
+        Material waterStill = new Material(Identifier.withDefaultNamespace("block/water_still"));
+        Material waterFlow = new Material(Identifier.withDefaultNamespace("block/water_flow"));
+        Material moltenStill = new Material(Identifier.fromNamespaceAndPath("syscore", "block/molten_still"));
+        Material moltenFlow = new Material(Identifier.fromNamespaceAndPath("syscore", "block/molten_flow"));
+        for (PowerFluids.Entry entry : PowerFluids.entries().values()) {
+            int argb = 0xFF000000 | entry.spec().baseRgb();
+            boolean molten = entry.spec().molten();
+            FluidModel.Unbaked model = new FluidModel.Unbaked(
+                    molten ? moltenStill : waterStill,
+                    molten ? moltenFlow : waterFlow,
+                    null,
+                    FluidTintSources.constant(argb));
+            event.register(model, entry.source(), entry.flowing());
+        }
+    }
+
+    private void onRegisterClientExtensions(RegisterClientExtensionsEvent event) {
+        for (PowerFluids.Entry entry : PowerFluids.entries().values()) {
+            final float r = ((entry.spec().baseRgb() >> 16) & 0xFF) / 255.0f;
+            final float g = ((entry.spec().baseRgb() >> 8) & 0xFF) / 255.0f;
+            final float b = (entry.spec().baseRgb() & 0xFF) / 255.0f;
+            event.registerFluidType(new IClientFluidTypeExtensions() {
+                @Override
+                public void modifyFogColor(Camera camera, float partialTick, ClientLevel level, int renderDistance,
+                                           float darkenWorldAmount, Vector4f fluidFogColor) {
+                    fluidFogColor.set(r, g, b, 1.0f);
+                }
+            }, entry.fluidType());
+        }
+    }
+}

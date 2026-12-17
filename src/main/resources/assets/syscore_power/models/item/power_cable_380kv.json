@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "syscore_power:item/power_cable_380kv"
+  }
+}

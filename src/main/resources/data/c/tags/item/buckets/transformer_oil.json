@@ -1,0 +1,6 @@
+{
+  "replace": false,
+  "values": [
+    "syscore_power:transformer_oil_bucket"
+  ]
+}

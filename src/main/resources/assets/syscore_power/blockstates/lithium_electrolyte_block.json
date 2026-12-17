@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "syscore_power:block/lithium_electrolyte_block"
+    }
+  }
+}

@@ -1,0 +1,61 @@
+license="${mod_license}"
+issueTrackerURL="https://github.com/moritzoldenburg2-lgtm/syscore-power-grid/issues"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+displayURL="https://github.com/moritzoldenburg2-lgtm/syscore-power-grid"
+authors="SysCore Team"
+description='''
+SysCore: Power & Grid - satellite add-on for SysCore Core. Medium- and high-voltage grid levels (600 V to 380 kV), transformers, protection, storage and renewable generation, built strictly on the stable de.mts.syscore.api.* contract.
+'''
+
+[[dependencies.${mod_id}]]
+    modId="neoforge"
+    type="required"
+    versionRange="[${neo_version},)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="syscore"
+    type="required"
+    versionRange="[${syscore_core_version},)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="jade"
+    type="optional"
+    versionRange="[0,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="jei"
+    type="optional"
+    versionRange="[0,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="emi"
+    type="optional"
+    versionRange="[0,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="curios"
+    type="optional"
+    versionRange="[0,)"
+    ordering="NONE"
+    side="BOTH"

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "syscore_power:item/solar_cell_matrix_t2"
+  }
+}

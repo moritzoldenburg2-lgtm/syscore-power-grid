@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "syscore_power:transformer_oil",
+    "syscore_power:transformer_oil_flowing"
+  ]
+}

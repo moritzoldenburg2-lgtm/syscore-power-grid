@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "syscore_power:block/battery_acid_block"
+    }
+  }
+}

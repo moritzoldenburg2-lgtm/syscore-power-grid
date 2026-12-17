@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "syscore_power:molten_electrical_steel",
+    "syscore_power:molten_electrical_steel_flowing"
+  ]
+}

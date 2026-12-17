@@ -1,0 +1,6 @@
+{
+  "replace": false,
+  "values": [
+    "syscore_power:nbti_superconductor_coil"
+  ]
+}

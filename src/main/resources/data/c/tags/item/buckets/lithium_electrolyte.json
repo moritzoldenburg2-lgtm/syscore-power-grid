@@ -1,0 +1,6 @@
+{
+  "replace": false,
+  "values": [
+    "syscore_power:lithium_electrolyte_bucket"
+  ]
+}

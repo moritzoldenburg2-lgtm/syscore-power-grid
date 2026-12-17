@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "syscore_power:item/junction_box_mv"
+  }
+}

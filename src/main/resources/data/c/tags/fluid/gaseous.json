@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "syscore_power:sf6_gas",
+    "syscore_power:sf6_gas_flowing"
+  ]
+}

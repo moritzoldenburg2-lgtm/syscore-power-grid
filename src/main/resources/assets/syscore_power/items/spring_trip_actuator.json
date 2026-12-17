@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "syscore_power:item/spring_trip_actuator"
+  }
+}
