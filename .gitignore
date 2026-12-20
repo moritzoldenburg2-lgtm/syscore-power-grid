@@ -16,3 +16,6 @@ crash-reports/
 __pycache__/
 *.pyc
 _deps/
+
+mcjar/
+*.class

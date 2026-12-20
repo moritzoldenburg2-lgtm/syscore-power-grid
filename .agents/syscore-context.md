@@ -1,25 +1,29 @@
-# SysCore Ecosystem Context (Verbindliche Architektur & Abhaengigkeiten)
+# SysCore Ecosystem Context (Verbindliche Architektur & NeoForge-26.1.2-Regeln)
 
 ## 1. Plattform & Toolchain
-- Zielplattform: Minecraft 26.1.2 / NeoForge 26.1.2.130 / Java 25 (`net.minecraft.resources.Identifier`, MC-26.1.2 `ValueInput`/`ValueOutput` statt altem `CompoundTag`).
-- Gradle-Aufrufe immer mit `--no-daemon --console=plain`.
-- Python-Pillow (`PIL`) ist systemweit installiert -> `python3 tools/generate_assets.py` direkt ausfuehren (kein `/tmp/venv` noetig).
+- Zielplattform: Minecraft 26.1.2 / NeoForge 26.1.2.130 / Java 25 (`net.minecraft.resources.Identifier`, `ValueInput`/`ValueOutput`).
+- Gradle-Aufrufe immer mit `--no-daemon --console=plain`. Python-Pillow (`PIL`) ist systemweit installiert.
+- **Repo-Hygiene:** Entpacke JARs NIEMALS in das Projektverzeichnis (kein `mcjar/`!), sondern ausschliesslich nach `/tmp/` — noch besser: nutze `inspect_java_class(fqcn)` und `inspect_sibling_repo(repo="syscore-core", ...)`.
 
 ## 2. Repo-Beziehung: `syscore-core` <-> `syscore-power-grid`
-- `syscore-power-grid` bezieht `de.mts.syscore:syscore-core` ueber `mavenLocal()` (`~/.m2/repository/de/mts/syscore/syscore-core/`).
-- Das lokale Geschwister-Repository liegt unter `/home/madmin/projects/syscore-core`.
-- Nutze fuer API-Signaturen ZUERST `inspect_java_class(fqcn)` (liest direkt echte Java-Quellen aus `syscore-core` + Projekt + JARs) oder `inspect_sibling_repo(repo="syscore-core", ...)` statt `unzip`/`find`.
-- Wenn eine Abhaengigkeit oder API-Aenderung aus `syscore-core` im lokalen Maven-Cache fehlt oder veraltet ist, rufe `sync_maven_dependency(repo="syscore-core")` auf (fuehrt automatisch `publishToMavenLocal` aus).
+- `syscore-power-grid` bezieht `de.mts.syscore:syscore-core` ueber `mavenLocal()`. Geschwister-Repo: `/home/madmin/projects/syscore-core`.
+- Nutze `sync_maven_dependency(repo="syscore-core")` bei fehlendem/veraltetem Artefakt.
 
-## 3. Harte Architektur- & Design-Grenzen
-- **API-Grenze:** Add-ons (`syscore-power-grid`) importieren aus `syscore-core` AUSSCHLIESSLICH `de.mts.syscore.api.*` (0 Imports aus `de.mts.syscore.platform.*` oder `de.mts.syscore.core.*`).
-- **Kernel-Reinheit:** Alles unter `de.mts.syscore.power.core.*` bleibt zu 100 % frei von `net.minecraft.*` und `net.neoforged.*`.
-- **NeoForge-Fallen vermeiden:**
-  - `RegisterCapabilitiesEvent` und `RegisterMenuScreensEvent` gehoeren auf den **MOD-Bus** (`modEventBus`), nicht auf `NeoForge.EVENT_BUS`.
-  - Keine `DeferredRegister`-Instanz doppelt registrieren; `.get()` nie vor Abschluss der Registrierung aufrufen.
-  - `CustomPacketPayload.Type` immer mit eigenem Namespace (`Identifier.fromNamespaceAndPath("syscore_power", ...)`), nie mit Default-Domain `minecraft`.
-- **Design-System:** Industrial Slate (`#E0A82E` Signatur, keine `#000000`-Outlines mit Alpha > 0, keine Emojis, Zero-BER über BlockStates).
+## 3. Harte Architektur- & Dedicated-Server-Grenzen
+- **API-Grenze:** Add-ons importieren aus `syscore-core` AUSSCHLIESSLICH `de.mts.syscore.api.*` (0 Imports aus `de.mts.syscore.platform.*` oder `de.mts.syscore.core.*`).
+- **Kernel-Reinheit:** `de.mts.syscore.power.core.*` bleibt zu 100 % frei von `net.minecraft.*` und `net.neoforged.*`.
+- **Dedicated-Server-Sicherheit (Dist-Trennung):** Common-/Server-Klassen (`power.platform.*`, `power.registry.*`) duerfen NIEMALS `*.client.*` oder `net.minecraft.client.*` importieren! Client-Sync-Handler ueber einen expliziten Client-Bridge-Callback / Dist-Guard entkoppeln.
 
-## 4. CI / GitHub Actions
-- `.github/workflows/ci.yml` baut vor dem Add-on automatisch `moritzoldenburg2-lgtm/syscore-core` per `publishToMavenLocal` und prueft `tools/generate_assets.py` + `./gradlew clean test build`.
-- Aenderungen an `build.gradle` oder der `syscore-core`-Version muessen mit `.github/workflows/ci.yml` und `release.yml` kompatibel bleiben.
+## 4. NeoForge-26.1.2-Checkliste (Null-Toleranz-Regeln)
+- **EntityBlock:** Jeder Block mit BlockEntity MUSS `implements EntityBlock` tragen und `newBlockEntity(BlockPos, BlockState)` implementieren.
+- **Registry-Init:** Alle `DeferredBlock`/`DeferredItem` zuerst registrieren; `BlockEntityType`-Supplier rufen `holder.get()` AUSSCHLIESSLICH innerhalb der `() ->`-Lambda auf, nie beim Klassenladen.
+- **Creative-Tab:** Jeder Block, der an `output.accept(...)` uebergeben wird, braucht ein registriertes `BlockItem` auf `PowerItems.ITEMS` (sonst `Items.AIR` -> `IllegalStateException`).
+- **Event-Bus:** `RegisterCapabilitiesEvent`, `RegisterMenuScreensEvent`, `RegisterPayloadHandlersEvent` immer auf `modEventBus`.
+- **Netzwerk-Payloads:** Eigener Namespace (`syscore_power`), symmetrische 64-Bit Lo/Hi-Kodierung (am besten direkt `writeLong`/`readLong` & `writeDouble`/`readDouble` im Payload statt manuellem Int-Splitting!), Lockout-Keys als `String` statt fragiler Core-Ordinals, Server-Validierung (Spielerdistanz, Menue offen, `limit > 0`, Enum-Bounds-Check).
+- **HMI-Screens:** Jede `AbstractContainerScreen`-Subklasse, die `extractRenderState(...)` ueberschreibt, MUSS `super.extractRenderState(...)` aufrufen. Keine Vanilla-Buttons (Industrial Slate Custom-Widgets), kein Widget-Ueberlauf ueber `PANEL_WIDTH`, Initial-Sync beim `openMenu(...)`, Live-Refresh bei neuen Sync-Paketen.
+- **Shared-EventScheduler:** Nie `pollDue()` mit `continue` fuer fremde Event-Kinds aufrufen (fremde Events wuerden geloescht!).
+- **BlockStates & Zero-BER:** Fuer horizontale Maschinen/Schraenke immer `BlockStateProperties.HORIZONTAL_FACING` (4 Richtungen) + `multipart` JSONs mit korrekten `"y"`-Rotationen (0/90/180/270) und echten Teil-Modellen (Bus, LEDs, LOTO, Tueren, E-Stop-Pilz) statt 960 Flat-Varianten.
+
+## 5. Pflicht-Tests vor Abschluss
+- Jede Netzwerk-/Snapshot-Klasse braucht einen **echten Round-Trip-Unit-Test** (`encode -> decode -> apply`) inkl. 64-Bit-Werten (`wattTripLimit > Integer.MAX_VALUE`, `double`-Telemetrie) und Add-on-`PowerGridLockouts`.
+- Asset-Tests pruefen neben 16x16 & `#000000` auch echte `multipart`/BlockState-Vollstaendigkeit und `y`-Rotationen.
