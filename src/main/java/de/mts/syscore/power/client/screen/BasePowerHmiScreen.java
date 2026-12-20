@@ -16,9 +16,11 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
  * and abstract hooks for concrete screen implementations.
  * </p>
  * <p>
- * Render order in {@link #extractRenderState}: super (vanilla background/labels)
- * FIRST, then panel background, then header, then the concrete content — so
- * widgets such as {@code EditBox} are never overdrawn by the panel.
+ * Render order: {@link #extractRenderState} draws super (vanilla background/labels)
+ * FIRST, then panel background and header. The concrete content is drawn exclusively
+ * via the {@code Renderable} registered in {@link #registerHmiContentWidget()}, which
+ * the vanilla pipeline renders in the widget pass — so widgets such as {@code EditBox}
+ * are never overdrawn by the panel.
  * </p>
  *
  * @param <T> the container menu type
@@ -83,11 +85,11 @@ public abstract class BasePowerHmiScreen<T extends AbstractContainerMenu>
         //    Safe AFTER super: super does not render any widgets.
         drawHmiChrome(gui, mouseX, mouseY);
 
-        // 3) Concrete screen content LAST — widgets drawn here are never overdrawn
-        //    by the panel/header chrome above.
-        int panelX = (this.width - panelWidth()) / 2;
-        int panelY = PANEL_Y_OFFSET;
-        drawHmiContent(gui, panelX, panelY + SysCoreHmiWidgets.HEADER_HEIGHT + 6);
+        // NOTE: The concrete content (drawHmiContent) is NOT drawn here anymore.
+        // It runs exclusively through the Renderable registered via
+        // registerHmiContentWidget(), which the vanilla pipeline renders in the
+        // widget pass AFTER extractContents(...) — guaranteeing correct layering
+        // and exactly one content draw per frame.
     }
 
     /**
@@ -109,26 +111,11 @@ public abstract class BasePowerHmiScreen<T extends AbstractContainerMenu>
         super.extractContents(gui, mouseX, mouseY, partialTick);
     }
 
-    /**
-     * Renders all registered widgets ({@code renderables}), e.g. the {@code EditBox}
-     * added via {@code addRenderableWidget(...)}.
-     * <p>
-     * The vanilla pipeline renders widgets through {@code renderables} AFTER the
-     * screen's {@code extractContents(...)} pass. This override guarantees the
-     * final layering: vanilla background/labels &rarr; panel/header chrome &rarr;
-     * vanilla content (slots/labels) &rarr; widgets LAST — so no panel or chrome
-     * can ever overdraw a widget or EditBox.
-     * </p>
-     */
-    @Override
-    public void render(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
-        // Chrome first so the panel sits under the widgets...
-        drawHmiChrome(gui, mouseX, mouseY);
-        // ...then the vanilla widget pass (renderables) on top — never overdrawn.
-        for (net.minecraft.client.gui.components.Renderable renderable : this.renderables) {
-            renderable.render(gui, mouseX, mouseY, partialTick);
-        }
-    }
+    // NOTE: There is intentionally NO render(...) override. In MC 26.1.2 the
+    // Renderable interface method is extractRenderState(GuiGraphicsExtractor,int,int,float)
+    // and Screen itself implements Renderable — the vanilla pipeline drives the
+    // renderables-list internally. The widget pass is reached through the
+    // extractContents(...) override below instead.
 
     /**
      * Draws the HMI content into the vanilla widget pass by registering a
@@ -146,7 +133,7 @@ public abstract class BasePowerHmiScreen<T extends AbstractContainerMenu>
         hmiContentRegistered = true;
         addRenderableOnly(new net.minecraft.client.gui.components.Renderable() {
             @Override
-            public void render(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
+            public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
                 int panelX = (BasePowerHmiScreen.this.width - panelWidth()) / 2;
                 int panelY = PANEL_Y_OFFSET;
                 drawHmiContent(gui, panelX, panelY + SysCoreHmiWidgets.HEADER_HEIGHT + 6);

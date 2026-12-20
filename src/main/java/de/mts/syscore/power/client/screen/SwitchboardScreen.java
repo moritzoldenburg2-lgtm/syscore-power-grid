@@ -96,6 +96,10 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
     protected void init() {
         super.init();
         refreshWidgets(SwitchboardClientData.get());
+        // Register the HMI content (telemetry, slate buttons, two-column layout)
+        // as a Renderable so it is drawn in the vanilla widget pass — on top of
+        // the panel chrome, never overdrawn. Idempotent via the base-class guard.
+        registerHmiContentWidget();
     }
 
     /**
