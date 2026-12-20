@@ -42,7 +42,7 @@ public final class PowerSwitchboardNetwork {
                 PowerSwitchboardNetwork::onActionPayload);
     }
 
-    /** Client side: applies the incoming HMI snapshot to the static holder. */
+    /** Client side: applies the incoming typed HMI snapshot to the static holder. */
     private static void onSyncPayload(SwitchboardSyncPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             List<TerminalModuleKind> modules = new ArrayList<>(payload.modules().size());
@@ -53,8 +53,8 @@ public final class PowerSwitchboardNetwork {
                     // Unknown module id: skip.
                 }
             }
-            SwitchboardClientData.set(SwitchboardClientData.fromSnapshot(
-                    payload.snapshot(), modules, payload.tierLevel()));
+            SwitchboardClientData.set(SwitchboardClientData.fromSyncPayload(
+                    payload, modules));
             SwitchboardClientData.setTargetPos(payload.pos());
         });
     }

@@ -56,6 +56,23 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
     private double liveWatts;
     private boolean n1Redundant;
 
+    /**
+     * Grid frequency hook: the platform grid solver publishes the solved
+     * frequency (via {@code IGridFrequencyProvider}) once per tick.
+     * {@code null} or {@code NaN} falls back to nominal 50.0 Hz.
+     */
+    private static volatile Double gridFrequencyHz;
+
+    /** Platform hook: publishes the solved grid frequency to all bays. */
+    public static void setGridFrequencyHz(double hz) {
+        gridFrequencyHz = hz;
+    }
+
+    private static double currentGridFrequencyHz() {
+        Double hz = gridFrequencyHz;
+        return hz == null || hz.isNaN() ? 50.0 : hz;
+    }
+
     public SwitchboardBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state,
                                        de.mts.syscore.api.tier.IPowerTier tier) {
         super(type, pos, state);
@@ -164,7 +181,7 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
                 liveAmps,
                 liveWatts,
                 bay.wattTripLimit(),
-                Double.isNaN(liveVolts) ? 50.0 : 50.0,
+                currentGridFrequencyHz(),
                 bay.wattTripLimit() <= 0 ? 0.0 : Math.min(100.0, liveWatts / bay.wattTripLimit() * 100.0),
                 n1Redundant,
                 reason);
@@ -320,6 +337,17 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
         output.putString("ufls", bay.uflsPriority().name());
         output.putString("door", bay.doorVariant().name());
         output.putBoolean("doorOpen", bay.isDoorOpen());
+        // Lockout reason travels as its stable wire key (null-safe: bay.lockoutReason() may be null).
+        LockoutReason lockoutReason = bay.lockoutReason();
+        if (lockoutReason != null) {
+            output.putString("lockoutReason", lockoutReason.key().toString());
+        }
+        // LOTO actor travels as an optional UUID (ValueOutput has no putUUID in MC 26.1.2;
+        // UUIDs are stored via the Codec.STRING channel).
+        UUID lotoActor = bay.lotoActorId();
+        if (lotoActor != null) {
+            output.store("lotoActor", com.mojang.serialization.Codec.STRING, lotoActor.toString());
+        }
         var moduleList = output.list("modules", com.mojang.serialization.Codec.STRING);
         for (TerminalModuleKind kind : installedModules) {
             moduleList.add(kind.name());
@@ -329,6 +357,12 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        // Idempotent loads: clear both module lists BEFORE re-applying the saved list,
+        // otherwise repeated loads would create duplicates.
+        installedModules.clear();
+        for (TerminalModuleKind kind : List.copyOf(bay.modules())) {
+            bay.removeModule(kind);
+        }
         // Role / limits
         input.getString("role").ifPresent(s -> bay.setRole(CabinetRole.valueOf(s)));
         long limit = input.getLongOr("wattTripLimit", bay.wattTripLimit());
@@ -338,78 +372,85 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
         input.getString("ufls").ifPresent(s -> bay.setUflsPriority(UflsPriority.valueOf(s)));
         input.getString("door").ifPresent(s -> bay.setDoorVariant(DoorVariant.valueOf(s)));
         bay.setDoorOpen(input.getBooleanOr("doorOpen", false));
+        // LOTO BEFORE breaker restore: locking forces the breaker open and blocks closing.
+        if (input.getBooleanOr("loto", false)) {
+            UUID actorId = input.getString("lotoActor")
+                    .flatMap(s -> {
+                        try {
+                            return java.util.Optional.of(UUID.fromString(s));
+                        } catch (IllegalArgumentException e) {
+                            return java.util.Optional.<UUID>empty();
+                        }
+                    })
+                    .orElse(null);
+            bay.setLotoLocked(true, actorId);
+        }
+        // Lockout reason via stable wire key; unknown keys (other addons) are ignored.
+        input.getString("lockoutReason").ifPresent(s -> {
+            try {
+                bay.applyLockout(LockoutReason.valueOf(s));
+            } catch (RuntimeException e) {
+                // Unknown lockout key: ignore, breaker stays as restored below.
+            }
+        });
+        // Modules (type-safe: unknown kinds are skipped).
         input.list("modules", com.mojang.serialization.Codec.STRING).ifPresent(list -> {
             for (String s : list) {
-                TerminalModuleKind kind = TerminalModuleKind.valueOf(s);
-                if (bay.installModule(kind)) {
-                    installedModules.add(kind);
+                try {
+                    TerminalModuleKind kind = TerminalModuleKind.valueOf(s);
+                    if (bay.installModule(kind)) {
+                        installedModules.add(kind);
+                    }
+                } catch (IllegalArgumentException e) {
+                    // Unknown module kind: skip.
                 }
             }
         });
         // Breaker position is restored but never conducting across restarts under LOTO.
+        // TRIPPED must survive restarts.
         input.getString("breaker").ifPresent(s -> {
             BreakerPosition position = BreakerPosition.valueOf(s);
             if (position == BreakerPosition.CLOSED && !bay.isLotoLocked()) {
                 bay.closeBreaker();
+            } else if (position == BreakerPosition.TRIPPED) {
+                bay.tripBreaker();
             }
         });
-        if (input.getBooleanOr("loto", false)) {
-            bay.setLotoLocked(true, null);
-        }
     }
 
     // ---- HMI sync payload ----
 
     /**
-     * Builds the full HMI sync payload (24-raw-int snapshot in
-     * {@code SwitchboardMenu} layout + installed module names) for clients.
+     * Builds the typed HMI sync payload for clients. The lockout reason travels
+     * as its stable wire key ({@code LockoutReason#key()}), never as a core ordinal.
      */
     public de.mts.syscore.power.platform.network.SwitchboardSyncPayload buildSyncPayload() {
-        int[] s = new int[24];
-        s[0] = bay.role().ordinal();
-        s[1] = bay.breakerPosition().ordinal();
-        s[2] = bay.isLotoLocked() ? 1 : 0;
-        long limit = bay.wattTripLimit();
-        s[3] = (int) (limit & 0xFFFFFFFFL);
-        s[4] = (int) (limit >>> 32);
-        s[5] = bay.uflsPriority().ordinal();
-        s[6] = bay.doorVariant().ordinal();
-        s[7] = bay.isDoorOpen() ? 1 : 0;
-        s[8] = bay.visualState().ordinal();
-        s[9] = 0; // machineState: derived client-side from visualState
-        s[10] = lockoutOrdinal(bay.lockoutReason());
-        writeDouble(s, 11, liveVolts);
-        writeDouble(s, 13, liveAmps);
-        writeDouble(s, 15, liveWatts);
-        writeDouble(s, 17, bay.tier().nominalWatts());
-        writeDouble(s, 19, 50.0); // grid frequency
-        writeDouble(s, 21, bay.wattTripLimit() <= 0 ? 0.0
-                : Math.min(100.0, liveWatts / bay.wattTripLimit() * 100.0));
-        s[23] = n1Redundant ? 1 : 0;
         List<String> modules = new ArrayList<>(installedModules.size());
         for (TerminalModuleKind kind : installedModules) {
             modules.add(kind.name());
         }
+        LockoutReason reason = bay.lockoutReason();
         return new de.mts.syscore.power.platform.network.SwitchboardSyncPayload(
-                s, modules, bay.tierLevel(), worldPosition);
-    }
-
-    private static void writeDouble(int[] target, int index, double value) {
-        long bits = Double.doubleToLongBits(value);
-        target[index] = (int) (bits & 0xFFFFFFFFL);
-        target[index + 1] = (int) (bits >>> 32);
-    }
-
-    /** Stable ordinal of a lockout reason within the core lockout order. */
-    private static int lockoutOrdinal(LockoutReason reason) {
-        int ordinal = 0;
-        for (LockoutReason candidate : de.mts.syscore.power.client.screen.LockoutOrder.ORDER) {
-            if (candidate == reason) {
-                return ordinal;
-            }
-            ordinal++;
-        }
-        return 0;
+                bay.role().ordinal(),
+                bay.breakerPosition().ordinal(),
+                bay.isLotoLocked(),
+                bay.wattTripLimit(),
+                bay.uflsPriority().ordinal(),
+                bay.doorVariant().ordinal(),
+                bay.isDoorOpen(),
+                bay.visualState().ordinal(),
+                reason == null ? LockoutReason.NONE.key().toString() : reason.key().toString(),
+                liveVolts,
+                liveAmps,
+                liveWatts,
+                bay.tier().nominalWatts(),
+                currentGridFrequencyHz(),
+                bay.wattTripLimit() <= 0 ? 0.0
+                        : Math.min(100.0, liveWatts / bay.wattTripLimit() * 100.0),
+                n1Redundant,
+                modules,
+                bay.tierLevel(),
+                worldPosition);
     }
 
     // ---- dirty + sync ----
