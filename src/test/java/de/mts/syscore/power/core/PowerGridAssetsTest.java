@@ -356,4 +356,59 @@ class PowerGridAssetsTest {
                     });
         }
     }
+
+    // ---- multipart blockstate validation ----
+
+    /**
+     * Verifies that switchboard_pt1.json, switchboard_pt8.json, switchboard_door.json
+     * and e_stop_pillar.json contain a 'multipart' array with apply-objects that
+     * include 'y'-rotation values from {0, 90, 180, 270}.
+     * For switchboard_pt1 specifically, all four rotation values must be present.
+     */
+    @Test
+    void multipartBlockstatesContainYRotations() throws IOException {
+        Path blockstatesDir = Path.of(ASSETS, "blockstates");
+        assertTrue(Files.exists(blockstatesDir), "blockstates/ directory must exist");
+
+        String[] requiredFiles = {
+                "switchboard_pt1.json",
+                "switchboard_pt8.json",
+                "switchboard_door.json",
+                "e_stop_pillar.json"
+        };
+
+        for (String fileName : requiredFiles) {
+            Path filePath = blockstatesDir.resolve(fileName);
+            assertTrue(Files.exists(filePath), "blockstate file must exist: " + fileName);
+
+            String content = Files.readString(filePath).trim();
+
+            // Must contain "multipart" key
+            assertTrue(content.contains("\"multipart\""),
+                    fileName + " must contain a 'multipart' key");
+
+            // Extract all "y" values from apply-objects using regex
+            // Pattern matches "y": <number>
+            java.util.regex.Pattern yPattern = java.util.regex.Pattern.compile("\"y\"\\s*:\\s*(\\d+)");
+            java.util.regex.Matcher matcher = yPattern.matcher(content);
+            java.util.Set<Integer> yValues = new java.util.HashSet<>();
+            while (matcher.find()) {
+                yValues.add(Integer.parseInt(matcher.group(1)));
+            }
+
+            // All y-values must be from {0, 90, 180, 270}
+            for (int y : yValues) {
+                assertTrue(y == 0 || y == 90 || y == 180 || y == 270,
+                        "Invalid y-rotation " + y + " in " + fileName + " (must be 0, 90, 180, or 270)");
+            }
+
+            // switchboard_pt1 must contain all four rotation values
+            if (fileName.equals("switchboard_pt1.json")) {
+                assertTrue(yValues.contains(0), "switchboard_pt1.json must contain y=0");
+                assertTrue(yValues.contains(90), "switchboard_pt1.json must contain y=90");
+                assertTrue(yValues.contains(180), "switchboard_pt1.json must contain y=180");
+                assertTrue(yValues.contains(270), "switchboard_pt1.json must contain y=270");
+            }
+        }
+    }
 }
