@@ -61,26 +61,41 @@ class HmiRenderOrderTest {
     }
 
     @Test
-    void extractRenderStateCallsSuperFirst() throws IOException {
+    void extractRenderStateDrawsChromeBeforeSuper() throws IOException {
         String source = readSource(BASE_SCREEN);
-        String body = extractMethodBody(source, "public void extractRenderState(GuiGraphicsExtractor");
+        // Strip comments first: explanatory comments legitimately mention both
+        // "drawHmiChrome(" and "super.extractRenderState(" in prose.
+        String body = stripComments(
+                extractMethodBody(source, "public void extractRenderState(GuiGraphicsExtractor"));
 
         int superIdx = body.indexOf("super.extractRenderState(");
         int chromeIdx = body.indexOf("drawHmiChrome(");
-        int bevelIdx = body.indexOf("drawPanelWithMicroBevel(");
 
         assertTrue(superIdx >= 0,
                 "extractRenderState MUST call super.extractRenderState(...) (root-prompt requirement)");
-        if (chromeIdx >= 0) {
-            assertTrue(superIdx < chromeIdx,
-                    "super.extractRenderState(...) must run BEFORE any panel chrome drawing "
-                            + "(otherwise the panel would be covered by the vanilla pass)");
-        }
-        // The panel bevel itself is drawn by drawHmiChrome, never directly before super.
-        if (bevelIdx >= 0) {
-            assertTrue(superIdx < bevelIdx,
-                    "super.extractRenderState(...) must run BEFORE drawPanelWithMicroBevel(...)");
-        }
+        assertTrue(chromeIdx >= 0,
+                "extractRenderState must draw the HMI chrome in the background pass");
+        assertTrue(chromeIdx < superIdx,
+                "drawHmiChrome(...) must run BEFORE super.extractRenderState(...): super already "
+                        + "renders the registered widgets, so a later panel background would "
+                        + "overpaint them (in-game bug: HMI content invisible after resize)");
+    }
+
+    @Test
+    void hmiContentRegistrationHasNoStaleGuard() throws IOException {
+        String source = stripComments(readSource(BASE_SCREEN));
+
+        // The one-shot guard must be gone: init() re-runs on window resize and
+        // rebuilds the widget list; a stale flag would drop the HMI content.
+        assertTrue(!source.contains("hmiContentRegistered"),
+                "The hmiContentRegistered one-shot guard must be removed so the HMI "
+                        + "content survives a window resize (init() re-registers it)");
+    }
+
+    /** Removes // line comments and /* * / block comments from Java source. */
+    private static String stripComments(String src) {
+        return src.replaceAll("(?s)/\\*.*?\\*/", "")
+                .replaceAll("(?m)//.*$", "");
     }
 
     @Test

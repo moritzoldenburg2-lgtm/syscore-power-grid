@@ -156,9 +156,12 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
         widgetRects.add(new int[]{rightX, y + BTN_H + 2, rightW, BTN_H, ACT_LOTO});
 
         // --- Left column: module slot remove buttons (4 slots) ---
+        // x = centerX + 94 keeps the [X] buttons inside the LEFT column (slot labels
+        // end around centerX + 8..90); the old centerX + PANEL_W - 22 overlapped the
+        // right-column APPLY/LOTO buttons.
         int slotY = contentY + 96;
         for (int i = 0; i < SwitchboardClientData.SLOT_COUNT; i++) {
-            widgetRects.add(new int[]{centerX + PANEL_W - 22, slotY + i * 12, 14, 11, ACT_REMOVE_SLOT, i});
+            widgetRects.add(new int[]{centerX + 94, slotY + i * 12, 14, 11, ACT_REMOVE_SLOT, i});
         }
 
         this.lastData = data;
@@ -244,9 +247,11 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
             }
         }
 
-        // --- Watt edit label ---
-        gui.text(font, "WATT LIMIT", panelX + 112, contentY + 3 * (BTN_H + 2) + 3 * BTN_H + 4 - 10,
-                TEXT_SECONDARY, false);
+        // --- Watt edit label: directly above the wattTripEdit box, clear of P3/P4 ---
+        if (wattTripEdit != null) {
+            gui.text(font, "WATT LIMIT", wattTripEdit.getX(), wattTripEdit.getY() - 10,
+                    TEXT_SECONDARY, false);
+        }
     }
 
     /**
