@@ -23,7 +23,7 @@ import java.util.Map;
  * block in front of the cabinet (z = 14..16 local). Tall doors are a 2-block
  * LOWER/UPPER compound with automatic left/right hinge next to neighbouring doors.
  */
-public class SwitchboardDoorBlock extends Block {
+public class SwitchboardDoorBlock extends Block implements net.minecraft.world.level.block.EntityBlock {
 
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final EnumProperty<SwitchboardDoorVariant> DOOR_VARIANT =
@@ -136,6 +136,16 @@ public class SwitchboardDoorBlock extends Block {
                 && s.getValue(FACING) == self.getValue(FACING)
                 && s.getValue(DOOR_VARIANT) == self.getValue(DOOR_VARIANT)
                 && s.getValue(UPPER) == self.getValue(UPPER);
+    }
+
+    /**
+     * Creates the door block entity. The type holder is resolved lazily inside the
+     * method body (never at class load time).
+     */
+    @Override
+    public SwitchboardDoorBlockEntity newBlockEntity(net.minecraft.core.BlockPos pos, BlockState state) {
+        return new SwitchboardDoorBlockEntity(
+                de.mts.syscore.power.registry.PowerBlockEntities.SWITCHBOARD_DOOR_BE.get(), pos, state);
     }
 
     /**

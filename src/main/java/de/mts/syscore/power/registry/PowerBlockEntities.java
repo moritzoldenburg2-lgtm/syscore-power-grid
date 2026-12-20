@@ -2,6 +2,7 @@ package de.mts.syscore.power.registry;
 
 import de.mts.syscore.power.SysCorePowerConstants;
 import de.mts.syscore.power.platform.cabinet.EStopPillarBlockEntity;
+import de.mts.syscore.power.platform.cabinet.SwitchboardDoorBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -24,6 +25,16 @@ public final class PowerBlockEntities {
             () -> new BlockEntityType<EStopPillarBlockEntity>(
                     EStopPillarBlockEntity::new,
                     Set.of(de.mts.syscore.power.registry.PowerItems.E_STOP_PILLAR.get())));
+
+    /**
+     * Block entity type of the switchboard door. The block holder is resolved
+     * strictly inside the supplier lambda (no holder.get() at class load time).
+     */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SwitchboardDoorBlockEntity>>
+            SWITCHBOARD_DOOR_BE = BLOCK_ENTITIES.register("switchboard_door",
+            () -> new BlockEntityType<SwitchboardDoorBlockEntity>(
+                    SwitchboardDoorBlockEntity::new,
+                    Set.of(de.mts.syscore.power.registry.PowerItems.SWITCHBOARD_DOOR_BLOCK.get())));
 
     private PowerBlockEntities() {
     }
