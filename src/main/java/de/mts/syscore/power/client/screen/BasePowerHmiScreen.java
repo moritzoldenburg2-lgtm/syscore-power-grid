@@ -75,6 +75,38 @@ public abstract class BasePowerHmiScreen<T extends AbstractContainerMenu>
      */
     protected abstract Boolean hmiLoto();
 
+    /**
+     * Draws the HMI chrome: the Industrial Slate panel background with micro-bevel
+     * and the HMI header (title, badge, status LED, optional LOTO indicator).
+     * <p>
+     * This method draws NO widgets — only static chrome. It is intentionally called
+     * AFTER {@code super.extractRenderState(...)} (vanilla background/labels) and
+     * BEFORE {@link #drawHmiContent} (concrete widgets), so the layering is:
+     * vanilla background &rarr; panel/header chrome &rarr; widgets/content.
+     * Because {@code super.extractRenderState(...)} does not render widgets, the
+     * panel cannot overdraw any EditBox or custom widget.
+     * </p>
+     *
+     * @param gui    the graphics extractor
+     * @param mouseX current mouse x (reserved for chrome hover effects)
+     * @param mouseY current mouse y (reserved for chrome hover effects)
+     */
+    protected void drawHmiChrome(GuiGraphicsExtractor gui, int mouseX, int mouseY) {
+        int panelX = (this.width - panelWidth()) / 2;
+        int panelY = PANEL_Y_OFFSET;
+
+        // Panel background with micro-bevel.
+        SysCoreHmiWidgets.drawPanelWithMicroBevel(gui, panelX, panelY, panelWidth(), panelHeight());
+
+        // HMI header.
+        String title = hmiTitle();
+        String badge = hmiBadge();
+        MachineState state = hmiMachineState();
+        Boolean loto = hmiLoto();
+        SysCoreHmiWidgets.drawHmiHeader(gui, font, panelX, panelY, panelWidth(),
+                title, badge, state, loto);
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
         // 1) Vanilla pass FIRST (mandatory super call): draws the vanilla grey
@@ -143,38 +175,6 @@ public abstract class BasePowerHmiScreen<T extends AbstractContainerMenu>
 
     /** Guard so the HMI content renderable is registered exactly once. */
     private boolean hmiContentRegistered = false;
-
-    /**
-     * Draws the HMI chrome: the Industrial Slate panel background with micro-bevel
-     * and the HMI header (title, badge, status LED, optional LOTO indicator).
-     * <p>
-     * This method draws NO widgets — only static chrome. It is intentionally called
-     * AFTER {@code super.extractRenderState(...)} (vanilla background/labels) and
-     * BEFORE {@link #drawHmiContent} (concrete widgets), so the layering is:
-     * vanilla background &rarr; panel/header chrome &rarr; widgets/content.
-     * Because {@code super.extractRenderState(...)} does not render widgets, the
-     * panel cannot overdraw any EditBox or custom widget.
-     * </p>
-     *
-     * @param gui    the graphics extractor
-     * @param mouseX current mouse x (reserved for chrome hover effects)
-     * @param mouseY current mouse y (reserved for chrome hover effects)
-     */
-    protected void drawHmiChrome(GuiGraphicsExtractor gui, int mouseX, int mouseY) {
-        int panelX = (this.width - panelWidth()) / 2;
-        int panelY = PANEL_Y_OFFSET;
-
-        // Panel background with micro-bevel.
-        SysCoreHmiWidgets.drawPanelWithMicroBevel(gui, panelX, panelY, panelWidth(), panelHeight());
-
-        // HMI header.
-        String title = hmiTitle();
-        String badge = hmiBadge();
-        MachineState state = hmiMachineState();
-        Boolean loto = hmiLoto();
-        SysCoreHmiWidgets.drawHmiHeader(gui, font, panelX, panelY, panelWidth(),
-                title, badge, state, loto);
-    }
 
     /**
      * Draws the concrete screen content below the header.
