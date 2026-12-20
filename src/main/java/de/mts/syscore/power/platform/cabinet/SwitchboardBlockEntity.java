@@ -69,8 +69,13 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
     }
 
     private static double currentGridFrequencyHz() {
+        return currentGridFrequencyHz(50.0);
+    }
+
+    /** Frequency with an explicit fallback (used by the protection runtime). */
+    public static double currentGridFrequencyHz(double fallbackHz) {
         Double hz = gridFrequencyHz;
-        return hz == null || hz.isNaN() ? 50.0 : hz;
+        return hz == null || hz.isNaN() ? fallbackHz : hz;
     }
 
     public SwitchboardBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state,

@@ -18,7 +18,8 @@ import java.util.Map;
  * BlockState {@code estop_pressed} switches between the latched (2 px sunken)
  * and released model.
  */
-public class EStopPillarBlock extends Block implements net.neoforged.neoforge.common.extensions.IBlockExtension {
+public class EStopPillarBlock extends Block implements net.neoforged.neoforge.common.extensions.IBlockExtension,
+        net.minecraft.world.level.block.EntityBlock {
 
     public static final BooleanProperty ESTOP_PRESSED = BooleanProperty.create("estop_pressed");
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -34,6 +35,7 @@ public class EStopPillarBlock extends Block implements net.neoforged.neoforge.co
         }
     }
 
+    @Override
     public EStopPillarBlockEntity newBlockEntity(net.minecraft.core.BlockPos pos, BlockState state) {
         return new EStopPillarBlockEntity(pos, state);
     }

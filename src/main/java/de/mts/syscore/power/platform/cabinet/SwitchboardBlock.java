@@ -38,7 +38,8 @@ import java.util.Map;
  * overhead); the bay logic lives in {@link SwitchboardBlockEntity}.
  */
 public class SwitchboardBlock extends Block implements ICableTrayDockable,
-        net.neoforged.neoforge.common.extensions.IBlockExtension {
+        net.neoforged.neoforge.common.extensions.IBlockExtension,
+        net.minecraft.world.level.block.EntityBlock {
 
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final EnumProperty<SwitchboardBusShape> CONNECTED_BUS =
@@ -141,6 +142,7 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable,
      * Creates the bay block entity. The tier is derived from this block instance
      * (the state-based fallback in the BlockEntity would lose the per-tier instance).
      */
+    @Override
     public SwitchboardBlockEntity newBlockEntity(net.minecraft.core.BlockPos pos, BlockState state) {
         return new SwitchboardBlockEntity(
                 de.mts.syscore.power.registry.PowerBlocks.SWITCHBOARD_BE.get(), pos, state, tier);

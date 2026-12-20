@@ -31,6 +31,8 @@ public final class SysCorePowerMod {
         PowerBlockEntities.BLOCK_ENTITIES.register(modEventBus);
         de.mts.syscore.power.platform.menu.SwitchboardMenu.MENU_TYPES.register(modEventBus);
 
+        de.mts.syscore.power.platform.protection.PowerProtectionRuntime.bootstrap();
+
         modEventBus.addListener(this::onCommonSetup);
         // RegisterCapabilitiesEvent ist ein MOD-Bus-Event (nicht NeoForge.EVENT_BUS!)
         modEventBus.addListener(PowerCabinetCapabilities::onRegisterCapabilities);
