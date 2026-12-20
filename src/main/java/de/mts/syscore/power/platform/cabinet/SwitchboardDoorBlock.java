@@ -25,7 +25,7 @@ import java.util.Map;
  */
 public class SwitchboardDoorBlock extends Block {
 
-    public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final EnumProperty<SwitchboardDoorVariant> DOOR_VARIANT =
             EnumProperty.create("door_variant", SwitchboardDoorVariant.class);
     /** True for the upper half of a tall door. */
@@ -47,8 +47,21 @@ public class SwitchboardDoorBlock extends Block {
         SHAPES.put(Direction.SOUTH, DOOR_SHAPE_SOUTH);
         SHAPES.put(Direction.WEST, DOOR_SHAPE_WEST);
         SHAPES.put(Direction.EAST, DOOR_SHAPE_EAST);
-        SHAPES.put(Direction.UP, DOOR_SHAPE_NORTH);
-        SHAPES.put(Direction.DOWN, DOOR_SHAPE_NORTH);
+    }
+
+    /** Open door: swung 90 degrees into the cabinet interior (thin along the facing axis). */
+    private static final VoxelShape DOOR_OPEN_SHAPE_NORTH = Block.box(0, 0, 8, 2, 16, 16);
+    private static final VoxelShape DOOR_OPEN_SHAPE_SOUTH = Block.box(14, 0, 0, 16, 16, 8);
+    private static final VoxelShape DOOR_OPEN_SHAPE_WEST = Block.box(0, 0, 0, 8, 16, 2);
+    private static final VoxelShape DOOR_OPEN_SHAPE_EAST = Block.box(8, 0, 0, 16, 16, 2);
+
+    private static final Map<Direction, VoxelShape> OPEN_SHAPES = new EnumMap<>(Direction.class);
+
+    static {
+        OPEN_SHAPES.put(Direction.NORTH, DOOR_OPEN_SHAPE_NORTH);
+        OPEN_SHAPES.put(Direction.SOUTH, DOOR_OPEN_SHAPE_SOUTH);
+        OPEN_SHAPES.put(Direction.WEST, DOOR_OPEN_SHAPE_WEST);
+        OPEN_SHAPES.put(Direction.EAST, DOOR_OPEN_SHAPE_EAST);
     }
 
     public SwitchboardDoorBlock(Properties props) {
@@ -69,7 +82,9 @@ public class SwitchboardDoorBlock extends Block {
     @Override
     protected VoxelShape getShape(BlockState state, net.minecraft.world.level.BlockGetter level,
                                   net.minecraft.core.BlockPos pos, CollisionContext context) {
-        return SHAPES.get(state.getValue(FACING));
+        Map<Direction, VoxelShape> shapes = state.getValue(OPEN) ? OPEN_SHAPES : SHAPES;
+        VoxelShape shape = shapes.get(state.getValue(FACING));
+        return shape != null ? shape : SHAPES.get(Direction.NORTH);
     }
 
     @Override
@@ -98,20 +113,28 @@ public class SwitchboardDoorBlock extends Block {
             return;
         }
         Direction facing = state.getValue(FACING);
-        Direction left = facing.getClockWise();
-        Direction right = facing.getCounterClockWise();
-        boolean leftDoor = isDoor(level, pos.relative(left), facing);
-        boolean rightDoor = isDoor(level, pos.relative(right), facing);
+        // Facing points away from the cabinet towards the viewer; the door's left side
+        // (viewer perspective) is the counter-clockwise neighbour.
+        Direction left = facing.getCounterClockWise();
+        Direction right = facing.getClockWise();
+        boolean leftDoor = isDoor(level, pos.relative(left), state);
+        boolean rightDoor = isDoor(level, pos.relative(right), state);
+        // Hinge on the side WITHOUT a neighbouring door (double-door pairs meet in the middle).
         boolean hingeLeft = !leftDoor && rightDoor;
         if (state.getValue(HINGE_LEFT) != hingeLeft) {
             level.setBlock(pos, state.setValue(HINGE_LEFT, hingeLeft), Block.UPDATE_ALL);
         }
     }
 
-    private boolean isDoor(Level level, net.minecraft.core.BlockPos pos, Direction facing) {
+    /**
+     * A neighbour counts as the same door only when it shares facing, door variant and
+     * the UPPER half of the compound (a LOWER must not hinge against an UPPER).
+     */
+    private boolean isDoor(Level level, net.minecraft.core.BlockPos pos, BlockState self) {
         BlockState s = level.getBlockState(pos);
         return s.getBlock() instanceof SwitchboardDoorBlock
-                && s.getValue(FACING) == facing
-                && s.getValue(UPPER) == level.getBlockState(pos).getValue(UPPER);
+                && s.getValue(FACING) == self.getValue(FACING)
+                && s.getValue(DOOR_VARIANT) == self.getValue(DOOR_VARIANT)
+                && s.getValue(UPPER) == self.getValue(UPPER);
     }
 }

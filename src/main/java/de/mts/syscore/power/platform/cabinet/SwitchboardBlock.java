@@ -37,9 +37,10 @@ import java.util.Map;
  * cabinets (VoxelShape 0..16). All visual axes are carried in BlockStates (zero BER
  * overhead); the bay logic lives in {@link SwitchboardBlockEntity}.
  */
-public class SwitchboardBlock extends Block implements ICableTrayDockable {
+public class SwitchboardBlock extends Block implements ICableTrayDockable,
+        net.neoforged.neoforge.common.extensions.IBlockExtension {
 
-    public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final EnumProperty<SwitchboardBusShape> CONNECTED_BUS =
             EnumProperty.create("connected_bus", SwitchboardBusShape.class);
     public static final EnumProperty<SwitchboardVisualState> POWER_VISUAL_STATE =
@@ -66,8 +67,6 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable {
         LV_SHAPES.put(Direction.SOUTH, LV_SHAPE_SOUTH);
         LV_SHAPES.put(Direction.WEST, LV_SHAPE_WEST);
         LV_SHAPES.put(Direction.EAST, LV_SHAPE_EAST);
-        LV_SHAPES.put(Direction.UP, LV_SHAPE_NORTH);
-        LV_SHAPES.put(Direction.DOWN, LV_SHAPE_NORTH);
     }
 
     private final IPowerTier tier;
@@ -136,6 +135,15 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable {
     @Override
     public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+    }
+
+    /**
+     * Creates the bay block entity. The tier is derived from this block instance
+     * (the state-based fallback in the BlockEntity would lose the per-tier instance).
+     */
+    public SwitchboardBlockEntity newBlockEntity(net.minecraft.core.BlockPos pos, BlockState state) {
+        return new SwitchboardBlockEntity(
+                de.mts.syscore.power.registry.PowerBlocks.SWITCHBOARD_BE.get(), pos, state, tier);
     }
 
     @Override
@@ -245,8 +253,22 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable {
             return net.minecraft.world.InteractionResult.FAIL;
         }
 
-        // Open the switchboard HMI menu (server-authoritative).
-        if (level.getBlockEntity(pos) instanceof de.mts.syscore.power.platform.cabinet.SwitchboardBlockEntity) {
+        // Server-authoritative interaction: module install or HMI menu with initial sync.
+        if (level.getBlockEntity(pos) instanceof de.mts.syscore.power.platform.cabinet.SwitchboardBlockEntity be) {
+            // Held item is a terminal module: install it directly into the cabinet.
+            if (stack.getItem() instanceof de.mts.syscore.power.core.cabinet.ITerminalModule module) {
+                if (be.installModule(module.kind())) {
+                    if (!player.isCreative()) {
+                        stack.shrink(1);
+                    }
+                    return net.minecraft.world.InteractionResult.SUCCESS_SERVER;
+                }
+                return net.minecraft.world.InteractionResult.FAIL;
+            }
+            // Initial state sync before the menu opens.
+            if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(serverPlayer, be.buildSyncPayload());
+            }
             java.util.OptionalInt containerId = player.openMenu(new net.minecraft.world.MenuProvider() {
                 @Override
                 public net.minecraft.network.chat.Component getDisplayName() {
