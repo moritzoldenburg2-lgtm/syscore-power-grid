@@ -194,10 +194,22 @@ public class SwitchboardDoorBlock extends Block implements net.minecraft.world.l
                     aboveBe.setOpen(targetOpen);
                 }
             }
+        } else {
+            net.minecraft.core.BlockPos belowPos = pos.below();
+            BlockState belowState = level.getBlockState(belowPos);
+            if (belowState.getBlock() instanceof SwitchboardDoorBlock
+                    && !belowState.getValue(UPPER)
+                    && belowState.getValue(FACING) == state.getValue(FACING)
+                    && belowState.getValue(DOOR_VARIANT) == state.getValue(DOOR_VARIANT)) {
+                level.setBlock(belowPos, belowState.setValue(OPEN, targetOpen), Block.UPDATE_ALL);
+                if (level.getBlockEntity(belowPos) instanceof SwitchboardDoorBlockEntity belowBe) {
+                    belowBe.setOpen(targetOpen);
+                }
+            }
         }
 
         // Keep the cabinet behind the door in sync (FACING points away from the cabinet).
-        net.minecraft.core.BlockPos cabinetPos = pos.relative(state.getValue(FACING));
+        net.minecraft.core.BlockPos cabinetPos = pos.relative(state.getValue(FACING).getOpposite());
         if (level.getBlockState(cabinetPos).getBlock() instanceof SwitchboardBlock
                 && level.getBlockEntity(cabinetPos) instanceof SwitchboardBlockEntity be) {
             de.mts.syscore.power.core.cabinet.DoorVariant bayDoor = be.bay().doorVariant();
