@@ -1,0 +1,110 @@
+---- Minecraft Crash Report ----
+// Hi. I'm Minecraft, and I'm a crashaholic.
+
+Time: 2026-12-20 17:39:44
+Description: Mod loading failures have occurred; consult the issue messages for more details
+
+net.neoforged.neoforge.logging.CrashReportExtender$ModLoadingCrashException: Mod loading has failed
+
+
+A detailed walkthrough of the error, its code path and all known details is as follows:
+---------------------------------------------------------------------------------------
+
+-- Head --
+Thread: Test worker
+Stacktrace:
+	at TRANSFORMER/neoforge@26.1.2.130/net.neoforged.neoforge.registries.DeferredRegister.register(DeferredRegister.java:317) ~[neoforge-26.1.2.130-universal.jar:?] {}
+-- Mod loading issue for: syscore_power --
+Details:
+	Mod file: /home/madmin/projects/syscore-power-grid/.ag_worktrees/1d7804-M6/build/classes/java/main/
+	Failure message: SysCore: Power & Grid (syscore_power) has failed to load correctly
+		java.lang.IllegalStateException: Cannot register DeferredRegister to more than one event bus.
+	Mod version: 0.1.0-alpha.1
+	Mod issues URL: https://github.com/moritzoldenburg2-lgtm/syscore-power-grid/issues
+	Exception message: java.lang.IllegalStateException: Cannot register DeferredRegister to more than one event bus.
+Stacktrace:
+	at TRANSFORMER/neoforge@26.1.2.130/net.neoforged.neoforge.registries.DeferredRegister.register(DeferredRegister.java:317) ~[neoforge-26.1.2.130-universal.jar:?] {}
+	at TRANSFORMER/syscore_power@0.1.0-alpha.1/de.mts.syscore.power.SysCorePowerMod.<init>(SysCorePowerMod.java:30) ~[main/:?] {}
+	at java.base/jdk.internal.reflect.DirectConstructorHandleAccessor.newInstance(DirectConstructorHandleAccessor.java:62) ~[?:?] {}
+	at java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:499) ~[?:?] {}
+	at java.base/java.lang.reflect.Constructor.newInstance(Constructor.java:483) ~[?:?] {}
+	at net.neoforged.fml.javafmlmod.FMLModContainer.constructMod(FMLModContainer.java:124) ~[loader-11.0.15.jar:11.0] {}
+	at net.neoforged.fml.ModLoader.lambda$constructMods$0(ModLoader.java:125) ~[loader-11.0.15.jar:11.0] {}
+	at net.neoforged.fml.ModLoader.lambda$dispatchParallelTask$3(ModLoader.java:203) ~[loader-11.0.15.jar:11.0] {}
+	at java.base/java.util.concurrent.CompletableFuture.uniHandle(CompletableFuture.java:955) ~[?:?] {}
+	at java.base/java.util.concurrent.CompletableFuture$UniHandle.tryFire(CompletableFuture.java:932) ~[?:?] {}
+	at java.base/java.util.concurrent.CompletableFuture$Completion.exec(CompletableFuture.java:504) ~[?:?] {}
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:511) ~[?:?] {}
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1450) ~[?:?] {}
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:2019) ~[?:?] {}
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:187) ~[?:?] {}
+
+
+-- System Details --
+Details:
+	Minecraft Version: 26.1.2
+	Minecraft Version ID: 26.1.2
+	Operating System: Linux (amd64) version 7.0.0-48-generic
+	Java Version: 25.0.5.1, Ubuntu
+	Java VM Version: OpenJDK 64-Bit Server VM (mixed mode, sharing), Ubuntu
+	Memory: 12026664 bytes (11 MiB) / 173015040 bytes (165 MiB) up to 536870912 bytes (512 MiB)
+	Memory (heap): init: 512MiB, used: 152MiB, committed: 165MiB, max: 512MiB
+	Memory (non-head): init: 007MiB, used: 105MiB, committed: 108MiB, max: 000MiB
+	CPUs: 56
+	Processor Vendor: GenuineIntel
+	Processor Name: Intel(R) Xeon(R) CPU E5-2690 v4 @ 2.60GHz
+	Identifier: Intel64 Family 6 Model 79 Stepping 1
+	Microarchitecture: Broadwell (Server)
+	Frequency (GHz): 2.60
+	Number of physical packages: 2
+	Number of physical CPUs: 28
+	Number of logical CPUs: 56
+	Graphics card #0 name: MGA G200EH
+	Graphics card #0 vendor: Matrox Electronics Systems Ltd. (0x102b)
+	Graphics card #0 VRAM (MiB): 16.00
+	Graphics card #0 deviceId: 0x0533
+	Graphics card #0 versionInfo: unknown
+	Graphics card #1 name: GV100GL [Tesla V100 PCIe 32GB]
+	Graphics card #1 vendor: NVIDIA Corporation (0x10de)
+	Graphics card #1 VRAM (MiB): 32800.00
+	Graphics card #1 deviceId: 0x1db6
+	Graphics card #1 versionInfo: unknown
+	Graphics card #2 name: GV100GL [Tesla V100 PCIe 32GB]
+	Graphics card #2 vendor: NVIDIA Corporation (0x10de)
+	Graphics card #2 VRAM (MiB): 32800.00
+	Graphics card #2 deviceId: 0x1db6
+	Graphics card #2 versionInfo: unknown
+	Graphics card #3 name: GV100GL [Tesla V100 SXM2 16GB]
+	Graphics card #3 vendor: NVIDIA Corporation (0x10de)
+	Graphics card #3 VRAM (MiB): 16416.00
+	Graphics card #3 deviceId: 0x1db1
+	Graphics card #3 versionInfo: unknown
+	Virtual memory max (MiB): 134906.42
+	Virtual memory used (MiB): 34070.18
+	Swap memory total (MiB): 8192.00
+	Swap memory used (MiB): 0.00
+	Space in storage for jna.tmpdir (MiB): <path not set>
+	Space in storage for org.lwjgl.system.SharedLibraryExtractPath (MiB): <path not set>
+	Space in storage for io.netty.native.workdir (MiB): <path not set>
+	Space in storage for java.io.tmpdir (MiB): available: 126322.52, total: 126714.44
+	Space in storage for workdir (MiB): available: 12013.65, total: 100220.93
+	JVM Flags: 1 total; -Xmx512m
+	Debug Flags: 0 total; 
+	Class Processors: 
+		00,00%: neoforge:computing_frames (marker)
+		00,00%: neoforge:runtime_enum_extender
+		05,04%: neoforge:access_transformer
+		00,09%: neoforge:mixin
+		00,00%: neoforge:simple_processors_default (marker)
+		00,02%: neoforge.coremods:field_to_getter.net.minecraft.world.level.biome.biome
+		00,02%: neoforge.coremods:field_to_getter.net.minecraft.world.level.block.flowerpotblock
+		00,02%: neoforge.coremods:field_to_getter.net.minecraft.world.level.levelgen.structure.structure
+		00,40%: neoforge.coremods:method_redirector
+	Mod List: 
+		minecraft-patched-26.1.2.130.jar                  |Minecraft                     |minecraft                     |26.1.2              |Manifest: NOSIGNATURE
+		neoforge-26.1.2.130-universal.jar                 |NeoForge                      |neoforge                      |26.1.2.130          |Manifest: NOSIGNATURE
+		syscore-core-1.0.0.jar                            |SysCore Core                  |syscore                       |1.0.0               |Manifest: 69ab9429f73405a4e5f91465bf110a6532f772b235377991175a42af4ca20d27
+		main                                              |SysCore: Power & Grid         |syscore_power                 |0.1.0-alpha.1       |Manifest: NOSIGNATURE
+	Crash Report UUID: aea480e4-4dc6-49b5-bbd4-1ea37b5f749d
+	FML: 11.0.15
+	NeoForge: 26.1.2.130
