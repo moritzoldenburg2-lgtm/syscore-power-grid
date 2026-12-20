@@ -80,11 +80,11 @@ public abstract class BasePowerHmiScreen<T extends AbstractContainerMenu>
      * and the HMI header (title, badge, status LED, optional LOTO indicator).
      * <p>
      * This method draws NO widgets — only static chrome. It is intentionally called
-     * AFTER {@code super.extractRenderState(...)} (vanilla background/labels) and
-     * BEFORE {@link #drawHmiContent} (concrete widgets), so the layering is:
+     * AFTER the vanilla background/labels pass and BEFORE {@link #drawHmiContent}
+     * (concrete widgets), so the layering is:
      * vanilla background &rarr; panel/header chrome &rarr; widgets/content.
-     * Because {@code super.extractRenderState(...)} does not render widgets, the
-     * panel cannot overdraw any EditBox or custom widget.
+     * Because the vanilla pass does not render widgets, the panel cannot
+     * overdraw any EditBox or custom widget.
      * </p>
      *
      * @param gui    the graphics extractor
