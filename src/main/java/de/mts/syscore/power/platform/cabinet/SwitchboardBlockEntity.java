@@ -196,6 +196,30 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
             // Open the HMI on the server side is not possible; the block item handles screens.
             return InteractionResult.PASS;
         }
+        if (context.action() == ToolAction.WRENCH_DISMANTLE
+                && context.player() != null && context.player().isShiftKeyDown()) {
+            // Shift + wrench: first demount a mounted LV door (drop the door item),
+            // then let the cabinet itself be dismantled.
+            if (bay.doorVariant() != DoorVariant.NONE) {
+                DoorVariant variant = bay.doorVariant();
+                setDoor(DoorVariant.NONE, false);
+                if (level != null && !level.isClientSide()) {
+                    net.minecraft.world.item.Item doorItem = switch (variant) {
+                        case SOLID -> de.mts.syscore.power.registry.PowerItems.DOOR_SMALL_SOLID.get();
+                        case WINDOWED -> de.mts.syscore.power.registry.PowerItems.DOOR_SMALL_WINDOWED.get();
+                        case NONE -> null;
+                    };
+                    if (doorItem != null) {
+                        net.minecraft.world.item.ItemStack drop = new net.minecraft.world.item.ItemStack(doorItem);
+                        net.minecraft.world.entity.item.ItemEntity entity = new net.minecraft.world.entity.item.ItemEntity(
+                                level, worldPosition.getX() + 0.5, worldPosition.getY() + 0.5,
+                                worldPosition.getZ() + 0.5, drop);
+                        level.addFreshEntity(entity);
+                    }
+                }
+                return InteractionResult.SUCCESS_SERVER;
+            }
+        }
         return InteractionResult.PASS;
     }
 

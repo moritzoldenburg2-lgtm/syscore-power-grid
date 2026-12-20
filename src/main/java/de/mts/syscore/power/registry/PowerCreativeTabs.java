@@ -27,6 +27,18 @@ public final class PowerCreativeTabs {
                         for (String id : PowerGridContent.simpleItems()) {
                             output.accept(PowerItems.simple().get(id).get());
                         }
+                        // Phase 2: switchboards, terminal clamps, doors and E-Stop pillar.
+                        for (var holder : PowerBlocks.SWITCHBOARDS.values()) {
+                            output.accept(new ItemStack(holder.get()));
+                        }
+                        for (var holder : PowerItems.CLAMP_ITEMS.values()) {
+                            output.accept(holder.get());
+                        }
+                        output.accept(PowerItems.DOOR_SMALL_SOLID.get());
+                        output.accept(PowerItems.DOOR_SMALL_WINDOWED.get());
+                        output.accept(PowerItems.DOOR_TALL_SOLID.get());
+                        output.accept(PowerItems.DOOR_TALL_WINDOWED.get());
+                        output.accept(PowerItems.E_STOP_PILLAR.get());
                         for (PowerFluids.Entry e : PowerFluids.entries().values()) {
                             output.accept(e.bucket().get());
                         }

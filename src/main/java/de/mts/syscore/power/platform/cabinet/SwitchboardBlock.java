@@ -203,6 +203,56 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable {
                 && s.getValue(FACING) == facing;
     }
 
+    /**
+     * Bare-hand interaction with an HV cabinet:
+     * <ul>
+     *   <li>A closed door blocks manual switching (open the door first).</li>
+     *   <li>An open, conducting HV cell (&ge; 20 kV) without LOTO causes contact damage
+     *       unless the player holds an insulated tool.</li>
+     * </ul>
+     */
+    @Override
+    public net.minecraft.world.InteractionResult useItemOn(net.minecraft.world.item.ItemStack stack,
+                                                           BlockState state,
+                                                           net.minecraft.world.level.Level level,
+                                                           net.minecraft.core.BlockPos pos,
+                                                           net.minecraft.world.entity.player.Player player,
+                                                           net.minecraft.world.InteractionHand hand,
+                                                           net.minecraft.world.phys.BlockHitResult hit) {
+        if (level.isClientSide()) {
+            return net.minecraft.world.InteractionResult.SUCCESS;
+        }
+        boolean hv = !halfBlock;
+        boolean loto = state.getValue(LOTO_LOCKED);
+        boolean conducting = state.getValue(BREAKER_POSITION) == SwitchboardBreakerPosition.CLOSED;
+        boolean doorClosed = state.getValue(DOOR_VARIANT) != SwitchboardDoorVariant.NONE
+                && !state.getValue(DOOR_OPEN);
+
+        // Closed door: no accidental switching.
+        if (doorClosed) {
+            player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                    "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".switchboard.door_closed"));
+            return net.minecraft.world.InteractionResult.FAIL;
+        }
+
+        // HV touch protection: open live cell without LOTO and without insulated tool.
+        if (hv && conducting && !loto && !isInsulatedTool(stack)) {
+            if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                player.hurtServer(serverLevel, player.damageSources().generic(), 4.0f);
+            }
+            player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                    "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".switchboard.hv_shock"));
+            return net.minecraft.world.InteractionResult.FAIL;
+        }
+        return net.minecraft.world.InteractionResult.PASS;
+    }
+
+    /** True when the held item is an insulated tool (SysCore rubber/insulation family). */
+    private static boolean isInsulatedTool(net.minecraft.world.item.ItemStack stack) {
+        String path = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        return path.contains("insulated") || path.contains("rubber_gloves") || path.contains("insulation");
+    }
+
     // ---- state sync helpers used by the block entity ----
 
     /** Applies the bay's visual state to the BlockState. */

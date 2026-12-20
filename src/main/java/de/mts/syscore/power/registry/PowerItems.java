@@ -3,10 +3,14 @@ package de.mts.syscore.power.registry;
 import de.mts.syscore.power.SysCorePowerConstants;
 import de.mts.syscore.power.core.cabinet.TerminalModuleKind;
 import de.mts.syscore.power.core.content.PowerGridContent;
+import de.mts.syscore.power.platform.cabinet.EStopPillarBlock;
+import de.mts.syscore.power.platform.cabinet.EStopPillarBlockEntity;
 import de.mts.syscore.power.platform.cabinet.SwitchboardBlock;
+import de.mts.syscore.power.platform.cabinet.SwitchboardDoorBlock;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -39,6 +43,12 @@ public final class PowerItems {
     public static final DeferredItem<Item> DOOR_TALL_SOLID;
     public static final DeferredItem<Item> DOOR_TALL_WINDOWED;
 
+    /** Switchboard door block (2 px thin panel in front of HV cabinets). */
+    public static final DeferredBlock<SwitchboardDoorBlock> SWITCHBOARD_DOOR_BLOCK;
+
+    /** Emergency stop pillar block. */
+    public static final DeferredBlock<EStopPillarBlock> E_STOP_PILLAR;
+
     static {
         for (String id : PowerGridContent.simpleItems()) {
             SIMPLE.put(id, ITEMS.registerSimpleItem(id));
@@ -68,10 +78,36 @@ public final class PowerItems {
                 ITEMS.registerSimpleItem("hv_breaker_clamp"));
         CLAMP_ITEMS.put(TerminalModuleKind.ISOLATOR_LOTO_CLAMP,
                 ITEMS.registerSimpleItem("isolator_loto_clamp"));
-        DOOR_SMALL_SOLID = ITEMS.registerSimpleItem("switchboard_door_small_solid");
-        DOOR_SMALL_WINDOWED = ITEMS.registerSimpleItem("switchboard_door_small_windowed");
-        DOOR_TALL_SOLID = ITEMS.registerSimpleItem("switchboard_door_tall_solid");
-        DOOR_TALL_WINDOWED = ITEMS.registerSimpleItem("switchboard_door_tall_windowed");
+        DOOR_SMALL_SOLID = ITEMS.register("switchboard_door_small_solid",
+                () -> new de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem(
+                        new Item.Properties(),
+                        de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem.DoorSize.SMALL,
+                        de.mts.syscore.power.core.cabinet.DoorVariant.SOLID));
+        DOOR_SMALL_WINDOWED = ITEMS.register("switchboard_door_small_windowed",
+                () -> new de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem(
+                        new Item.Properties(),
+                        de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem.DoorSize.SMALL,
+                        de.mts.syscore.power.core.cabinet.DoorVariant.WINDOWED));
+        DOOR_TALL_SOLID = ITEMS.register("switchboard_door_tall_solid",
+                () -> new de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem(
+                        new Item.Properties(),
+                        de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem.DoorSize.TALL,
+                        de.mts.syscore.power.core.cabinet.DoorVariant.SOLID));
+        DOOR_TALL_WINDOWED = ITEMS.register("switchboard_door_tall_windowed",
+                () -> new de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem(
+                        new Item.Properties(),
+                        de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem.DoorSize.TALL,
+                        de.mts.syscore.power.core.cabinet.DoorVariant.WINDOWED));
+        SWITCHBOARD_DOOR_BLOCK = PowerBlocks.BLOCKS.registerBlock("switchboard_door",
+                SwitchboardDoorBlock::new,
+                props -> props.strength(2.0f, 4.0f)
+                        .sound(net.minecraft.world.level.block.SoundType.METAL)
+                        .noOcclusion());
+        E_STOP_PILLAR = PowerBlocks.BLOCKS.registerBlock("e_stop_pillar",
+                EStopPillarBlock::new,
+                props -> props.strength(2.5f, 5.0f)
+                        .sound(net.minecraft.world.level.block.SoundType.METAL)
+                        .noOcclusion());
     }
 
     private PowerItems() {
