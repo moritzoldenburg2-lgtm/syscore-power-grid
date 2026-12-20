@@ -8,3 +8,5 @@ run/
 logs/
 .vscode/
 src/generated/
+.cache/
+config/

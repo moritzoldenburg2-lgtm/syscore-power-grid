@@ -489,7 +489,7 @@ def main():
         lang_en[f"block.{NS}.{fid}_block"] = en
         lang_de[f"block.{NS}.{fid}_block"] = de
         write_json(os.path.join(ASSETS, "models", "block", fid + "_block.json"),
-                   {"textures": {"particle": "minecraft:block/water_still"}})
+                   {"textures": {"particle": "syscore:block/molten_still"}})
         write_json(os.path.join(ASSETS, "blockstates", fid + "_block.json"),
                    {"variants": {"": {"model": f"{NS}:block/{fid}_block"}}})
 
