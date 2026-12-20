@@ -10,3 +10,5 @@ logs/
 src/generated/
 .cache/
 config/
+
+crash-reports/
