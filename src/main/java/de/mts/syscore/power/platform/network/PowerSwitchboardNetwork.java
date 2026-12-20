@@ -57,7 +57,7 @@ public final class PowerSwitchboardNetwork {
 
     /** Client side: forwards the snapshot to the registered client handler. */
     private static void onSyncPayload(SwitchboardSyncPayload payload, IPayloadContext context) {
-        clientSyncHandler.accept(payload);
+        context.enqueueWork(() -> clientSyncHandler.accept(payload));
     }
 
     /** Server side: mutates the target block entity and syncs the result back. */
