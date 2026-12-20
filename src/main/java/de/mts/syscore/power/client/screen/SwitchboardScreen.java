@@ -35,6 +35,9 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
     private static final int TEXT_SECONDARY = 0xFFA9B7CC;
     private static final int TEXT_MUTED = 0xFFA9B7CC;
 
+    /** Target cabinet position for action records. */
+    private net.minecraft.core.BlockPos targetPos = net.minecraft.core.BlockPos.ZERO;
+
     /** Button width for control buttons. */
     private static final int BTN_W = 44;
 
@@ -104,6 +107,13 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
         super(menu, playerInventory, title);
     }
 
+    /**
+     * Sets the target cabinet position for all pending actions.
+     */
+    public void setTargetPos(net.minecraft.core.BlockPos pos) {
+        this.targetPos = pos;
+    }
+
     @Override
     protected void init() {
         super.init();
@@ -159,7 +169,7 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
             try {
                 long limit = Long.parseLong(value);
                 if (limit > 0) {
-                    SwitchboardClientData.addPendingAction(SwitchboardAction.wattLimit(limit));
+                    SwitchboardClientData.addPendingAction(new SwitchboardAction.SetWattLimit(targetPos, limit));
                 }
             } catch (NumberFormatException ignored) {
                 // Ignore invalid input
@@ -172,7 +182,7 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
         int lotoX = centerX + 80 + 4;
         lotoBtn = Button.builder(
                         Component.literal(data.lotoLocked() ? "[LOTO] LOCKED" : "[LOTO] UNLOCKED"),
-                        button -> SwitchboardClientData.addPendingAction(SwitchboardAction.toggleLoto()))
+                        button -> SwitchboardClientData.addPendingAction(new SwitchboardAction.ToggleLoto(targetPos)))
                 .bounds(lotoX, editY, 80, 16)
                 .build();
         addRenderableWidget(lotoBtn);
@@ -183,7 +193,7 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
      */
     private Button createRoleButton(String label, CabinetRole role, int x, int y, boolean active) {
         Button b = Button.builder(Component.literal(label),
-                        button -> SwitchboardClientData.addPendingAction(SwitchboardAction.role(role)))
+                        button -> SwitchboardClientData.addPendingAction(new SwitchboardAction.SetRole(targetPos, role)))
                 .bounds(x, y, BTN_W, BTN_H)
                 .build();
         b.active = !active;
@@ -196,9 +206,9 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
     private Button createBreakerButton(String label, int x, int y) {
         return Button.builder(Component.literal(label), button -> {
             switch (label) {
-                case "OPEN" -> SwitchboardClientData.addPendingAction(SwitchboardAction.openBreaker());
-                case "CLOSED" -> SwitchboardClientData.addPendingAction(SwitchboardAction.closeBreaker());
-                default -> SwitchboardClientData.addPendingAction(SwitchboardAction.resetTrip());
+                case "OPEN" -> SwitchboardClientData.addPendingAction(new SwitchboardAction.OpenBreaker(targetPos));
+                case "CLOSED" -> SwitchboardClientData.addPendingAction(new SwitchboardAction.CloseBreaker(targetPos));
+                default -> SwitchboardClientData.addPendingAction(new SwitchboardAction.ResetTrip(targetPos));
             }
         })
                 .bounds(x, y, BTN_W, BTN_H)
@@ -210,7 +220,7 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
      */
     private Button createUflsButton(String label, UflsPriority priority, int x, int y, boolean active) {
         Button b = Button.builder(Component.literal(label),
-                        button -> SwitchboardClientData.addPendingAction(SwitchboardAction.ufls(priority)))
+                        button -> SwitchboardClientData.addPendingAction(new SwitchboardAction.SetUfls(targetPos, priority)))
                 .bounds(x, y, BTN_W, BTN_H)
                 .build();
         b.active = !active;
