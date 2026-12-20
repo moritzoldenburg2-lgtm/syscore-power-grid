@@ -165,6 +165,37 @@ public record SwitchboardClientData(
         );
     }
 
+    /**
+     * Rebuilds a {@link SwitchboardClientData} from the typed sync payload
+     * ({@code SwitchboardSyncPayload} record). Ordinals are clamped to the
+     * enum bounds; the lockout reason is resolved from its stable wire key.
+     */
+    public static SwitchboardClientData fromSyncPayload(
+            de.mts.syscore.power.platform.network.SwitchboardSyncPayload payload,
+            List<TerminalModuleKind> modules) {
+        return new SwitchboardClientData(
+                CabinetRole.values()[clampOrdinal(payload.roleOrdinal(), CabinetRole.values().length)],
+                BreakerPosition.values()[clampOrdinal(payload.breakerOrdinal(), BreakerPosition.values().length)],
+                payload.lotoLocked(),
+                payload.wattTripLimit(),
+                UflsPriority.values()[clampOrdinal(payload.uflsOrdinal(), UflsPriority.values().length)],
+                DoorVariant.values()[clampOrdinal(payload.doorOrdinal(), DoorVariant.values().length)],
+                payload.doorOpen(),
+                PowerVisualState.values()[clampOrdinal(payload.visualOrdinal(), PowerVisualState.values().length)],
+                MachineState.IDLE,
+                payload.lockoutReason(),
+                payload.volts(),
+                payload.amps(),
+                payload.watts(),
+                payload.maxWatts(),
+                payload.frequencyHz(),
+                payload.loadPercent(),
+                payload.n1Redundant(),
+                modules == null ? List.of() : List.copyOf(modules),
+                payload.tierLevel()
+        );
+    }
+
     private static int clampOrdinal(int ordinal, int length) {
         return ordinal >= 0 && ordinal < length ? ordinal : 0;
     }
