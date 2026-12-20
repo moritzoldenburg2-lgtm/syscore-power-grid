@@ -47,7 +47,7 @@ public record SwitchboardClientData(
 ) {
 
     /** Number of terminal module slots on the switchboard. */
-    public static final int SLOT_COUNT = 8;
+    public static final int SLOT_COUNT = 4;
 
     /** Static holder for the latest client-side data snapshot. */
     private static volatile SwitchboardClientData holder = new SwitchboardClientData(
