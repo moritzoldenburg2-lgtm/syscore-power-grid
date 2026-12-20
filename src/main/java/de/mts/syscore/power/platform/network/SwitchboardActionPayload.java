@@ -14,7 +14,8 @@ import de.mts.syscore.power.SysCorePowerConstants;
  * NOT needed here because the limit is sent as two var ints only when the
  * value exceeds int range - callers currently use values within int range).
  */
-public record SwitchboardActionPayload(Action action, int value) implements CustomPacketPayload {
+public record SwitchboardActionPayload(net.minecraft.core.BlockPos pos, Action action, int value)
+        implements CustomPacketPayload {
 
     /** HMI actions the client can request from the server. */
     public enum Action {
@@ -39,15 +40,17 @@ public record SwitchboardActionPayload(Action action, int value) implements Cust
             StreamCodec.of(SwitchboardActionPayload::encode, SwitchboardActionPayload::decode);
 
     public static void encode(FriendlyByteBuf buf, SwitchboardActionPayload payload) {
+        buf.writeBlockPos(payload.pos());
         buf.writeVarInt(payload.action().ordinal());
         buf.writeVarInt(payload.value());
     }
 
     public static SwitchboardActionPayload decode(FriendlyByteBuf buf) {
+        net.minecraft.core.BlockPos pos = buf.readBlockPos();
         int ordinal = buf.readVarInt();
         Action action = Action.values()[ordinal];
         int value = buf.readVarInt();
-        return new SwitchboardActionPayload(action, value);
+        return new SwitchboardActionPayload(pos, action, value);
     }
 
     @Override

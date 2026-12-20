@@ -358,6 +358,59 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
         }
     }
 
+    // ---- HMI sync payload ----
+
+    /**
+     * Builds the full HMI sync payload (24-raw-int snapshot in
+     * {@code SwitchboardMenu} layout + installed module names) for clients.
+     */
+    public de.mts.syscore.power.platform.network.SwitchboardSyncPayload buildSyncPayload() {
+        int[] s = new int[24];
+        s[0] = bay.role().ordinal();
+        s[1] = bay.breakerPosition().ordinal();
+        s[2] = bay.isLotoLocked() ? 1 : 0;
+        long limit = bay.wattTripLimit();
+        s[3] = (int) (limit & 0xFFFFFFFFL);
+        s[4] = (int) (limit >>> 32);
+        s[5] = bay.uflsPriority().ordinal();
+        s[6] = bay.doorVariant().ordinal();
+        s[7] = bay.isDoorOpen() ? 1 : 0;
+        s[8] = bay.visualState().ordinal();
+        s[9] = 0; // machineState: derived client-side from visualState
+        s[10] = lockoutOrdinal(bay.lockoutReason());
+        writeDouble(s, 11, liveVolts);
+        writeDouble(s, 13, liveAmps);
+        writeDouble(s, 15, liveWatts);
+        writeDouble(s, 17, bay.tier().nominalWatts());
+        writeDouble(s, 19, 50.0); // grid frequency
+        writeDouble(s, 21, bay.wattTripLimit() <= 0 ? 0.0
+                : Math.min(100.0, liveWatts / bay.wattTripLimit() * 100.0));
+        s[23] = n1Redundant ? 1 : 0;
+        List<String> modules = new ArrayList<>(installedModules.size());
+        for (TerminalModuleKind kind : installedModules) {
+            modules.add(kind.name());
+        }
+        return new de.mts.syscore.power.platform.network.SwitchboardSyncPayload(s, modules);
+    }
+
+    private static void writeDouble(int[] target, int index, double value) {
+        long bits = Double.doubleToLongBits(value);
+        target[index] = (int) (bits & 0xFFFFFFFFL);
+        target[index + 1] = (int) (bits >>> 32);
+    }
+
+    /** Stable ordinal of a lockout reason within the core lockout order. */
+    private static int lockoutOrdinal(LockoutReason reason) {
+        int ordinal = 0;
+        for (LockoutReason candidate : de.mts.syscore.power.client.screen.LockoutOrder.ORDER) {
+            if (candidate == reason) {
+                return ordinal;
+            }
+            ordinal++;
+        }
+        return 0;
+    }
+
     // ---- dirty + sync ----
 
     /** Marks the grid dirty and syncs the visual BlockState to clients. */
@@ -376,5 +429,8 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
             }
         }
         setChanged();
+        // Push the HMI snapshot to all clients tracking this cabinet.
+        net.neoforged.neoforge.network.PacketDistributor
+                .sendToPlayersTrackingEntityAndSelf(this, buildSyncPayload());
     }
 }

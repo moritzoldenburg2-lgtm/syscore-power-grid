@@ -172,7 +172,7 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
         int lotoX = centerX + 80 + 4;
         lotoBtn = Button.builder(
                         Component.literal(data.lotoLocked() ? "[LOTO] LOCKED" : "[LOTO] UNLOCKED"),
-                        button -> SwitchboardClientData.addPendingAction(SwitchboardAction.TOGGLE_LOTO))
+                        button -> SwitchboardClientData.addPendingAction(SwitchboardAction.toggleLoto()))
                 .bounds(lotoX, editY, 80, 16)
                 .build();
         addRenderableWidget(lotoBtn);
@@ -196,9 +196,9 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
     private Button createBreakerButton(String label, int x, int y) {
         return Button.builder(Component.literal(label), button -> {
             switch (label) {
-                case "OPEN" -> SwitchboardClientData.addPendingAction(SwitchboardAction.OPEN_BREAKER);
-                case "CLOSED" -> SwitchboardClientData.addPendingAction(SwitchboardAction.CLOSE_BREAKER);
-                default -> SwitchboardClientData.addPendingAction(SwitchboardAction.RESET_TRIP);
+                case "OPEN" -> SwitchboardClientData.addPendingAction(SwitchboardAction.openBreaker());
+                case "CLOSED" -> SwitchboardClientData.addPendingAction(SwitchboardAction.closeBreaker());
+                default -> SwitchboardClientData.addPendingAction(SwitchboardAction.resetTrip());
             }
         })
                 .bounds(x, y, BTN_W, BTN_H)
