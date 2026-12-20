@@ -1,6 +1,9 @@
 {
   "block.syscore_power.battery_acid_block": "Batteriesäure",
+  "block.syscore_power.clamp.class.full_block_hv": "HV-Vollblockschrank (PT4-PT8)",
+  "block.syscore_power.clamp.class.half_block_lv": "LV-Halbhochschrank (PT1-PT3)",
   "block.syscore_power.e_stop_pillar": "Not-Halt-Säule",
+  "block.syscore_power.estop.coupled": "Not-Halt-Säule mit Schaltschrank gekuppelt",
   "block.syscore_power.lithium_electrolyte_block": "Lithium-Elektrolyt",
   "block.syscore_power.molten_electrical_steel_block": "Flüssiger Elektrostahl",
   "block.syscore_power.sf6_gas_block": "SF6-Gas",
@@ -29,6 +32,8 @@
   "item.syscore_power.bms_controller_board": "BMS-Steuerplatine",
   "item.syscore_power.breaker_clamp": "Schutzschalt-Klemme",
   "item.syscore_power.cell_separator": "Zellseparator",
+  "item.syscore_power.clamp.compatible": "Kompatibel mit: %s",
+  "item.syscore_power.clamp.lv230_only": "Nur fuer 230-V-IT/UPS- und 48-V-Wandler-Schraenke",
   "item.syscore_power.coated_electrode_foil": "Beschichtete Elektrodenfolie",
   "item.syscore_power.copper_busbar": "Kupfer-Stromschiene",
   "item.syscore_power.crude_solar_cell": "Grobe Solarzelle",

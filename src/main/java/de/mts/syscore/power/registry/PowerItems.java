@@ -4,6 +4,7 @@ import de.mts.syscore.power.SysCorePowerConstants;
 import de.mts.syscore.power.core.cabinet.TerminalModuleKind;
 import de.mts.syscore.power.core.content.PowerGridContent;
 import de.mts.syscore.power.platform.cabinet.EStopPillarBlock;
+import de.mts.syscore.power.platform.cabinet.TerminalClampItem;
 import de.mts.syscore.power.platform.cabinet.EStopPillarBlockEntity;
 import de.mts.syscore.power.platform.cabinet.SwitchboardBlock;
 import de.mts.syscore.power.platform.cabinet.SwitchboardDoorBlock;
@@ -49,6 +50,12 @@ public final class PowerItems {
     /** Emergency stop pillar block. */
     public static final DeferredBlock<EStopPillarBlock> E_STOP_PILLAR;
 
+    /** BlockItem for the emergency stop pillar (creative tab would otherwise get Items.AIR). */
+    public static final DeferredItem<BlockItem> E_STOP_PILLAR_ITEM;
+
+    /** BlockItem for the switchboard door block. */
+    public static final DeferredItem<BlockItem> SWITCHBOARD_DOOR_ITEM;
+
     static {
         for (String id : PowerGridContent.simpleItems()) {
             SIMPLE.put(id, ITEMS.registerSimpleItem(id));
@@ -64,22 +71,32 @@ public final class PowerItems {
             SWITCHBOARD_ITEMS.put(level, ITEMS.registerSimpleBlockItem(
                     "switchboard_pt" + level, block, Item.Properties::new));
         }
+        // Terminal clamp modules: real TerminalClampItem instances bound to their kind
+        // (implements ITerminalModule). registerItem injects the registered id into props.
         CLAMP_ITEMS.put(TerminalModuleKind.FEED_THROUGH_CLAMP,
-                ITEMS.registerSimpleItem("feed_through_clamp"));
+                ITEMS.registerItem("feed_through_clamp",
+                        props -> new TerminalClampItem(props, TerminalModuleKind.FEED_THROUGH_CLAMP)));
         CLAMP_ITEMS.put(TerminalModuleKind.BREAKER_CLAMP,
-                ITEMS.registerSimpleItem("breaker_clamp"));
+                ITEMS.registerItem("breaker_clamp",
+                        props -> new TerminalClampItem(props, TerminalModuleKind.BREAKER_CLAMP)));
         CLAMP_ITEMS.put(TerminalModuleKind.METERING_CLAMP,
-                ITEMS.registerSimpleItem("metering_clamp"));
+                ITEMS.registerItem("metering_clamp",
+                        props -> new TerminalClampItem(props, TerminalModuleKind.METERING_CLAMP)));
         CLAMP_ITEMS.put(TerminalModuleKind.IT_UPS_FEED_CLAMP,
-                ITEMS.registerSimpleItem("it_ups_feed_clamp"));
+                ITEMS.registerItem("it_ups_feed_clamp",
+                        props -> new TerminalClampItem(props, TerminalModuleKind.IT_UPS_FEED_CLAMP)));
         CLAMP_ITEMS.put(TerminalModuleKind.EXOTIC_48V_CONVERTER_CLAMP,
-                ITEMS.registerSimpleItem("exotic_48v_converter_clamp"));
+                ITEMS.registerItem("exotic_48v_converter_clamp",
+                        props -> new TerminalClampItem(props, TerminalModuleKind.EXOTIC_48V_CONVERTER_CLAMP)));
         CLAMP_ITEMS.put(TerminalModuleKind.HV_FEED_THROUGH_CLAMP,
-                ITEMS.registerSimpleItem("hv_feed_through_clamp"));
+                ITEMS.registerItem("hv_feed_through_clamp",
+                        props -> new TerminalClampItem(props, TerminalModuleKind.HV_FEED_THROUGH_CLAMP)));
         CLAMP_ITEMS.put(TerminalModuleKind.HV_BREAKER_CLAMP,
-                ITEMS.registerSimpleItem("hv_breaker_clamp"));
+                ITEMS.registerItem("hv_breaker_clamp",
+                        props -> new TerminalClampItem(props, TerminalModuleKind.HV_BREAKER_CLAMP)));
         CLAMP_ITEMS.put(TerminalModuleKind.ISOLATOR_LOTO_CLAMP,
-                ITEMS.registerSimpleItem("isolator_loto_clamp"));
+                ITEMS.registerItem("isolator_loto_clamp",
+                        props -> new TerminalClampItem(props, TerminalModuleKind.ISOLATOR_LOTO_CLAMP)));
         // registerItem(String, Function<Properties,I>) injiziert die registrierte ID in die Properties.
         DOOR_SMALL_SOLID = ITEMS.registerItem("switchboard_door_small_solid",
                 props -> new de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem(
@@ -111,6 +128,10 @@ public final class PowerItems {
                 props -> props.strength(2.5f, 5.0f)
                         .sound(net.minecraft.world.level.block.SoundType.METAL)
                         .noOcclusion());
+        // BlockItems for the phase-2 blocks: without them the creative tab would receive
+        // Items.AIR and crash with IllegalStateException on output.accept(...).
+        E_STOP_PILLAR_ITEM = ITEMS.registerSimpleBlockItem("e_stop_pillar", E_STOP_PILLAR, Item.Properties::new);
+        SWITCHBOARD_DOOR_ITEM = ITEMS.registerSimpleBlockItem("switchboard_door", SWITCHBOARD_DOOR_BLOCK, Item.Properties::new);
     }
 
     private PowerItems() {
