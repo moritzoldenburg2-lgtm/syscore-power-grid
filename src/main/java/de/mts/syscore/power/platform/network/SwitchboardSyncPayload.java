@@ -18,8 +18,12 @@ import java.util.List;
  */
 public record SwitchboardSyncPayload(int[] snapshot, List<String> modules) implements CustomPacketPayload {
 
+    // createType(String) setzt Default-Namespace "minecraft" -> forbidden domain.
+    // Expliziter Identifier mit eigener Domain noetig (Type ist ein public Record).
     public static final CustomPacketPayload.Type<SwitchboardSyncPayload> TYPE =
-            CustomPacketPayload.createType(SysCorePowerConstants.MOD_ID + ":switchboard_sync");
+            new CustomPacketPayload.Type<>(
+                    net.minecraft.resources.Identifier.fromNamespaceAndPath(
+                            SysCorePowerConstants.MOD_ID, "switchboard_sync"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, SwitchboardSyncPayload> CODEC =
             StreamCodec.of(SwitchboardSyncPayload::encode, SwitchboardSyncPayload::decode);

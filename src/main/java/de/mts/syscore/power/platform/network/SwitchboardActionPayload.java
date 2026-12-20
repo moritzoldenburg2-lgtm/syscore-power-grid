@@ -28,8 +28,12 @@ public record SwitchboardActionPayload(Action action, int value) implements Cust
         SET_DOOR
     }
 
+    // createType(String) setzt Default-Namespace "minecraft" -> forbidden domain.
+    // Expliziter Identifier mit eigener Domain noetig (Type ist ein public Record).
     public static final CustomPacketPayload.Type<SwitchboardActionPayload> TYPE =
-            CustomPacketPayload.createType(SysCorePowerConstants.MOD_ID + ":switchboard_action");
+            new CustomPacketPayload.Type<>(
+                    net.minecraft.resources.Identifier.fromNamespaceAndPath(
+                            SysCorePowerConstants.MOD_ID, "switchboard_action"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, SwitchboardActionPayload> CODEC =
             StreamCodec.of(SwitchboardActionPayload::encode, SwitchboardActionPayload::decode);
