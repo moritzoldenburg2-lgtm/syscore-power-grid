@@ -56,6 +56,7 @@ public abstract class BasePowerHmiScreen<T extends AbstractContainerMenu>
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(gui, mouseX, mouseY, partialTick);
         // Draw the background panel with micro-bevel
         int panelX = (this.width - PANEL_WIDTH) / 2;
         int panelY = PANEL_Y_OFFSET;

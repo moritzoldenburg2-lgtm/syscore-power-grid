@@ -26,7 +26,10 @@ public record SwitchboardActionPayload(net.minecraft.core.BlockPos pos, Action a
         SET_WATT_LIMIT,
         SET_UFLS,
         TOGGLE_LOTO,
-        SET_DOOR
+        SET_DOOR,
+        REMOVE_MODULE,
+        /** Unknown/invalid action received — server ignores on purpose. */
+        UNKNOWN
     }
 
     // createType(String) setzt Default-Namespace "minecraft" -> forbidden domain.
@@ -49,7 +52,8 @@ public record SwitchboardActionPayload(net.minecraft.core.BlockPos pos, Action a
     public static SwitchboardActionPayload decode(FriendlyByteBuf buf) {
         net.minecraft.core.BlockPos pos = buf.readBlockPos();
         int ordinal = buf.readVarInt();
-        Action action = Action.values()[ordinal];
+        Action action = ordinal >= 0 && ordinal < Action.values().length
+                ? Action.values()[ordinal] : Action.UNKNOWN;
         int value = buf.readVarInt();
         long wattLimit = buf.readLong();
         return new SwitchboardActionPayload(pos, action, value, wattLimit);

@@ -2,6 +2,9 @@ package de.mts.syscore.power.client;
 
 import de.mts.syscore.power.SysCorePowerConstants;
 import de.mts.syscore.power.registry.PowerFluids;
+import de.mts.syscore.power.client.screen.SwitchboardClientData;
+import de.mts.syscore.power.core.cabinet.TerminalModuleKind;
+import de.mts.syscore.power.platform.network.SwitchboardSyncPayload;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.block.FluidModel;
@@ -12,12 +15,17 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.RegisterFluidModelsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import de.mts.syscore.power.client.screen.SwitchboardScreen;
 import de.mts.syscore.power.platform.menu.SwitchboardMenu;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.fluid.FluidTintSources;
 import org.joml.Vector4f;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** Client entry point: fluid models and fog tint for the add-on fluids. */
 @Mod(value = SysCorePowerConstants.MOD_ID, dist = Dist.CLIENT)

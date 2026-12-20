@@ -23,7 +23,8 @@ public sealed interface SwitchboardAction permits
         SwitchboardAction.ResetTrip,
         SwitchboardAction.SetWattLimit,
         SwitchboardAction.SetUfls,
-        SwitchboardAction.ToggleLoto {
+        SwitchboardAction.ToggleLoto,
+        SwitchboardAction.RemoveModule {
 
     /** Target cabinet position of this action. */
     BlockPos pos();
@@ -92,6 +93,14 @@ public sealed interface SwitchboardAction permits
         @Override
         public SwitchboardActionPayload toPayload() {
             return new SwitchboardActionPayload(pos, SwitchboardActionPayload.Action.TOGGLE_LOTO, 0, 0L);
+        }
+    }
+
+    /** Remove a module from a slot. */
+    record RemoveModule(BlockPos pos, int slotIndex) implements SwitchboardAction {
+        @Override
+        public SwitchboardActionPayload toPayload() {
+            return new SwitchboardActionPayload(pos, SwitchboardActionPayload.Action.REMOVE_MODULE, slotIndex, 0L);
         }
     }
 
