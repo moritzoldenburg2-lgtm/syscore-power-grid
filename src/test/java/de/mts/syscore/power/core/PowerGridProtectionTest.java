@@ -46,11 +46,17 @@ class PowerGridProtectionTest {
     }
 
     @Test
-    void installModuleDuplicateFails() {
+    void installModuleDuplicatesAllowedUntilSlotCount() {
+        // Phase-2-Semantik: identische Klemmen sind bis SLOT_COUNT=4 erlaubt.
         CabinetBayState bay = new CabinetBayState(1);
         assertTrue(bay.installModule(TerminalModuleKind.FEED_THROUGH_CLAMP));
+        assertTrue(bay.installModule(TerminalModuleKind.FEED_THROUGH_CLAMP));
+        assertTrue(bay.installModule(TerminalModuleKind.FEED_THROUGH_CLAMP));
+        assertTrue(bay.installModule(TerminalModuleKind.FEED_THROUGH_CLAMP));
+        assertEquals(4, bay.modules().size());
+        // 5. Klemme muss abgelehnt werden (SLOT_COUNT erreicht).
         assertFalse(bay.installModule(TerminalModuleKind.FEED_THROUGH_CLAMP));
-        assertEquals(1, bay.modules().size());
+        assertEquals(4, bay.modules().size());
     }
 
     @Test

@@ -1,6 +1,252 @@
 {
-  "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "syscore_power:block/switchboard_pt5"
-  }
+    "particle": "syscore_power:block/switchboard_pt5"
+  },
+  "elements": [],
+  "multipart": [
+    {
+      "when": {
+        "match_all": {}
+      },
+      "apply": {
+        "when": {
+          "key": "connected_bus",
+          "op": "eq",
+          "value": "single"
+        },
+        "apply": {
+          "model": "syscore_power:block/switchboard_bus_single",
+          "y": 0
+        }
+      }
+    },
+    {
+      "when": {
+        "match_all": {}
+      },
+      "apply": {
+        "when": {
+          "key": "connected_bus",
+          "op": "eq",
+          "value": "left"
+        },
+        "apply": {
+          "model": "syscore_power:block/switchboard_bus_left",
+          "y": 0
+        }
+      }
+    },
+    {
+      "when": {
+        "match_all": {}
+      },
+      "apply": {
+        "when": {
+          "key": "connected_bus",
+          "op": "eq",
+          "value": "center"
+        },
+        "apply": {
+          "model": "syscore_power:block/switchboard_bus_center",
+          "y": 0
+        }
+      }
+    },
+    {
+      "when": {
+        "match_all": {}
+      },
+      "apply": {
+        "when": {
+          "key": "connected_bus",
+          "op": "eq",
+          "value": "right"
+        },
+        "apply": {
+          "model": "syscore_power:block/switchboard_bus_right",
+          "y": 0
+        }
+      }
+    },
+    {
+      "when": {
+        "match_all": {}
+      },
+      "apply": {
+        "when": {
+          "key": "power_visual_state",
+          "op": "eq",
+          "value": "off"
+        },
+        "apply": {
+          "model": "syscore_power:block/switchboard_led_off"
+        }
+      }
+    },
+    {
+      "when": {
+        "match_all": {}
+      },
+      "apply": {
+        "when": {
+          "key": "power_visual_state",
+          "op": "eq",
+          "value": "idle"
+        },
+        "apply": {
+          "model": "syscore_power:block/switchboard_led_idle"
+        }
+      }
+    },
+    {
+      "when": {
+        "match_all": {}
+      },
+      "apply": {
+        "when": {
+          "key": "power_visual_state",
+          "op": "eq",
+          "value": "online"
+        },
+        "apply": {
+          "model": "syscore_power:block/switchboard_led_online"
+        }
+      }
+    },
+    {
+      "when": {
+        "match_all": {}
+      },
+      "apply": {
+        "when": {
+          "key": "power_visual_state",
+          "op": "eq",
+          "value": "overload"
+        },
+        "apply": {
+          "model": "syscore_power:block/switchboard_led_overload"
+        }
+      }
+    },
+    {
+      "when": {
+        "match_all": {}
+      },
+      "apply": {
+        "when": {
+          "key": "power_visual_state",
+          "op": "eq",
+          "value": "lockout"
+        },
+        "apply": {
+          "model": "syscore_power:block/switchboard_led_lockout"
+        }
+      }
+    },
+    {
+      "when": {
+        "match_all": {}
+      },
+      "apply": {
+        "when": {
+          "key": "breaker_position",
+          "op": "eq",
+          "value": "open"
+        },
+        "apply": {
+          "model": "syscore_power:block/switchboard_breaker_open"
+        }
+      }
+    },
+    {
+      "when": {
+        "match_all": {}
+      },
+      "apply": {
+        "when": {
+          "key": "breaker_position",
+          "op": "eq",
+          "value": "closed"
+        },
+        "apply": {
+          "model": "syscore_power:block/switchboard_breaker_closed"
+        }
+      }
+    },
+    {
+      "when": {
+        "match_all": {}
+      },
+      "apply": {
+        "when": {
+          "key": "breaker_position",
+          "op": "eq",
+          "value": "tripped"
+        },
+        "apply": {
+          "model": "syscore_power:block/switchboard_breaker_tripped"
+        }
+      }
+    },
+    {
+      "when": {
+        "match_all": {}
+      },
+      "apply": {
+        "when": {
+          "key": "loto_locked",
+          "op": "eq",
+          "value": "true"
+        },
+        "apply": {
+          "model": "syscore_power:block/switchboard_loto_locked"
+        }
+      }
+    },
+    {
+      "when": {
+        "match_all": {}
+      },
+      "apply": {
+        "when": {
+          "key": "door_variant",
+          "op": "eq",
+          "value": "solid"
+        },
+        "apply": {
+          "model": "syscore_power:block/switchboard_door_solid"
+        }
+      }
+    },
+    {
+      "when": {
+        "match_all": {}
+      },
+      "apply": {
+        "when": {
+          "key": "door_variant",
+          "op": "eq",
+          "value": "windowed"
+        },
+        "apply": {
+          "model": "syscore_power:block/switchboard_door_windowed"
+        }
+      }
+    },
+    {
+      "when": {
+        "match_all": {}
+      },
+      "apply": {
+        "when": {
+          "key": "door_open",
+          "op": "eq",
+          "value": "true"
+        },
+        "apply": {
+          "model": "syscore_power:block/switchboard_door_open"
+        }
+      }
+    }
+  ]
 }

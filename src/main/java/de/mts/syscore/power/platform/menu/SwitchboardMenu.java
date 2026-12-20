@@ -70,7 +70,7 @@ public class SwitchboardMenu extends AbstractContainerMenu {
      * pushed via {@code SwitchboardSyncPayload}.
      */
     public SwitchboardMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buf) {
-        this(containerId, playerInventory, null);
+        this(containerId, playerInventory, (net.minecraft.core.BlockPos) null);
     }
 
     /**
@@ -79,7 +79,7 @@ public class SwitchboardMenu extends AbstractContainerMenu {
      * kept for the vanilla contract.
      */
     public SwitchboardMenu(int containerId, Inventory playerInventory) {
-        this(containerId, playerInventory, null);
+        this(containerId, playerInventory, (net.minecraft.core.BlockPos) null);
     }
 
     /**

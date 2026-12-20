@@ -642,9 +642,12 @@ def _save_block_png(name, canvas):
 
 
 def _multipart_block_model(name, parts):
-    """Write a multipart block model JSON."""
-    write_json(os.path.join(ASSETS, "models", "block", name + ".json"),
-               {"variants": [{"apply": parts}]})
+    """Write a multipart block model JSON (valid: 'textures' + 'elements' + 'multipart')."""
+    write_json(os.path.join(ASSETS, "models", "block", name + ".json"), {
+        "textures": {"particle": f"{NS}:block/{name}"},
+        "elements": [],
+        "multipart": [{"when": {"match_all": {}}, "apply": p} for p in parts],
+    })
 
 
 def _draw_bus_segment(canvas, base_col, seg_type):
@@ -665,20 +668,24 @@ def _draw_bus_segment(canvas, base_col, seg_type):
     # Segments
     if seg_type == "single":
         c.rect(4, 6, 11, 9, base_col)
-        c.fixed[(7, 7), (8, 7), (7, 8), (8, 8)] = ramp(GOLD)[2]
+        for p in ((7, 7), (8, 7), (7, 8), (8, 8)):
+            c.fixed[p] = ramp(GOLD)[2]
     elif seg_type == "left":
         c.rect(2, 6, 6, 9, base_col)
-        c.fixed[(4, 7), (5, 7), (4, 8), (5, 8)] = ramp(GOLD)[2]
+        for p in ((4, 7), (5, 7), (4, 8), (5, 8)):
+            c.fixed[p] = ramp(GOLD)[2]
     elif seg_type == "center":
         c.rect(5, 6, 10, 9, base_col)
-        c.fixed[(7, 7), (8, 7), (7, 8), (8, 8)] = ramp(GOLD)[2]
+        for p in ((7, 7), (8, 7), (7, 8), (8, 8)):
+            c.fixed[p] = ramp(GOLD)[2]
     elif seg_type == "right":
         c.rect(9, 6, 13, 9, base_col)
-        c.fixed[(11, 7), (12, 7), (11, 8), (12, 8)] = ramp(GOLD)[2]
+        for p in ((11, 7), (12, 7), (11, 8), (12, 8)):
+            c.fixed[p] = ramp(GOLD)[2]
     _save_block_png(f"switchboard_bus_{seg_type}", c)
 
 
-def _draw_led(canvas, color):
+def _draw_led(canvas, color, state):
     """Draw a single LED indicator."""
     c = Canvas()
     c.rect(1, 1, 14, 14, SLATE)
@@ -690,7 +697,7 @@ def _draw_led(canvas, color):
     c.fixed[(9, 7)] = ramp(SLATE)[3]
     c.fixed[(6, 8)] = ramp(SLATE)[3]
     c.fixed[(9, 8)] = ramp(SLATE)[3]
-    _save_block_png("switchboard_led_" + color.replace("_", ""), c)
+    _save_block_png("switchboard_led_" + state, c)
 
 
 def _draw_breaker(canvas, state):
@@ -700,11 +707,13 @@ def _draw_breaker(canvas, state):
     if state == "open":
         # Lever pointing up
         c.rect(6, 2, 9, 8, TUNGSTEN)
-        c.fixed[(7, 3), (8, 3), (7, 4), (8, 4)] = ramp(GOLD)[2]
+        for p in (7, 3), (8, 3), (7, 4), (8, 4):
+            c.fixed[p] = ramp(GOLD)[2]
     elif state == "closed":
         # Lever pointing down
         c.rect(6, 6, 9, 13, TUNGSTEN)
-        c.fixed[(7, 11), (8, 11), (7, 12), (8, 12)] = ramp(GOLD)[2]
+        for p in (7, 11), (8, 11), (7, 12), (8, 12):
+            c.fixed[p] = ramp(GOLD)[2]
     elif state == "tripped":
         # 45-degree lever
         for i in range(4, 12):
@@ -722,7 +731,8 @@ def _draw_loto(canvas):
     c.rect(1, 1, 14, 14, SLATE)
     # Lock body
     c.rect(6, 5, 9, 10, COPPER)
-    c.fixed[(7, 6), (8, 6), (7, 7), (8, 7)] = ramp(GOLD)[3]
+    for p in (7, 6), (8, 6), (7, 7), (8, 7):
+        c.fixed[p] = ramp(GOLD)[3]
     # Shackle
     c.add(disc(7.5, 4.5, 2.0, 0.8), COPPER)
     _save_block_png("switchboard_loto_locked", c)
@@ -737,7 +747,8 @@ def _draw_door(canvas, variant, open_):
     elif variant == "windowed":
         c.rect(3, 3, 12, 12, 0x5B6B85)
         c.rect(5, 5, 10, 9, 0xA9D4E6)
-        c.fixed[(6, 6), (7, 6), (6, 7), (7, 7)] = 0xE6F3FA
+        for p in (6, 6), (7, 6), (6, 7), (7, 7):
+            c.fixed[p] = 0xE6F3FA
     if open_:
         # Door swung open - show edge
         c.rect(1, 1, 3, 14, 0x414D61)
@@ -753,13 +764,15 @@ def _draw_estop(canvas, pressed):
     c = Canvas()
     c.rect(6, 2, 9, 14, 0x65768F)
     if pressed:
-        # Mushroom button pressed down
-        c.add(disc(7.5, 5.5, 3.4, 0), 0xC93B3B)
-        c.fixed[(6, 4), (7, 4), (8, 4), (9, 4)] = 0xE07070
+        # Mushroom button pressed down (2px lower)
+        c.add(disc(7.5, 7.0, 3.4, 0), 0xC93B3B)
+        for p in ((6, 6), (7, 6), (8, 6), (9, 6)):
+            c.fixed[p] = 0xE07070
     else:
         # Mushroom button up
         c.add(disc(7.5, 5.0, 3.4, 0), 0xC93B3B)
-        c.fixed[(6, 3), (7, 3), (8, 3), (9, 3)] = 0xE07070
+        for p in ((6, 4), (7, 4), (8, 4), (9, 4)):
+            c.fixed[p] = 0xE07070
     c.rect(5, 12, 10, 13, SLATE)
     _save_block_png(f"e_stop_pillar_{'pressed' if pressed else 'closed'}", c)
 
@@ -769,8 +782,10 @@ def _draw_base_cabinet(canvas, col):
     c = Canvas()
     c.rect(1, 1, 14, 14, col)
     c.rect(3, 3, 12, 12, 0x414D61)
-    c.fixed[(4, 4), (5, 4), (4, 5), (5, 5)] = ramp(GOLD)[2]
-    c.fixed[(10, 4), (11, 4), (10, 5), (11, 5)] = ramp(GOLD)[2]
+    for p in (4, 4), (5, 4), (4, 5), (5, 5):
+        c.fixed[p] = ramp(GOLD)[2]
+    for p in (10, 4), (11, 4), (10, 5), (11, 5):
+        c.fixed[p] = ramp(GOLD)[2]
     _save_block_png("switchboard_base", c)
 
 
@@ -790,7 +805,7 @@ def switchboard_multipart_models(bid, col):
         "lockout": (0xC93B3B, 255),
     }
     for state, (color, _) in led_colors.items():
-        _draw_led(None, color)
+        _draw_led(None, color, state)
     # Breakers
     for state in ["open", "closed", "tripped"]:
         _draw_breaker(None, state)
@@ -874,85 +889,94 @@ def loot_self(block_id):
                 "pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": f"{NS}:{block_id}"}]}]})
 
 
-def switchboard_blockstate(block_id):
-    """Multipart blockstate for a switchboard cabinet.
+# ── Vanilla multipart condition helpers ─────────────────────────────────
+# Property names verified against the Java block classes:
+#   SwitchboardBlock:     facing(HORIZONTAL_FACING), connected_bus, power_visual_state,
+#                         breaker_position, loto_locked(bool), door_variant, door_open(bool)
+#   SwitchboardDoorBlock: facing, door_variant, upper(bool), hinge_left(bool), open(bool)
+#   EStopPillarBlock:     estop_pressed(bool), facing
+# Enum wire values are StringRepresentable lower-case names.
 
-    Uses multipart with 'parts'/'apply' rules so only 1 variant per block
-    instead of 960+ flat combinations.
-    """
-    parts = [
-        # ── base cabinet body (always present) ──
-        {"when": {"and": [{"key": "minecraft:block_state", "type": "block_state", "state": {"facing": "north"}},
-                          {"key": "minecraft:block_state", "type": "block_state", "state": {"facing": "south"}},
-                          {"key": "minecraft:block_state", "type": "block_state", "state": {"facing": "east"}},
-                          {"key": "minecraft:block_state", "type": "block_state", "state": {"facing": "west"}}],
-                  "op": "and"},
-         "apply": {"model": f"{NS}:block/{block_id}_base"}},
-        # ── connected bus ──
-        {"when": {"key": "connected_bus", "op": "eq", "value": "single"},
-         "apply": {"model": f"{NS}:block/switchboard_bus_single", "y": 0}},
-        {"when": {"key": "connected_bus", "op": "eq", "value": "left"},
-         "apply": {"model": f"{NS}:block/switchboard_bus_left", "y": 0}},
-        {"when": {"key": "connected_bus", "op": "eq", "value": "center"},
-         "apply": {"model": f"{NS}:block/switchboard_bus_center", "y": 0}},
-        {"when": {"key": "connected_bus", "op": "eq", "value": "right"},
-         "apply": {"model": f"{NS}:block/switchboard_bus_right", "y": 0}},
-        # ── power visual LEDs ──
-        {"when": {"key": "power_visual_state", "op": "eq", "value": "off"},
-         "apply": {"model": f"{NS}:block/switchboard_led_off"}},
-        {"when": {"key": "power_visual_state", "op": "eq", "value": "idle"},
-         "apply": {"model": f"{NS}:block/switchboard_led_idle"}},
-        {"when": {"key": "power_visual_state", "op": "eq", "value": "online"},
-         "apply": {"model": f"{NS}:block/switchboard_led_online"}},
-        {"when": {"key": "power_visual_state", "op": "eq", "value": "overload"},
-         "apply": {"model": f"{NS}:block/switchboard_led_overload"}},
-        {"when": {"key": "power_visual_state", "op": "eq", "value": "lockout"},
-         "apply": {"model": f"{NS}:block/switchboard_led_lockout"}},
-        # ── breaker position ──
-        {"when": {"key": "breaker_position", "op": "eq", "value": "open"},
-         "apply": {"model": f"{NS}:block/switchboard_breaker_open"}},
-        {"when": {"key": "breaker_position", "op": "eq", "value": "closed"},
-         "apply": {"model": f"{NS}:block/switchboard_breaker_closed"}},
-        {"when": {"key": "breaker_position", "op": "eq", "value": "tripped"},
-         "apply": {"model": f"{NS}:block/switchboard_breaker_tripped"}},
-        # ── LOTO lock ──
-        {"when": {"key": "loto_locked", "op": "eq", "value": "true"},
-         "apply": {"model": f"{NS}:block/switchboard_loto_locked"}},
-        # ── doors ──
-        {"when": {"key": "door_variant", "op": "eq", "value": "solid"},
-         "apply": {"model": f"{NS}:block/switchboard_door_solid"}},
-        {"when": {"key": "door_variant", "op": "eq", "value": "windowed"},
-         "apply": {"model": f"{NS}:block/switchboard_door_windowed"}},
-        {"when": {"key": "door_open", "op": "eq", "value": "true"},
-         "apply": {"model": f"{NS}:block/switchboard_door_open"}},
-    ]
-    bs = {"variants": [{"apply": parts}]}
+_FACING_Y = {"north": 0, "east": 90, "south": 180, "west": 270}
+
+
+def _eq(prop, value):
+    return {"type": "minecraft:blockstate_condition", "property": prop, "value": value}
+
+
+def _bool(prop, value):
+    return {"type": "minecraft:bool", "property": prop, "value": value}
+
+
+def _facing_parts(model, overlay=None):
+    """One part per horizontal facing with the correct 'y' rotation."""
+    parts = []
+    for facing, y in _FACING_Y.items():
+        when = _eq("facing", facing)
+        if overlay is not None:
+            when = {"type": "minecraft:all_of", "terms": [when, overlay]}
+        parts.append({"when": when, "apply": {"model": model, "y": y}})
+    return parts
+
+
+def switchboard_blockstate(block_id):
+    """Multipart blockstate for a switchboard cabinet (real vanilla format)."""
+    parts = []
+    # ── base cabinet body, rotated per facing ──
+    parts += _facing_parts(f"{NS}:block/{block_id}_base")
+    # ── connected bus (rotates with facing) ──
+    for seg in ("single", "left", "center", "right"):
+        parts += _facing_parts(f"{NS}:block/switchboard_bus_{seg}",
+                               _eq("connected_bus", seg))
+    # ── power visual LEDs ──
+    for led in ("off", "idle", "online", "overload", "lockout"):
+        parts += _facing_parts(f"{NS}:block/switchboard_led_{led}",
+                               _eq("power_visual_state", led))
+    # ── breaker position (tripped = 45-degree lever texture) ──
+    for brk in ("open", "closed", "tripped"):
+        parts += _facing_parts(f"{NS}:block/switchboard_breaker_{brk}",
+                               _eq("breaker_position", brk))
+    # ── LOTO lock overlay ──
+    parts += _facing_parts(f"{NS}:block/switchboard_loto_locked",
+                           _bool("loto_locked", True))
+    # ── doors (solid/windowed, closed/open) ──
+    for variant in ("solid", "windowed"):
+        parts += _facing_parts(f"{NS}:block/switchboard_door_{variant}",
+                               {"type": "minecraft:all_of", "terms": [
+                                   _eq("door_variant", variant),
+                                   _bool("door_open", False)]})
+        parts += _facing_parts(f"{NS}:block/switchboard_door_{variant}_open",
+                               {"type": "minecraft:all_of", "terms": [
+                                   _eq("door_variant", variant),
+                                   _bool("door_open", True)]})
+    bs = {"multipart": [{"when": {"match_all": {}}, "apply": {"model": f"{NS}:block/{block_id}_base"}}] + parts}
     write_json(os.path.join(ASSETS, "blockstates", block_id + ".json"), bs)
 
 
 def door_blockstate():
     """Multipart blockstate for the thin switchboard door block."""
-    parts = [
-        {"when": {"key": "door_variant", "op": "eq", "value": "solid"},
-         "apply": {"model": f"{NS}:block/switchboard_door_solid"}},
-        {"when": {"key": "door_variant", "op": "eq", "value": "windowed"},
-         "apply": {"model": f"{NS}:block/switchboard_door_windowed"}},
-        {"when": {"key": "open", "op": "eq", "value": "true"},
-         "apply": {"model": f"{NS}:block/switchboard_door_open"}},
-    ]
-    bs = {"variants": [{"apply": parts}]}
+    parts = []
+    for variant in ("solid", "windowed"):
+        parts += _facing_parts(f"{NS}:block/switchboard_door_{variant}",
+                               {"type": "minecraft:all_of", "terms": [
+                                   _eq("door_variant", variant),
+                                   _bool("open", False)]})
+        parts += _facing_parts(f"{NS}:block/switchboard_door_{variant}_open",
+                               {"type": "minecraft:all_of", "terms": [
+                                   _eq("door_variant", variant),
+                                   _bool("open", True)]})
+    bs = {"multipart": parts}
     write_json(os.path.join(ASSETS, "blockstates", "switchboard_door.json"), bs)
 
 
 def estop_blockstate():
     """Multipart blockstate for the E-Stop pillar."""
-    parts = [
-        {"when": {"key": "estop_pressed", "op": "eq", "value": "false"},
-         "apply": {"model": f"{NS}:block/e_stop_pillar_closed"}},
-        {"when": {"key": "estop_pressed", "op": "eq", "value": "true"},
-         "apply": {"model": f"{NS}:block/e_stop_pillar_pressed"}},
-    ]
-    bs = {"variants": [{"apply": parts}]}
+    parts = []
+    parts += _facing_parts(f"{NS}:block/e_stop_pillar_closed",
+                           _bool("estop_pressed", False))
+    parts += _facing_parts(f"{NS}:block/e_stop_pillar_pressed",
+                           _bool("estop_pressed", True))
+    bs = {"multipart": parts}
     write_json(os.path.join(ASSETS, "blockstates", "e_stop_pillar.json"), bs)
 
 

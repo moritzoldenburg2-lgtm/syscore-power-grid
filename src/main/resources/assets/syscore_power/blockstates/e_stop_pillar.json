@@ -1,28 +1,172 @@
 {
-  "variants": {
-    "estop_pressed=false,facing=north": {
-      "model": "syscore_power:block/e_stop_pillar"
+  "multipart": [
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "north"
+          },
+          {
+            "type": "minecraft:bool",
+            "property": "estop_pressed",
+            "value": false
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/e_stop_pillar_closed",
+        "y": 0
+      }
     },
-    "estop_pressed=false,facing=east": {
-      "model": "syscore_power:block/e_stop_pillar"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "east"
+          },
+          {
+            "type": "minecraft:bool",
+            "property": "estop_pressed",
+            "value": false
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/e_stop_pillar_closed",
+        "y": 90
+      }
     },
-    "estop_pressed=false,facing=south": {
-      "model": "syscore_power:block/e_stop_pillar"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "south"
+          },
+          {
+            "type": "minecraft:bool",
+            "property": "estop_pressed",
+            "value": false
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/e_stop_pillar_closed",
+        "y": 180
+      }
     },
-    "estop_pressed=false,facing=west": {
-      "model": "syscore_power:block/e_stop_pillar"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "west"
+          },
+          {
+            "type": "minecraft:bool",
+            "property": "estop_pressed",
+            "value": false
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/e_stop_pillar_closed",
+        "y": 270
+      }
     },
-    "estop_pressed=true,facing=north": {
-      "model": "syscore_power:block/e_stop_pillar"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "north"
+          },
+          {
+            "type": "minecraft:bool",
+            "property": "estop_pressed",
+            "value": true
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/e_stop_pillar_pressed",
+        "y": 0
+      }
     },
-    "estop_pressed=true,facing=east": {
-      "model": "syscore_power:block/e_stop_pillar"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "east"
+          },
+          {
+            "type": "minecraft:bool",
+            "property": "estop_pressed",
+            "value": true
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/e_stop_pillar_pressed",
+        "y": 90
+      }
     },
-    "estop_pressed=true,facing=south": {
-      "model": "syscore_power:block/e_stop_pillar"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "south"
+          },
+          {
+            "type": "minecraft:bool",
+            "property": "estop_pressed",
+            "value": true
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/e_stop_pillar_pressed",
+        "y": 180
+      }
     },
-    "estop_pressed=true,facing=west": {
-      "model": "syscore_power:block/e_stop_pillar"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "west"
+          },
+          {
+            "type": "minecraft:bool",
+            "property": "estop_pressed",
+            "value": true
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/e_stop_pillar_pressed",
+        "y": 270
+      }
     }
-  }
+  ]
 }

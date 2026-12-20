@@ -1,6 +1,53 @@
 {
-  "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "syscore_power:block/switchboard_door"
-  }
+    "particle": "syscore_power:block/switchboard_door"
+  },
+  "elements": [],
+  "multipart": [
+    {
+      "when": {
+        "match_all": {}
+      },
+      "apply": {
+        "when": {
+          "key": "door_variant",
+          "op": "eq",
+          "value": "solid"
+        },
+        "apply": {
+          "model": "syscore_power:block/switchboard_door_solid"
+        }
+      }
+    },
+    {
+      "when": {
+        "match_all": {}
+      },
+      "apply": {
+        "when": {
+          "key": "door_variant",
+          "op": "eq",
+          "value": "windowed"
+        },
+        "apply": {
+          "model": "syscore_power:block/switchboard_door_windowed"
+        }
+      }
+    },
+    {
+      "when": {
+        "match_all": {}
+      },
+      "apply": {
+        "when": {
+          "key": "open",
+          "op": "eq",
+          "value": "true"
+        },
+        "apply": {
+          "model": "syscore_power:block/switchboard_door_open"
+        }
+      }
+    }
+  ]
 }

@@ -1,9 +1,6 @@
 {
   "block.syscore_power.battery_acid_block": "Battery Acid",
-  "block.syscore_power.clamp.class.full_block_hv": "HV full-block cabinet (PT4-PT8)",
-  "block.syscore_power.clamp.class.half_block_lv": "LV half-block cabinet (PT1-PT3)",
   "block.syscore_power.e_stop_pillar": "Emergency Stop Pillar",
-  "block.syscore_power.estop.coupled": "E-Stop pillar coupled to switchboard",
   "block.syscore_power.lithium_electrolyte_block": "Lithium Electrolyte",
   "block.syscore_power.molten_electrical_steel_block": "Molten Electrical Steel",
   "block.syscore_power.sf6_gas_block": "SF6 Gas",
@@ -32,8 +29,6 @@
   "item.syscore_power.bms_controller_board": "BMS Controller Board",
   "item.syscore_power.breaker_clamp": "Breaker Clamp",
   "item.syscore_power.cell_separator": "Cell Separator",
-  "item.syscore_power.clamp.compatible": "Compatible with: %s",
-  "item.syscore_power.clamp.lv230_only": "For 230 V IT/UPS and 48 V converter cabinets only",
   "item.syscore_power.coated_electrode_foil": "Coated Electrode Foil",
   "item.syscore_power.copper_busbar": "Copper Busbar",
   "item.syscore_power.crude_solar_cell": "Crude Solar Cell",

@@ -1,196 +1,500 @@
 {
-  "variants": {
-    "facing=north,door_variant=solid,upper=false,hinge_left=false,open=false": {
-      "model": "syscore_power:block/switchboard_door"
+  "multipart": [
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "north"
+          },
+          {
+            "type": "minecraft:all_of",
+            "terms": [
+              {
+                "type": "minecraft:blockstate_condition",
+                "property": "door_variant",
+                "value": "solid"
+              },
+              {
+                "type": "minecraft:bool",
+                "property": "open",
+                "value": false
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_door_solid",
+        "y": 0
+      }
     },
-    "facing=north,door_variant=solid,upper=false,hinge_left=false,open=true": {
-      "model": "syscore_power:block/switchboard_door"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "east"
+          },
+          {
+            "type": "minecraft:all_of",
+            "terms": [
+              {
+                "type": "minecraft:blockstate_condition",
+                "property": "door_variant",
+                "value": "solid"
+              },
+              {
+                "type": "minecraft:bool",
+                "property": "open",
+                "value": false
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_door_solid",
+        "y": 90
+      }
     },
-    "facing=north,door_variant=solid,upper=false,hinge_left=true,open=false": {
-      "model": "syscore_power:block/switchboard_door"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "south"
+          },
+          {
+            "type": "minecraft:all_of",
+            "terms": [
+              {
+                "type": "minecraft:blockstate_condition",
+                "property": "door_variant",
+                "value": "solid"
+              },
+              {
+                "type": "minecraft:bool",
+                "property": "open",
+                "value": false
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_door_solid",
+        "y": 180
+      }
     },
-    "facing=north,door_variant=solid,upper=false,hinge_left=true,open=true": {
-      "model": "syscore_power:block/switchboard_door"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "west"
+          },
+          {
+            "type": "minecraft:all_of",
+            "terms": [
+              {
+                "type": "minecraft:blockstate_condition",
+                "property": "door_variant",
+                "value": "solid"
+              },
+              {
+                "type": "minecraft:bool",
+                "property": "open",
+                "value": false
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_door_solid",
+        "y": 270
+      }
     },
-    "facing=north,door_variant=solid,upper=true,hinge_left=false,open=false": {
-      "model": "syscore_power:block/switchboard_door"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "north"
+          },
+          {
+            "type": "minecraft:all_of",
+            "terms": [
+              {
+                "type": "minecraft:blockstate_condition",
+                "property": "door_variant",
+                "value": "solid"
+              },
+              {
+                "type": "minecraft:bool",
+                "property": "open",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_door_solid_open",
+        "y": 0
+      }
     },
-    "facing=north,door_variant=solid,upper=true,hinge_left=false,open=true": {
-      "model": "syscore_power:block/switchboard_door"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "east"
+          },
+          {
+            "type": "minecraft:all_of",
+            "terms": [
+              {
+                "type": "minecraft:blockstate_condition",
+                "property": "door_variant",
+                "value": "solid"
+              },
+              {
+                "type": "minecraft:bool",
+                "property": "open",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_door_solid_open",
+        "y": 90
+      }
     },
-    "facing=north,door_variant=solid,upper=true,hinge_left=true,open=false": {
-      "model": "syscore_power:block/switchboard_door"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "south"
+          },
+          {
+            "type": "minecraft:all_of",
+            "terms": [
+              {
+                "type": "minecraft:blockstate_condition",
+                "property": "door_variant",
+                "value": "solid"
+              },
+              {
+                "type": "minecraft:bool",
+                "property": "open",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_door_solid_open",
+        "y": 180
+      }
     },
-    "facing=north,door_variant=solid,upper=true,hinge_left=true,open=true": {
-      "model": "syscore_power:block/switchboard_door"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "west"
+          },
+          {
+            "type": "minecraft:all_of",
+            "terms": [
+              {
+                "type": "minecraft:blockstate_condition",
+                "property": "door_variant",
+                "value": "solid"
+              },
+              {
+                "type": "minecraft:bool",
+                "property": "open",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_door_solid_open",
+        "y": 270
+      }
     },
-    "facing=north,door_variant=windowed,upper=false,hinge_left=false,open=false": {
-      "model": "syscore_power:block/switchboard_door"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "north"
+          },
+          {
+            "type": "minecraft:all_of",
+            "terms": [
+              {
+                "type": "minecraft:blockstate_condition",
+                "property": "door_variant",
+                "value": "windowed"
+              },
+              {
+                "type": "minecraft:bool",
+                "property": "open",
+                "value": false
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_door_windowed",
+        "y": 0
+      }
     },
-    "facing=north,door_variant=windowed,upper=false,hinge_left=false,open=true": {
-      "model": "syscore_power:block/switchboard_door"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "east"
+          },
+          {
+            "type": "minecraft:all_of",
+            "terms": [
+              {
+                "type": "minecraft:blockstate_condition",
+                "property": "door_variant",
+                "value": "windowed"
+              },
+              {
+                "type": "minecraft:bool",
+                "property": "open",
+                "value": false
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_door_windowed",
+        "y": 90
+      }
     },
-    "facing=north,door_variant=windowed,upper=false,hinge_left=true,open=false": {
-      "model": "syscore_power:block/switchboard_door"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "south"
+          },
+          {
+            "type": "minecraft:all_of",
+            "terms": [
+              {
+                "type": "minecraft:blockstate_condition",
+                "property": "door_variant",
+                "value": "windowed"
+              },
+              {
+                "type": "minecraft:bool",
+                "property": "open",
+                "value": false
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_door_windowed",
+        "y": 180
+      }
     },
-    "facing=north,door_variant=windowed,upper=false,hinge_left=true,open=true": {
-      "model": "syscore_power:block/switchboard_door"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "west"
+          },
+          {
+            "type": "minecraft:all_of",
+            "terms": [
+              {
+                "type": "minecraft:blockstate_condition",
+                "property": "door_variant",
+                "value": "windowed"
+              },
+              {
+                "type": "minecraft:bool",
+                "property": "open",
+                "value": false
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_door_windowed",
+        "y": 270
+      }
     },
-    "facing=north,door_variant=windowed,upper=true,hinge_left=false,open=false": {
-      "model": "syscore_power:block/switchboard_door"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "north"
+          },
+          {
+            "type": "minecraft:all_of",
+            "terms": [
+              {
+                "type": "minecraft:blockstate_condition",
+                "property": "door_variant",
+                "value": "windowed"
+              },
+              {
+                "type": "minecraft:bool",
+                "property": "open",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_door_windowed_open",
+        "y": 0
+      }
     },
-    "facing=north,door_variant=windowed,upper=true,hinge_left=false,open=true": {
-      "model": "syscore_power:block/switchboard_door"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "east"
+          },
+          {
+            "type": "minecraft:all_of",
+            "terms": [
+              {
+                "type": "minecraft:blockstate_condition",
+                "property": "door_variant",
+                "value": "windowed"
+              },
+              {
+                "type": "minecraft:bool",
+                "property": "open",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_door_windowed_open",
+        "y": 90
+      }
     },
-    "facing=north,door_variant=windowed,upper=true,hinge_left=true,open=false": {
-      "model": "syscore_power:block/switchboard_door"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "south"
+          },
+          {
+            "type": "minecraft:all_of",
+            "terms": [
+              {
+                "type": "minecraft:blockstate_condition",
+                "property": "door_variant",
+                "value": "windowed"
+              },
+              {
+                "type": "minecraft:bool",
+                "property": "open",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_door_windowed_open",
+        "y": 180
+      }
     },
-    "facing=north,door_variant=windowed,upper=true,hinge_left=true,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=east,door_variant=solid,upper=false,hinge_left=false,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=east,door_variant=solid,upper=false,hinge_left=false,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=east,door_variant=solid,upper=false,hinge_left=true,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=east,door_variant=solid,upper=false,hinge_left=true,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=east,door_variant=solid,upper=true,hinge_left=false,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=east,door_variant=solid,upper=true,hinge_left=false,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=east,door_variant=solid,upper=true,hinge_left=true,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=east,door_variant=solid,upper=true,hinge_left=true,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=east,door_variant=windowed,upper=false,hinge_left=false,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=east,door_variant=windowed,upper=false,hinge_left=false,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=east,door_variant=windowed,upper=false,hinge_left=true,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=east,door_variant=windowed,upper=false,hinge_left=true,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=east,door_variant=windowed,upper=true,hinge_left=false,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=east,door_variant=windowed,upper=true,hinge_left=false,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=east,door_variant=windowed,upper=true,hinge_left=true,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=east,door_variant=windowed,upper=true,hinge_left=true,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=south,door_variant=solid,upper=false,hinge_left=false,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=south,door_variant=solid,upper=false,hinge_left=false,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=south,door_variant=solid,upper=false,hinge_left=true,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=south,door_variant=solid,upper=false,hinge_left=true,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=south,door_variant=solid,upper=true,hinge_left=false,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=south,door_variant=solid,upper=true,hinge_left=false,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=south,door_variant=solid,upper=true,hinge_left=true,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=south,door_variant=solid,upper=true,hinge_left=true,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=south,door_variant=windowed,upper=false,hinge_left=false,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=south,door_variant=windowed,upper=false,hinge_left=false,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=south,door_variant=windowed,upper=false,hinge_left=true,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=south,door_variant=windowed,upper=false,hinge_left=true,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=south,door_variant=windowed,upper=true,hinge_left=false,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=south,door_variant=windowed,upper=true,hinge_left=false,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=south,door_variant=windowed,upper=true,hinge_left=true,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=south,door_variant=windowed,upper=true,hinge_left=true,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=west,door_variant=solid,upper=false,hinge_left=false,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=west,door_variant=solid,upper=false,hinge_left=false,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=west,door_variant=solid,upper=false,hinge_left=true,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=west,door_variant=solid,upper=false,hinge_left=true,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=west,door_variant=solid,upper=true,hinge_left=false,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=west,door_variant=solid,upper=true,hinge_left=false,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=west,door_variant=solid,upper=true,hinge_left=true,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=west,door_variant=solid,upper=true,hinge_left=true,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=west,door_variant=windowed,upper=false,hinge_left=false,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=west,door_variant=windowed,upper=false,hinge_left=false,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=west,door_variant=windowed,upper=false,hinge_left=true,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=west,door_variant=windowed,upper=false,hinge_left=true,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=west,door_variant=windowed,upper=true,hinge_left=false,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=west,door_variant=windowed,upper=true,hinge_left=false,open=true": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=west,door_variant=windowed,upper=true,hinge_left=true,open=false": {
-      "model": "syscore_power:block/switchboard_door"
-    },
-    "facing=west,door_variant=windowed,upper=true,hinge_left=true,open=true": {
-      "model": "syscore_power:block/switchboard_door"
+    {
+      "when": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:blockstate_condition",
+            "property": "facing",
+            "value": "west"
+          },
+          {
+            "type": "minecraft:all_of",
+            "terms": [
+              {
+                "type": "minecraft:blockstate_condition",
+                "property": "door_variant",
+                "value": "windowed"
+              },
+              {
+                "type": "minecraft:bool",
+                "property": "open",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_door_windowed_open",
+        "y": 270
+      }
     }
-  }
+  ]
 }
