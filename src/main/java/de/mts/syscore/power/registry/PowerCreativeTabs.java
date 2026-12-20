@@ -28,8 +28,9 @@ public final class PowerCreativeTabs {
                             output.accept(PowerItems.simple().get(id).get());
                         }
                         // Phase 2: switchboards, terminal clamps, doors and E-Stop pillar.
-                        for (var holder : PowerBlocks.SWITCHBOARDS.values()) {
-                            output.accept(new ItemStack(holder.get()));
+                        // Always accept the registered BlockItems (never raw Blocks -> Items.AIR crash).
+                        for (var holder : PowerItems.SWITCHBOARD_ITEMS.values()) {
+                            output.accept(holder.get());
                         }
                         for (var holder : PowerItems.CLAMP_ITEMS.values()) {
                             output.accept(holder.get());
@@ -38,7 +39,8 @@ public final class PowerCreativeTabs {
                         output.accept(PowerItems.DOOR_SMALL_WINDOWED.get());
                         output.accept(PowerItems.DOOR_TALL_SOLID.get());
                         output.accept(PowerItems.DOOR_TALL_WINDOWED.get());
-                        output.accept(PowerItems.E_STOP_PILLAR.get());
+                        output.accept(PowerItems.E_STOP_PILLAR_ITEM.get());
+                        output.accept(PowerItems.SWITCHBOARD_DOOR_ITEM.get());
                         for (PowerFluids.Entry e : PowerFluids.entries().values()) {
                             output.accept(e.bucket().get());
                         }
