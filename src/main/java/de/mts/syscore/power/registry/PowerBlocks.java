@@ -8,7 +8,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.minecraft.world.level.material.MapColor;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -17,13 +16,16 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
 
 /**
  * Phase-2 block register: the eight switchboard cabinets {@code switchboard_pt1} ..
  * {@code switchboard_pt8} and their block entity type.
  *
  * <p>PT1..PT3 are half-block LV cabinets, PT4..PT8 full-block HV cabinets.
+ *
+ * <p>NeoForge-26.1.2 order rule: all blocks are registered first (static block),
+ * the {@code SWITCHBOARD_BE} holder is created afterwards. Every {@code holder.get()}
+ * call happens strictly inside the {@code () ->} supplier lambda, never at class load.
  */
 public final class PowerBlocks {
 
@@ -36,9 +38,6 @@ public final class PowerBlocks {
     /** All switchboard blocks for loot tables / tags. */
     public static final Set<DeferredBlock<? extends Block>> ALL_SWITCHBOARDS = new LinkedHashSet<>();
 
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SwitchboardBlockEntity>>
-            SWITCHBOARD_BE = registerSwitchboardBe();
-
     static {
         for (int lvl = 1; lvl <= 8; lvl++) {
             final int level = lvl;
@@ -50,6 +49,20 @@ public final class PowerBlocks {
             ALL_SWITCHBOARDS.add(block);
         }
     }
+
+    /**
+     * Block entity type of the switchboard cabinets. Registered AFTER all blocks;
+     * the block set is resolved lazily inside the supplier lambda (no holder.get()
+     * at class load time).
+     */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SwitchboardBlockEntity>>
+            SWITCHBOARD_BE = PowerBlockEntities.BLOCK_ENTITIES.register("switchboard", () -> {
+                Set<Block> blocks = new LinkedHashSet<>();
+                for (DeferredBlock<? extends Block> holder : ALL_SWITCHBOARDS) {
+                    blocks.add(holder.get());
+                }
+                return new BlockEntityType<>(SwitchboardBlockEntity::new, blocks);
+            });
 
     private static de.mts.syscore.api.tier.IPowerTier tierForLevel(int level) {
         return switch (level) {
@@ -70,18 +83,6 @@ public final class PowerBlocks {
                 .sound(SoundType.METAL)
                 .noOcclusion()
                 .requiresCorrectToolForDrops();
-    }
-
-    private static DeferredHolder<BlockEntityType<?>, BlockEntityType<SwitchboardBlockEntity>> registerSwitchboardBe() {
-        java.util.Set<net.minecraft.world.level.block.Block> blocks = new java.util.LinkedHashSet<>();
-        for (net.neoforged.neoforge.registries.DeferredBlock<? extends net.minecraft.world.level.block.Block> holder
-                : ALL_SWITCHBOARDS) {
-            blocks.add(holder.get());
-        }
-        return PowerBlockEntities.BLOCK_ENTITIES.register("switchboard", () -> new BlockEntityType<SwitchboardBlockEntity>(
-                (pos, state) -> new SwitchboardBlockEntity(
-                        PowerBlocks.SWITCHBOARD_BE.get(), pos, state),
-                blocks));
     }
 
     private PowerBlocks() {

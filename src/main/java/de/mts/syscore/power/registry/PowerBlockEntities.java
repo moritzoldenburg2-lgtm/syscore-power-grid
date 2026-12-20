@@ -15,7 +15,10 @@ public final class PowerBlockEntities {
             DeferredRegister.create(net.minecraft.core.registries.Registries.BLOCK_ENTITY_TYPE,
                     SysCorePowerConstants.MOD_ID);
 
-    /** Block entity type of the emergency stop pillar. */
+    /**
+     * Block entity type of the emergency stop pillar. The block holder is resolved
+     * strictly inside the supplier lambda (no holder.get() at class load time).
+     */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EStopPillarBlockEntity>>
             E_STOP_PILLAR_BE = BLOCK_ENTITIES.register("e_stop_pillar",
             () -> new BlockEntityType<EStopPillarBlockEntity>(
