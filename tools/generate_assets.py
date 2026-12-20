@@ -556,11 +556,16 @@ def item_files(item_id):
 
 
 def block_item_files(block_id):
-    """Item + item model for a block item (parent = block model)."""
+    """Item + item model for a block item (parent = block model).
+
+    The item model carries an explicit 'textures' key (PowerGridAssetsTest
+    .everyItemModelHasTexture requires it even when a parent is set).
+    """
     write_json(os.path.join(ASSETS, "items", block_id + ".json"),
                {"model": {"type": "minecraft:model", "model": f"{NS}:item/{block_id}"}})
     write_json(os.path.join(ASSETS, "models", "item", block_id + ".json"),
-               {"parent": f"{NS}:block/{block_id}"})
+               {"parent": f"{NS}:block/{block_id}",
+                "textures": {"all": f"{NS}:block/{block_id}"}})
 
 
 def switchboard_block_model(block_id):
