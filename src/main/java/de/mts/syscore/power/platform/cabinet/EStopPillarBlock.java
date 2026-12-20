@@ -18,10 +18,10 @@ import java.util.Map;
  * BlockState {@code estop_pressed} switches between the latched (2 px sunken)
  * and released model.
  */
-public class EStopPillarBlock extends Block {
+public class EStopPillarBlock extends Block implements net.neoforged.neoforge.common.extensions.IBlockExtension {
 
     public static final BooleanProperty ESTOP_PRESSED = BooleanProperty.create("estop_pressed");
-    public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 
     /** Slim column 6x6 px centred, full height. */
     private static final VoxelShape PILLAR_SHAPE = Block.box(5, 0, 5, 11, 16, 11);
@@ -29,9 +29,18 @@ public class EStopPillarBlock extends Block {
     private static final Map<Direction, VoxelShape> SHAPES = new EnumMap<>(Direction.class);
 
     static {
-        for (Direction dir : Direction.values()) {
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
             SHAPES.put(dir, PILLAR_SHAPE);
         }
+    }
+
+    public EStopPillarBlockEntity newBlockEntity(net.minecraft.core.BlockPos pos, BlockState state) {
+        return new EStopPillarBlockEntity(pos, state);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext context) {
+        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }
 
     public EStopPillarBlock(Properties props) {
@@ -66,6 +75,20 @@ public class EStopPillarBlock extends Block {
                                                            net.minecraft.world.phys.BlockHitResult hit) {
         if (level.isClientSide()) {
             return net.minecraft.world.InteractionResult.SUCCESS;
+        }
+        // Shift-click with an item in hand: couple the pillar with the switchboard in
+        // front of the pillar (facing direction).
+        if (player.isShiftKeyDown() && !stack.isEmpty()) {
+            BlockPos cabinetPos = pos.relative(state.getValue(FACING));
+            if (level.getBlockState(cabinetPos).getBlock() instanceof SwitchboardBlock) {
+                PowerEStopBridge.couple(level, pos, cabinetPos);
+                player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                        "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".estop.coupled"));
+                player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                        "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".estop.coupled"), true);
+                return net.minecraft.world.InteractionResult.SUCCESS_SERVER;
+            }
+            return net.minecraft.world.InteractionResult.FAIL;
         }
         if (state.getValue(ESTOP_PRESSED)) {
             return net.minecraft.world.InteractionResult.FAIL;

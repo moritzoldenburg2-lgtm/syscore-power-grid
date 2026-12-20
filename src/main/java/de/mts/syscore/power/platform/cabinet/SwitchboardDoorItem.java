@@ -69,11 +69,23 @@ public class SwitchboardDoorItem extends Item {
 
         // 1) Mount into LV half-block cabinet BlockState.
         if (state.getBlock() instanceof SwitchboardBlock cabinet && cabinet.isHalfBlock()) {
+            if (size == DoorSize.TALL) {
+                // Tall doors do not fit LV half-block cabinets.
+                if (player != null) {
+                    player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                            "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".door.too_tall"));
+                }
+                return InteractionResult.FAIL;
+            }
             if (state.getValue(SwitchboardBlock.DOOR_VARIANT) != SwitchboardDoorVariant.NONE) {
                 return InteractionResult.FAIL;
             }
             BlockState updated = SwitchboardBlock.applyDoor(state, variant, false);
             level.setBlock(pos, updated, net.minecraft.world.level.block.Block.UPDATE_ALL);
+            // Synchronize bay + blockstate + client sync via the block entity.
+            if (level.getBlockEntity(pos) instanceof SwitchboardBlockEntity be) {
+                be.setDoor(variant, false);
+            }
             level.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.8f, 1.0f);
             if (player != null && !player.isCreative()) {
                 context.getItemInHand().shrink(1);
@@ -87,6 +99,13 @@ public class SwitchboardDoorItem extends Item {
             if (side != facing) {
                 return InteractionResult.PASS;
             }
+            // Target (and for TALL also the block above) must be free/replaceable.
+            if (!level.getBlockState(target).canBeReplaced()) {
+                return InteractionResult.FAIL;
+            }
+            if (size == DoorSize.TALL && !level.getBlockState(target.above()).canBeReplaced()) {
+                return InteractionResult.FAIL;
+            }
             return placeDoorBlock(level, target, facing, player, context.getItemInHand());
         }
 
@@ -95,6 +114,13 @@ public class SwitchboardDoorItem extends Item {
             boolean open = state.getValue(SwitchboardDoorBlock.OPEN);
             level.setBlock(pos, state.setValue(SwitchboardDoorBlock.OPEN, !open),
                     net.minecraft.world.level.block.Block.UPDATE_ALL);
+            // Synchronize the cabinet behind the door (if any).
+            BlockPos behind = pos.relative(state.getValue(SwitchboardDoorBlock.FACING).getOpposite());
+            if (level.getBlockState(behind).getBlock() instanceof SwitchboardBlock
+                    && level.getBlockEntity(behind) instanceof SwitchboardBlockEntity be) {
+                DoorVariant coreVariant = state.getValue(SwitchboardDoorBlock.DOOR_VARIANT).kernel();
+                be.setDoor(coreVariant, !open);
+            }
             level.playSound(null, pos,
                     open ? SoundEvents.IRON_TRAPDOOR_CLOSE : SoundEvents.IRON_TRAPDOOR_OPEN,
                     SoundSource.BLOCKS, 0.8f, 1.0f);
