@@ -8,9 +8,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.item.component.TooltipDisplay;
 
-import java.util.List;
+import java.util.Locale;
+import java.util.function.Consumer;
 
 /**
  * Terminal clamp module item: implements the pure-Java {@link ITerminalModule} marker
@@ -18,6 +19,8 @@ import java.util.List;
  *
  * <p>Tooltip: shows the compatible cabinet class (LV half-block / HV full-block) and,
  * for the restricted IT/UPS and exotic 48 V clamps, the allowed voltage classes.
+ * MC 26.1.2 tooltip signature: {@code appendHoverText(ItemStack, TooltipContext,
+ * TooltipDisplay, Consumer<Component>, TooltipFlag)}.
  */
 public class TerminalClampItem extends Item implements ITerminalModule {
 
@@ -34,17 +37,17 @@ public class TerminalClampItem extends Item implements ITerminalModule {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable net.minecraft.world.level.Level level,
-                                List<Component> tooltip, TooltipFlag flag) {
-        super.appendHoverText(stack, level, tooltip, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
+                                Consumer<Component> tooltipAdder, TooltipFlag flag) {
+        super.appendHoverText(stack, context, display, tooltipAdder, flag);
         CabinetClass target = kind.cabinetClass();
-        tooltip.add(Component.translatable(
+        tooltipAdder.accept(Component.translatable(
                         "item." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".clamp.compatible",
                         Component.translatable("block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID
-                                + ".clamp.class." + target.name().toLowerCase(java.util.Locale.ROOT)))
+                                + ".clamp.class." + target.name().toLowerCase(Locale.ROOT)))
                 .withStyle(ChatFormatting.GRAY));
         if (kind.isLv230Only()) {
-            tooltip.add(Component.translatable(
+            tooltipAdder.accept(Component.translatable(
                             "item." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".clamp.lv230_only")
                     .withStyle(ChatFormatting.DARK_AQUA));
         }

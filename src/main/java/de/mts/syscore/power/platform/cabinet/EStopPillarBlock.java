@@ -79,13 +79,11 @@ public class EStopPillarBlock extends Block implements net.neoforged.neoforge.co
         // Shift-click with an item in hand: couple the pillar with the switchboard in
         // front of the pillar (facing direction).
         if (player.isShiftKeyDown() && !stack.isEmpty()) {
-            BlockPos cabinetPos = pos.relative(state.getValue(FACING));
+            net.minecraft.core.BlockPos cabinetPos = pos.relative(state.getValue(FACING));
             if (level.getBlockState(cabinetPos).getBlock() instanceof SwitchboardBlock) {
                 PowerEStopBridge.couple(level, pos, cabinetPos);
                 player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
                         "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".estop.coupled"));
-                player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
-                        "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".estop.coupled"), true);
                 return net.minecraft.world.InteractionResult.SUCCESS_SERVER;
             }
             return net.minecraft.world.InteractionResult.FAIL;

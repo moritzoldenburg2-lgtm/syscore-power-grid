@@ -84,6 +84,16 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
         this(type, pos, state, tierOf(state));
     }
 
+    /**
+     * BlockEntityType supplier factory: MC 26.1.2 requires the
+     * {@code (BlockPos, BlockState) -> BlockEntity} shape, so the type holder is
+     * resolved lazily inside the lambda (never at class load time).
+     */
+    public static net.minecraft.world.level.block.entity.BlockEntityType.BlockEntitySupplier<SwitchboardBlockEntity> newSupplier() {
+        return (pos, state) -> new SwitchboardBlockEntity(
+                de.mts.syscore.power.registry.PowerBlocks.SWITCHBOARD_BE.get(), pos, state);
+    }
+
     private static de.mts.syscore.api.tier.IPowerTier tierOf(BlockState state) {
         if (state.getBlock() instanceof SwitchboardBlock block) {
             return block.tier();

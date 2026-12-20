@@ -61,7 +61,7 @@ public final class PowerBlocks {
                 for (DeferredBlock<? extends Block> holder : ALL_SWITCHBOARDS) {
                     blocks.add(holder.get());
                 }
-                return new BlockEntityType<>(SwitchboardBlockEntity::new, blocks);
+                return new BlockEntityType<SwitchboardBlockEntity>(SwitchboardBlockEntity.newSupplier(), blocks);
             });
 
     private static de.mts.syscore.api.tier.IPowerTier tierForLevel(int level) {
