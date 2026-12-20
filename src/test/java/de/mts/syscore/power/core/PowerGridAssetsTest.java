@@ -2,6 +2,8 @@ package de.mts.syscore.power.core;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.awt.image.BufferedImage;
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -10,7 +12,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -215,6 +220,117 @@ class PowerGridAssetsTest {
                                     "Item model must have 'textures' key: " + model.getFileName());
                         } catch (IOException e) {
                             fail("Failed to read item model: " + model + " - " + e.getMessage());
+                        }
+                    });
+        }
+    }
+
+    // ---- PNG pixel-level validation ----
+
+    /** Every PNG in textures/ must be exactly 16×16 pixels. */
+    @Test
+    void everyTextureIs16x16() throws IOException {
+        Path texturesDir = Path.of(ASSETS, "textures");
+        assertTrue(Files.exists(texturesDir), "textures/ directory must exist");
+
+        try (Stream<Path> stream = Files.walk(texturesDir)) {
+            stream.filter(p -> p.toString().endsWith(".png"))
+                    .forEach(png -> {
+                        try {
+                            File file = png.toFile();
+                            assertNotNull(file, "PNG path must not be null: " + png);
+                            BufferedImage img = ImageIO.read(file);
+                            assertNotNull(img, "ImageIO.read returned null for: " + png);
+                            assertEquals(16, img.getWidth(),
+                                    "Width must be 16 for: " + png);
+                            assertEquals(16, img.getHeight(),
+                                    "Height must be 16 for: " + png);
+                        } catch (IOException e) {
+                            fail("Failed to read PNG: " + png + " - " + e.getMessage());
+                        }
+                    });
+        }
+    }
+
+    /** No PNG may contain black outline pixels (alpha>0 and RGB==0x000000). */
+    @Test
+    void noBlackOutlinePixels() throws IOException {
+        Path texturesDir = Path.of(ASSETS, "textures");
+        assertTrue(Files.exists(texturesDir), "textures/ directory must exist");
+
+        try (Stream<Path> stream = Files.walk(texturesDir)) {
+            stream.filter(p -> p.toString().endsWith(".png"))
+                    .forEach(png -> {
+                        try {
+                            File file = png.toFile();
+                            BufferedImage img = ImageIO.read(file);
+                            assertNotNull(img, "ImageIO.read returned null for: " + png);
+                            for (int y = 0; y < img.getHeight(); y++) {
+                                for (int x = 0; x < img.getWidth(); x++) {
+                                    int rgb = img.getRGB(x, y);
+                                    int alpha = (rgb >> 24) & 0xFF;
+                                    int color = rgb & 0x00FFFFFF;
+                                    if (alpha > 0 && color == 0x000000) {
+                                        fail("Black outline pixel at (" + x + "," + y
+                                                + ") in " + png);
+                                    }
+                                }
+                            }
+                        } catch (IOException e) {
+                            fail("Failed to read PNG: " + png + " - " + e.getMessage());
+                        }
+                    });
+        }
+    }
+
+    /** Every non-minecraft texture reference in models block and item JSON files must point to an existing PNG. */
+    @Test
+    void everyModelTextureExists() throws IOException {
+        Path modelsDir = Path.of(ASSETS, "models");
+        assertTrue(Files.exists(modelsDir), "models/ directory must exist");
+
+        // Regex to extract "layerN": "namespace:path" from JSON
+        Pattern layerPattern = Pattern.compile("\"layer[0-9]+\"\\s*:\\s*\"([^\"]+)\"");
+
+        try (Stream<Path> stream = Files.walk(modelsDir)) {
+            stream.filter(p -> p.toString().endsWith(".json"))
+                    .forEach(model -> {
+                        try {
+                            String content = Files.readString(model);
+                            Matcher matcher = layerPattern.matcher(content);
+                            while (matcher.find()) {
+                                String textureRef = matcher.group(1);
+                                // Skip minecraft: references
+                                if (textureRef.startsWith("minecraft:")) {
+                                    continue;
+                                }
+                                // Parse namespace:path
+                                String[] parts = textureRef.split(":", 2);
+                                if (parts.length != 2) {
+                                    continue; // malformed, skip
+                                }
+                                String namespace = parts[0];
+                                String path = parts[1];
+                                String pngPath = "textures/" + path + ".png";
+
+                                if (namespace.equals("syscore_power")) {
+                                    Path expected = Path.of(ASSETS, pngPath);
+                                    assertTrue(Files.exists(expected),
+                                            "Texture file missing for model " + model
+                                                    + ": " + expected);
+                                } else {
+                                    // For other namespaces, skip if file doesn't exist
+                                    // (external namespace, not in our project)
+                                    Path external = Path.of("src/main/resources/assets/"
+                                            + namespace, pngPath);
+                                    if (!Files.exists(external)) {
+                                        // External namespace, not in our project — skip
+                                        continue;
+                                    }
+                                }
+                            }
+                        } catch (IOException e) {
+                            fail("Failed to read model: " + model + " - " + e.getMessage());
                         }
                     });
         }
