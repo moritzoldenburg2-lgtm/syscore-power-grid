@@ -1,0 +1,250 @@
+package de.mts.syscore.power.core.cabinet;
+
+import de.mts.syscore.api.LockoutReason;
+import de.mts.syscore.api.tier.IPowerTier;
+import de.mts.syscore.api.tier.PowerTiers;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * Pure-Java state of one switchboard bay (Schaltfeld).
+ *
+ * <p>Hard rule: while {@code lotoLocked} is {@code true}, every close/reset command fails
+ * and {@link #isConducting()} is always {@code false}.
+ */
+public final class CabinetBayState {
+
+    private final IPowerTier tier;
+    private CabinetRole role;
+    private final List<TerminalModuleKind> modules = new ArrayList<>();
+    private BreakerPosition breakerPosition;
+    private boolean lotoLocked;
+    private UUID lotoActorId;
+    private long wattTripLimit;
+    private UflsPriority uflsPriority;
+    private LockoutReason lockoutReason;
+    private DoorVariant doorVariant;
+    private boolean doorOpen;
+
+    public CabinetBayState(IPowerTier tier) {
+        this(tier, CabinetRole.FEEDER);
+    }
+
+    public CabinetBayState(IPowerTier tier, CabinetRole role) {
+        this.tier = Objects.requireNonNull(tier, "tier");
+        this.role = Objects.requireNonNull(role, "role");
+        this.breakerPosition = BreakerPosition.OPEN;
+        this.uflsPriority = UflsPriority.NONE;
+        this.doorVariant = DoorVariant.NONE;
+        this.wattTripLimit = tier.nominalWatts();
+    }
+
+    public CabinetBayState(int tierLevel) {
+        this(PowerTiers.byLevel(tierLevel)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown power tier: PT" + tierLevel)));
+    }
+
+    // ---- configuration ----
+
+    public IPowerTier tier() {
+        return tier;
+    }
+
+    public int tierLevel() {
+        return tier.tierLevel();
+    }
+
+    public CabinetRole role() {
+        return role;
+    }
+
+    public void setRole(CabinetRole role) {
+        this.role = Objects.requireNonNull(role, "role");
+    }
+
+    public List<TerminalModuleKind> modules() {
+        return Collections.unmodifiableList(modules);
+    }
+
+    /**
+     * Installs a terminal module after the hard compatibility check.
+     *
+     * @return true if the module was installed
+     */
+    public boolean installModule(TerminalModuleKind kind) {
+        Objects.requireNonNull(kind, "kind");
+        if (modules.contains(kind)) {
+            return false;
+        }
+        if (!kind.canInstallIn(CabinetClass.of(tier.defaultVoltage()), tier.defaultVoltage())) {
+            return false;
+        }
+        modules.add(kind);
+        return true;
+    }
+
+    /** Removes a terminal module; returns true when it was present. */
+    public boolean removeModule(TerminalModuleKind kind) {
+        return modules.remove(kind);
+    }
+
+    public boolean hasModule(TerminalModuleKind kind) {
+        return modules.contains(kind);
+    }
+
+    // ---- breaker ----
+
+    public BreakerPosition breakerPosition() {
+        return breakerPosition;
+    }
+
+    /**
+     * Closes the breaker. Fails while LOTO-locked or locked out.
+     *
+     * @return true if the breaker is now closed
+     */
+    public boolean closeBreaker() {
+        if (lotoLocked || lockoutReason != null) {
+            return false;
+        }
+        breakerPosition = BreakerPosition.CLOSED;
+        return true;
+    }
+
+    /** Opens the breaker; always allowed (also under LOTO for safety). */
+    public void openBreaker() {
+        breakerPosition = BreakerPosition.OPEN;
+    }
+
+    /** Trips the breaker (protection action); always allowed. */
+    public void tripBreaker() {
+        breakerPosition = BreakerPosition.TRIPPED;
+    }
+
+    /**
+     * Resets a tripped breaker back to open. Fails while LOTO-locked.
+     *
+     * @return true if the reset succeeded
+     */
+    public boolean resetTrip() {
+        if (lotoLocked) {
+            return false;
+        }
+        if (breakerPosition != BreakerPosition.TRIPPED) {
+            return false;
+        }
+        breakerPosition = BreakerPosition.OPEN;
+        return true;
+    }
+
+    /**
+     * True when the bay conducts power: breaker closed, no LOTO lock and no active lockout.
+     */
+    public boolean isConducting() {
+        return !lotoLocked && lockoutReason == null && breakerPosition == BreakerPosition.CLOSED;
+    }
+
+    // ---- LOTO ----
+
+    public boolean isLotoLocked() {
+        return lotoLocked;
+    }
+
+    /**
+     * Applies or releases the LOTO lock. Locking forces the breaker open.
+     *
+     * @return true if the lock state now equals {@code locked}
+     */
+    public boolean setLotoLocked(boolean locked, UUID actorId) {
+        if (locked) {
+            lotoLocked = true;
+            lotoActorId = actorId;
+            breakerPosition = BreakerPosition.OPEN;
+        } else {
+            lotoLocked = false;
+            lotoActorId = null;
+        }
+        return lotoLocked == locked;
+    }
+
+    public UUID lotoActorId() {
+        return lotoActorId;
+    }
+
+    // ---- protection configuration ----
+
+    public long wattTripLimit() {
+        return wattTripLimit;
+    }
+
+    public void setWattTripLimit(long wattTripLimit) {
+        if (wattTripLimit <= 0) {
+            throw new IllegalArgumentException("wattTripLimit must be > 0");
+        }
+        this.wattTripLimit = wattTripLimit;
+    }
+
+    public UflsPriority uflsPriority() {
+        return uflsPriority;
+    }
+
+    public void setUflsPriority(UflsPriority uflsPriority) {
+        this.uflsPriority = Objects.requireNonNull(uflsPriority, "uflsPriority");
+    }
+
+    public LockoutReason lockoutReason() {
+        return lockoutReason;
+    }
+
+    /** Applies a lockout (trips the breaker). */
+    public void applyLockout(LockoutReason reason) {
+        this.lockoutReason = Objects.requireNonNull(reason, "reason");
+        tripBreaker();
+    }
+
+    /** Clears the lockout; the breaker stays tripped until an explicit reset. */
+    public void clearLockout() {
+        this.lockoutReason = null;
+    }
+
+    // ---- door ----
+
+    public DoorVariant doorVariant() {
+        return doorVariant;
+    }
+
+    public void setDoorVariant(DoorVariant doorVariant) {
+        this.doorVariant = Objects.requireNonNull(doorVariant, "doorVariant");
+        if (doorVariant == DoorVariant.NONE) {
+            this.doorOpen = false;
+        }
+    }
+
+    public boolean isDoorOpen() {
+        return doorOpen;
+    }
+
+    public void setDoorOpen(boolean doorOpen) {
+        this.doorOpen = doorVariant != DoorVariant.NONE && doorOpen;
+    }
+
+    /** True when a closed door blocks manual switching. */
+    public boolean isDoorBlocking() {
+        return doorVariant != DoorVariant.NONE && !doorOpen;
+    }
+
+    /** Computes the visual state from the current bay state. */
+    public PowerVisualState visualState() {
+        if (lotoLocked || lockoutReason != null) {
+            return PowerVisualState.LOCKOUT;
+        }
+        if (breakerPosition == BreakerPosition.CLOSED) {
+            return PowerVisualState.ONLINE;
+        }
+        return PowerVisualState.OFF;
+    }
+}
