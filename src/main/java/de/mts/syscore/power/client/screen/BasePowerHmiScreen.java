@@ -109,19 +109,20 @@ public abstract class BasePowerHmiScreen<T extends AbstractContainerMenu>
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
-        // 1) Vanilla pass FIRST (mandatory super call): draws the vanilla grey
-        //    background and the inventory labels.
-        super.extractRenderState(gui, mouseX, mouseY, partialTick);
-
-        // 2) Panel + header chrome (panel background with micro-bevel, HMI header).
-        //    Safe AFTER super: super does not render any widgets.
+        // 1) Panel + header chrome FIRST (background pass): the panel background
+        //    must be painted BEFORE super.extractRenderState(...) runs, because
+        //    that call already renders the registered widgets — drawing the
+        //    chrome afterwards would overpaint them.
         drawHmiChrome(gui, mouseX, mouseY);
+
+        // 2) Mandatory super call: vanilla background/labels + widget pass.
+        super.extractRenderState(gui, mouseX, mouseY, partialTick);
 
         // NOTE: The concrete content (drawHmiContent) is NOT drawn here anymore.
         // It runs exclusively through the Renderable registered via
         // registerHmiContentWidget(), which the vanilla pipeline renders in the
-        // widget pass AFTER extractContents(...) — guaranteeing correct layering
-        // and exactly one content draw per frame.
+        // widget pass — guaranteeing correct layering and exactly one content
+        // draw per frame.
     }
 
     /**
@@ -159,10 +160,10 @@ public abstract class BasePowerHmiScreen<T extends AbstractContainerMenu>
      * </p>
      */
     protected void registerHmiContentWidget() {
-        if (hmiContentRegistered) {
-            return;
-        }
-        hmiContentRegistered = true;
+        // NOTE: No one-shot guard here. init() re-runs after a window resize and
+        // rebuilds the widget list from scratch; a stale "registered" flag would
+        // permanently drop the HMI content after a resize. addRenderableOnly is
+        // only ever called from init(), so no duplicates can occur within one pass.
         addRenderableOnly(new net.minecraft.client.gui.components.Renderable() {
             @Override
             public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
@@ -172,9 +173,6 @@ public abstract class BasePowerHmiScreen<T extends AbstractContainerMenu>
             }
         });
     }
-
-    /** Guard so the HMI content renderable is registered exactly once. */
-    private boolean hmiContentRegistered = false;
 
     /**
      * Draws the concrete screen content below the header.

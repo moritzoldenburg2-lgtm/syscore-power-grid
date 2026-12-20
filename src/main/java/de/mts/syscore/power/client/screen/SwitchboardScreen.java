@@ -349,6 +349,10 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
                 }
             }
         }
+
+        // Send immediately: every click must hit the server right away,
+        // not only on the next interaction.
+        processPendingActions();
     }
 
     /**
@@ -368,6 +372,8 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
         } catch (NumberFormatException ignored) {
             // Ignore invalid input
         }
+        // Send immediately on explicit confirmation (Apply / Enter).
+        processPendingActions();
     }
 
     @Override
