@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "syscore_power:switchboard_door_small_solid",
+    "syscore_power:switchboard_door_small_windowed",
+    "syscore_power:switchboard_door_tall_solid",
+    "syscore_power:switchboard_door_tall_windowed"
+  ]
+}

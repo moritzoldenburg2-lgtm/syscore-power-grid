@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "syscore_power:switchboard_pt1",
+    "syscore_power:switchboard_pt2",
+    "syscore_power:switchboard_pt3"
+  ]
+}

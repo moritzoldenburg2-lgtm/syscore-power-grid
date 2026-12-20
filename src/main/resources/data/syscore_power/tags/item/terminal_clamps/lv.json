@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "syscore_power:feed_through_clamp",
+    "syscore_power:breaker_clamp",
+    "syscore_power:metering_clamp",
+    "syscore_power:it_ups_feed_clamp",
+    "syscore_power:exotic_48v_converter_clamp"
+  ]
+}
