@@ -137,4 +137,55 @@ public class SwitchboardDoorBlock extends Block {
                 && s.getValue(DOOR_VARIANT) == self.getValue(DOOR_VARIANT)
                 && s.getValue(UPPER) == self.getValue(UPPER);
     }
+
+    /**
+     * Bare-hand interaction: toggles the door (open/closed). Item-in-hand interactions
+     * stay with {@code SwitchboardDoorItem}. Tall doors (LOWER + UPPER compound) toggle
+     * both halves synchronously. If a switchboard cabinet with a matching bay door sits
+     * behind the door, the cabinet BlockState is kept in sync.
+     */
+    @Override
+    protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, Level level,
+                                                                   net.minecraft.core.BlockPos pos,
+                                                                   net.minecraft.world.entity.player.Player player,
+                                                                   net.minecraft.world.phys.BlockHitResult hit) {
+        if (level.isClientSide()) {
+            return net.minecraft.world.InteractionResult.SUCCESS;
+        }
+        // Item interactions remain owned by SwitchboardDoorItem.
+        if (!player.getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND).isEmpty()) {
+            return net.minecraft.world.InteractionResult.PASS;
+        }
+
+        boolean open = state.getValue(OPEN);
+        boolean upper = state.getValue(UPPER);
+        boolean targetOpen = !open;
+
+        // Toggle this half.
+        level.setBlock(pos, state.setValue(OPEN, targetOpen), Block.UPDATE_ALL);
+
+        // Tall door: toggle the other half of the compound in sync.
+        if (!upper) {
+            net.minecraft.core.BlockPos abovePos = pos.above();
+            BlockState aboveState = level.getBlockState(abovePos);
+            if (aboveState.getBlock() instanceof SwitchboardDoorBlock
+                    && aboveState.getValue(UPPER)
+                    && aboveState.getValue(FACING) == state.getValue(FACING)
+                    && aboveState.getValue(DOOR_VARIANT) == state.getValue(DOOR_VARIANT)) {
+                level.setBlock(abovePos, aboveState.setValue(OPEN, targetOpen), Block.UPDATE_ALL);
+            }
+        }
+
+        // Keep the cabinet behind the door in sync (FACING points away from the cabinet).
+        net.minecraft.core.BlockPos cabinetPos = pos.relative(state.getValue(FACING));
+        if (level.getBlockState(cabinetPos).getBlock() instanceof SwitchboardBlock
+                && level.getBlockEntity(cabinetPos) instanceof SwitchboardBlockEntity be) {
+            de.mts.syscore.power.core.cabinet.DoorVariant bayDoor = be.bay().doorVariant();
+            if (bayDoor != de.mts.syscore.power.core.cabinet.DoorVariant.NONE) {
+                be.setDoor(bayDoor, targetOpen);
+            }
+        }
+
+        return net.minecraft.world.InteractionResult.SUCCESS_SERVER;
+    }
 }

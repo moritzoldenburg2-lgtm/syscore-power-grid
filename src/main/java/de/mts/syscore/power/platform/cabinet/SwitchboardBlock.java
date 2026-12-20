@@ -237,12 +237,30 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable,
         boolean conducting = state.getValue(BREAKER_POSITION) == SwitchboardBreakerPosition.CLOSED;
         boolean doorClosed = state.getValue(DOOR_VARIANT) != SwitchboardDoorVariant.NONE
                 && !state.getValue(DOOR_OPEN);
+        boolean doorOpen = state.getValue(DOOR_VARIANT) != SwitchboardDoorVariant.NONE
+                && state.getValue(DOOR_OPEN);
+        boolean bareHand = stack.isEmpty();
+        boolean shift = player.isShiftKeyDown();
 
-        // Closed door: no accidental switching.
+        // Fetch the bay block entity early so door handling can stay in sync with the bay.
+        SwitchboardBlockEntity be = level.getBlockEntity(pos) instanceof SwitchboardBlockEntity entity
+                ? entity : null;
+
+        // Closed door: bare hand without sneak opens it; everything else is blocked.
         if (doorClosed) {
+            if (bareHand && !shift && be != null) {
+                be.setDoor(be.bay().doorVariant(), true);
+                return net.minecraft.world.InteractionResult.SUCCESS_SERVER;
+            }
             player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
                     "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".switchboard.door_closed"));
             return net.minecraft.world.InteractionResult.FAIL;
+        }
+
+        // Shift + bare hand on an open door: close it again.
+        if (doorOpen && bareHand && shift && be != null) {
+            be.setDoor(be.bay().doorVariant(), false);
+            return net.minecraft.world.InteractionResult.SUCCESS_SERVER;
         }
 
         // HV touch protection: open live cell without LOTO and without insulated tool.
@@ -256,7 +274,7 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable,
         }
 
         // Server-authoritative interaction: module install or HMI menu with initial sync.
-        if (level.getBlockEntity(pos) instanceof de.mts.syscore.power.platform.cabinet.SwitchboardBlockEntity be) {
+        if (be != null) {
             // Held item is a terminal module: install it directly into the cabinet.
             if (stack.getItem() instanceof de.mts.syscore.power.core.cabinet.ITerminalModule module) {
                 if (be.installModule(module.kind())) {
