@@ -18,6 +18,10 @@ Run:  python3 tools/generate_assets.py
 """
 import json
 import os
+import sys
+
+# Repo-Hygiene: kein __pycache__/*.pyc im Workspace erzeugen.
+sys.dont_write_bytecode = True
 from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "main", "resources")
