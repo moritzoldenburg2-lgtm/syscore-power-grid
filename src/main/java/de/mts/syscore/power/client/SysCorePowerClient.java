@@ -15,8 +15,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.RegisterFluidModelsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
 import de.mts.syscore.power.client.screen.SwitchboardScreen;
 import de.mts.syscore.power.platform.menu.SwitchboardMenu;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
@@ -35,6 +33,25 @@ public final class SysCorePowerClient {
         modEventBus.addListener(this::onRegisterFluidModels);
         modEventBus.addListener(this::onRegisterClientExtensions);
         modEventBus.addListener(this::onRegisterMenuScreens);
+        // Client-side sync handler bridge: the payload registration itself lives in
+        // the common PowerSwitchboardNetwork (dedicated-server safe, no client imports).
+        PowerSwitchboardNetwork.setClientSyncHandler(SysCorePowerClient::onSwitchboardSync);
+    }
+
+    /** Applies an incoming switchboard sync snapshot to the client data bridge. */
+    private static void onSwitchboardSync(SwitchboardSyncPayload payload) {
+        List<de.mts.syscore.power.core.cabinet.TerminalModuleKind> modules = new ArrayList<>();
+        if (payload.modules() != null) {
+            for (String name : payload.modules()) {
+                try {
+                    modules.add(TerminalModuleKind.valueOf(name));
+                } catch (IllegalArgumentException ignored) {
+                    // Unknown module kind: skip.
+                }
+            }
+        }
+        SwitchboardClientData.setTargetPos(payload.pos());
+        SwitchboardClientData.set(SwitchboardClientData.fromSyncPayload(payload, modules));
     }
 
     /**

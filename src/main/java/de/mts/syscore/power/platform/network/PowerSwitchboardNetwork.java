@@ -11,32 +11,53 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
- * Payload registration of the switchboard HMI data exchange.
+ * Payload registration of the switchboard HMI data exchange (common, dedicated-server safe).
  * <p>
- * Registered on the mod event bus via
- * {@code RegisterPayloadHandlersEvent} (see {@code SysCorePowerMod}).
+ * Both directions are registered together on the mod event bus via
+ * {@link RegisterPayloadHandlersEvent}:
  * <ul>
- *   <li>Server handler for {@link SwitchboardActionPayload}: applies the action
+ *   <li>{@code playToServer} for {@link SwitchboardActionPayload}: applies the action
  *       to the target {@link SwitchboardBlockEntity} and pushes a fresh sync
  *       payload back to the acting player.</li>
+ *   <li>{@code playToClient} for {@link SwitchboardSyncPayload}: forwards the snapshot
+ *       to the client-side handler registered by {@code SysCorePowerClient} through
+ *       {@link #setClientSyncHandler(Consumer)} (default: no-op), keeping this
+ *       common class free of any client imports.</li>
  * </ul>
- * <p>
- * The client-side handler for {@link SwitchboardSyncPayload} is registered in
- * {@code SysCorePowerClient} to keep the platform package free of client imports.
- * </p>
  */
 public final class PowerSwitchboardNetwork {
 
     public static final Logger LOGGER = LoggerFactory.getLogger("syscore_power");
 
-    /** Registers only the server-side payload handler. */
-    public static void registerServer(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToServer(
-                SwitchboardActionPayload.TYPE,
-                SwitchboardActionPayload.CODEC,
-                PowerSwitchboardNetwork::onActionPayload);
+    /**
+     * Client-side sync handler bridge. Registered by {@code SysCorePowerClient}
+     * on client start; defaults to a no-op so dedicated servers never touch
+     * client classes.
+     */
+    private static volatile Consumer<SwitchboardSyncPayload> clientSyncHandler = payload -> {
+    };
+
+    /** Registers the client-side sync handler (client only). */
+    public static void setClientSyncHandler(Consumer<SwitchboardSyncPayload> handler) {
+        clientSyncHandler = handler == null ? payload -> {
+        } : handler;
+    }
+
+    /** Registers BOTH payload directions on the mod event bus (common). */
+    public static void register(RegisterPayloadHandlersEvent event) {
+        event.registrar("1")
+                .playToServer(SwitchboardActionPayload.TYPE, SwitchboardActionPayload.CODEC,
+                        PowerSwitchboardNetwork::onActionPayload)
+                .playToClient(SwitchboardSyncPayload.TYPE, SwitchboardSyncPayload.CODEC,
+                        PowerSwitchboardNetwork::onSyncPayload);
+    }
+
+    /** Client side: forwards the snapshot to the registered client handler. */
+    private static void onSyncPayload(SwitchboardSyncPayload payload, IPayloadContext context) {
+        clientSyncHandler.accept(payload);
     }
 
     /** Server side: mutates the target block entity and syncs the result back. */
@@ -54,14 +75,20 @@ public final class PowerSwitchboardNetwork {
                     payload.pos().getY() + 0.5,
                     payload.pos().getZ() + 0.5);
             if (distSq > 64.0) {
-                LOGGER.warn("SwitchboardActionPayload rejected: player {} too far (distSq={:.2f}) from {}",
+                LOGGER.warn("SwitchboardActionPayload rejected: player {} too far (distSq={}) from {}",
                         player.getName().getString(), distSq, payload.pos());
                 return;
             }
             // (b) Menu-open validation: player must have the switchboard menu open
-            if (!(player.containerMenu instanceof SwitchboardMenu)) {
+            //     AND the open menu must belong to the payload target cabinet.
+            if (!(player.containerMenu instanceof SwitchboardMenu menu)) {
                 LOGGER.warn("SwitchboardActionPayload rejected: menu not open for player {}",
                         player.getName().getString());
+                return;
+            }
+            if (menu.pos() == null || !menu.pos().equals(payload.pos())) {
+                LOGGER.warn("SwitchboardActionPayload rejected: menu {} does not match payload target {}",
+                        menu.pos(), payload.pos());
                 return;
             }
             if (!(serverLevel.getBlockEntity(payload.pos()) instanceof SwitchboardBlockEntity be)) {

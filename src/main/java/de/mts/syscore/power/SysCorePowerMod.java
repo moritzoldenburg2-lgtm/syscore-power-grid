@@ -36,7 +36,7 @@ public final class SysCorePowerMod {
         modEventBus.addListener(this::onCommonSetup);
         // RegisterCapabilitiesEvent ist ein MOD-Bus-Event (nicht NeoForge.EVENT_BUS!)
         modEventBus.addListener(PowerCabinetCapabilities::onRegisterCapabilities);
-        modEventBus.addListener(PowerSwitchboardNetwork::registerServer);
+        modEventBus.addListener(PowerSwitchboardNetwork::register);
     }
 
     private void onCommonSetup(FMLCommonSetupEvent event) {
