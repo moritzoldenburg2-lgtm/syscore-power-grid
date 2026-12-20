@@ -436,6 +436,19 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
         PowerProtectionRuntime.registerBay(worldPosition.asLong(), this);
     }
 
+    /**
+     * Registers this bay with the protection runtime as soon as it is loaded, so
+     * freshly placed cabinets are monitored immediately (loadAdditional covers
+     * re-registers after world load; this makes placement instant). Server-side only.
+     */
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null && !level.isClientSide()) {
+            PowerProtectionRuntime.registerBay(worldPosition.asLong(), this);
+        }
+    }
+
     @Override
     public void setRemoved() {
         super.setRemoved();

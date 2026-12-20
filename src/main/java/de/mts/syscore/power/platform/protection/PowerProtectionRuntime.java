@@ -2,7 +2,9 @@ package de.mts.syscore.power.platform.protection;
 
 import de.mts.syscore.api.power.IGridFrequencyProvider;
 import de.mts.syscore.api.sched.EventScheduler;
+import de.mts.syscore.power.core.protection.BreakerMiddleware;
 import de.mts.syscore.power.core.protection.GridProtectionSolver;
+import de.mts.syscore.power.core.protection.UflsController;
 import de.mts.syscore.power.platform.cabinet.SwitchboardBlockEntity;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
@@ -71,11 +73,26 @@ public final class PowerProtectionRuntime {
             return;
         }
         BAYS.put(nodePos, be);
+        PowerProtectionRuntime runtime = instance;
+        if (runtime != null) {
+            // Replace any stale registration for this node first, so no duplicate
+            // entries accumulate in the middleware map / UFLS list.
+            runtime.solver.breakerMiddleware().unmonitor(nodePos, runtime.solver.scheduler());
+            runtime.solver.uflsController().unregister(nodePos);
+            runtime.solver.breakerMiddleware().monitor(
+                    new BreakerMiddleware.MonitoredBay(nodePos, be.bay(), be.maxRatedWatts()));
+            runtime.solver.uflsController().register(new UflsController.UflsBay(nodePos, be.bay()));
+        }
     }
 
     /** Unregisters a monitored bay (null-safe no-op). */
     public static void unregisterBay(long nodePos) {
         BAYS.remove(nodePos);
+        PowerProtectionRuntime runtime = instance;
+        if (runtime != null) {
+            runtime.solver.breakerMiddleware().unmonitor(nodePos, runtime.solver.scheduler());
+            runtime.solver.uflsController().unregister(nodePos);
+        }
     }
 
     /** One protection pass driven by the NeoForge server tick loop. */
@@ -113,6 +130,16 @@ public final class PowerProtectionRuntime {
     private static void onServerStarted(ServerStartedEvent event) {
         if (instance != null) {
             instance.solver.scheduler().clear();
+            // Re-register all known bays with the fresh solver components: the
+            // scheduler was just cleared, so middleware/UFLS state must be rebuilt.
+            for (ConcurrentHashMap.Entry<Long, SwitchboardBlockEntity> entry : BAYS.entrySet()) {
+                SwitchboardBlockEntity be = entry.getValue();
+                if (be != null) {
+                    instance.solver.breakerMiddleware().monitor(
+                            new BreakerMiddleware.MonitoredBay(entry.getKey(), be.bay(), be.maxRatedWatts()));
+                    instance.solver.uflsController().register(new UflsController.UflsBay(entry.getKey(), be.bay()));
+                }
+            }
         }
     }
 
@@ -121,8 +148,9 @@ public final class PowerProtectionRuntime {
             instance.solver.scheduler().clear();
             instance.frequencyProvider = null;
         }
-        // NOTE: BAYS is intentionally NOT cleared here - block entities do not
-        // survive server stop/start; they re-register via loadAdditional().
+        // NOTE: BAYS is cleared here - block entities do not survive server
+        // stop/start; they re-register via onLoad()/loadAdditional() on world load.
+        BAYS.clear();
     }
 
     /**
