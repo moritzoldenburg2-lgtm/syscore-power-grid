@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "syscore_power:block/switchboard_pt7_tripped"
+  }
+}

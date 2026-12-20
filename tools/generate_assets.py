@@ -575,6 +575,47 @@ def switchboard_block_model(block_id):
                {"parent": "minecraft:block/cube_all", "textures": {"all": tex}})
 
 
+def _draw_tripped_lever(canvas):
+    """45-degree tripped breaker lever overlay (Industrial Slate, no #000000).
+
+    Draws a diagonal lever from lower-left to upper-right with a gold pivot
+    and a tungsten handle, plus a 1px dark-slate outline for readability.
+    """
+    outline = ramp(SLATE)[0]
+    handle = ramp(TUNGSTEN)
+    pivot = ramp(GOLD)
+    # Diagonal lever shaft (x == y line, 2px thick) with outline above-left.
+    for i in range(4, 12):
+        canvas.fixed[(i, i)] = handle[2]
+        canvas.fixed[(i + 1, i)] = handle[1]
+        canvas.fixed[(i, i - 1)] = outline
+        canvas.fixed[(i + 1, i - 1)] = outline
+    # Gold pivot at the lever base.
+    for dx in (0, 1):
+        for dy in (0, 1):
+            canvas.fixed[(4 + dx, 4 + dy)] = pivot[2]
+    # Handle tip (lighter, slightly wider).
+    canvas.fixed[(11, 11)] = handle[3]
+    canvas.fixed[(12, 11)] = handle[2]
+    canvas.fixed[(11, 12)] = handle[2]
+    canvas.fixed[(12, 12)] = handle[3]
+
+
+def tripped_block_model(block_id):
+    """Block model with the 45-degree tripped-lever overlay (breaker_position=tripped)."""
+    tex = f"{NS}:block/{block_id}"
+    canvas = Canvas()
+    canvas.rect(0, 0, 15, 15, STEEL)
+    _draw_tripped_lever(canvas)
+    img = canvas.render()
+    path = os.path.join(ASSETS, "textures", "block", block_id + "_tripped.png")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    img.save(path)
+    write_json(os.path.join(ASSETS, "models", "block", block_id + "_tripped.json"),
+               {"parent": "minecraft:block/cube_all",
+                "textures": {"all": f"{NS}:block/{block_id}_tripped"}})
+
+
 def door_block_model():
     """Cube-all model for the thin switchboard door block."""
     tex = f"{NS}:block/switchboard_door"
@@ -609,18 +650,21 @@ def switchboard_blockstate(block_id):
         for bus in BUS_VALUES:
             for visual in VISUAL_VALUES:
                 for breaker in BREAKER_VALUES:
+                    # tripped states use the 45-degree lever overlay model.
+                    model = f"{NS}:block/{block_id}_tripped" if breaker == "tripped" \
+                        else f"{NS}:block/{block_id}"
                     for loto in ("false", "true"):
                         for door in DOOR_VARIANT_VALUES:
                             if door == "none":
                                 key = (f"facing={facing},connected_bus={bus},power_visual_state={visual},"
                                        f"breaker_position={breaker},loto_locked={loto},door_variant=none")
-                                variants[key] = {"model": f"{NS}:block/{block_id}"}
+                                variants[key] = {"model": model}
                             else:
                                 for open_ in ("false", "true"):
                                     key = (f"facing={facing},connected_bus={bus},power_visual_state={visual},"
                                            f"breaker_position={breaker},loto_locked={loto},"
                                            f"door_variant={door},door_open={open_}")
-                                    variants[key] = {"model": f"{NS}:block/{block_id}"}
+                                    variants[key] = {"model": model}
     write_json(os.path.join(ASSETS, "blockstates", block_id + ".json"), {"variants": variants})
 
 
@@ -693,6 +737,7 @@ def main():
         save_png(bid, c)
         save_png(bid + "_block", c)
         switchboard_block_model(bid)
+        tripped_block_model(bid)
         block_item_files(bid)
         switchboard_blockstate(bid)
         loot_self(bid)
