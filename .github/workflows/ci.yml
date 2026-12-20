@@ -1,0 +1,75 @@
+name: SysCore Power & Grid CI
+
+on:
+  push:
+    branches: [ main, "phase-*", "feat/**", "fix/**" ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build, Test & Architecture Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout syscore-power-grid
+        uses: actions/checkout@v4
+
+      - name: Checkout syscore-core dependency
+        uses: actions/checkout@v4
+        with:
+          repository: moritzoldenburg2-lgtm/syscore-core
+          path: _deps/syscore-core
+          token: ${{ secrets.SYSCORE_CORE_TOKEN || github.token }}
+
+      - name: Setup Java 25 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+
+      - name: Setup Python & Pillow (Asset Generator Check)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify generate_assets.py syntax
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 -m py_compile tools/generate_assets.py
+
+      - name: Publish syscore-core to mavenLocal
+        working-directory: _deps/syscore-core
+        run: |
+          chmod +x gradlew
+          ./gradlew publishToMavenLocal --no-daemon --console=plain
+
+      - name: Remove temporary _deps directory before add-on build
+        run: rm -rf _deps
+
+      - name: Run Gradle clean test build
+        run: |
+          chmod +x gradlew
+          ./gradlew clean test build --no-daemon --console=plain
+
+      - name: Upload JUnit Test Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-test-results
+          path: build/test-results/test/
+          if-no-files-found: ignore
+
+      - name: Upload Built Mod JAR
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: syscore-power-grid-jar
+          path: build/libs/*.jar
+          if-no-files-found: warn

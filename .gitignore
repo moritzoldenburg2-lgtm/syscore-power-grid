@@ -12,3 +12,7 @@ src/generated/
 config/
 
 crash-reports/
+
+__pycache__/
+*.pyc
+_deps/
