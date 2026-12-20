@@ -1,0 +1,3 @@
+{
+  "parent": "syscore_power:block/e_stop_pillar"
+}

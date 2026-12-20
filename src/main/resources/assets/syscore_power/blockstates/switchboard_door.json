@@ -1,0 +1,196 @@
+{
+  "variants": {
+    "facing=north,door_variant=solid,upper=false,hinge_left=false,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=north,door_variant=solid,upper=false,hinge_left=false,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=north,door_variant=solid,upper=false,hinge_left=true,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=north,door_variant=solid,upper=false,hinge_left=true,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=north,door_variant=solid,upper=true,hinge_left=false,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=north,door_variant=solid,upper=true,hinge_left=false,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=north,door_variant=solid,upper=true,hinge_left=true,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=north,door_variant=solid,upper=true,hinge_left=true,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=north,door_variant=windowed,upper=false,hinge_left=false,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=north,door_variant=windowed,upper=false,hinge_left=false,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=north,door_variant=windowed,upper=false,hinge_left=true,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=north,door_variant=windowed,upper=false,hinge_left=true,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=north,door_variant=windowed,upper=true,hinge_left=false,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=north,door_variant=windowed,upper=true,hinge_left=false,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=north,door_variant=windowed,upper=true,hinge_left=true,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=north,door_variant=windowed,upper=true,hinge_left=true,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=east,door_variant=solid,upper=false,hinge_left=false,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=east,door_variant=solid,upper=false,hinge_left=false,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=east,door_variant=solid,upper=false,hinge_left=true,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=east,door_variant=solid,upper=false,hinge_left=true,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=east,door_variant=solid,upper=true,hinge_left=false,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=east,door_variant=solid,upper=true,hinge_left=false,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=east,door_variant=solid,upper=true,hinge_left=true,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=east,door_variant=solid,upper=true,hinge_left=true,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=east,door_variant=windowed,upper=false,hinge_left=false,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=east,door_variant=windowed,upper=false,hinge_left=false,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=east,door_variant=windowed,upper=false,hinge_left=true,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=east,door_variant=windowed,upper=false,hinge_left=true,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=east,door_variant=windowed,upper=true,hinge_left=false,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=east,door_variant=windowed,upper=true,hinge_left=false,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=east,door_variant=windowed,upper=true,hinge_left=true,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=east,door_variant=windowed,upper=true,hinge_left=true,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=south,door_variant=solid,upper=false,hinge_left=false,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=south,door_variant=solid,upper=false,hinge_left=false,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=south,door_variant=solid,upper=false,hinge_left=true,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=south,door_variant=solid,upper=false,hinge_left=true,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=south,door_variant=solid,upper=true,hinge_left=false,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=south,door_variant=solid,upper=true,hinge_left=false,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=south,door_variant=solid,upper=true,hinge_left=true,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=south,door_variant=solid,upper=true,hinge_left=true,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=south,door_variant=windowed,upper=false,hinge_left=false,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=south,door_variant=windowed,upper=false,hinge_left=false,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=south,door_variant=windowed,upper=false,hinge_left=true,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=south,door_variant=windowed,upper=false,hinge_left=true,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=south,door_variant=windowed,upper=true,hinge_left=false,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=south,door_variant=windowed,upper=true,hinge_left=false,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=south,door_variant=windowed,upper=true,hinge_left=true,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=south,door_variant=windowed,upper=true,hinge_left=true,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=west,door_variant=solid,upper=false,hinge_left=false,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=west,door_variant=solid,upper=false,hinge_left=false,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=west,door_variant=solid,upper=false,hinge_left=true,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=west,door_variant=solid,upper=false,hinge_left=true,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=west,door_variant=solid,upper=true,hinge_left=false,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=west,door_variant=solid,upper=true,hinge_left=false,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=west,door_variant=solid,upper=true,hinge_left=true,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=west,door_variant=solid,upper=true,hinge_left=true,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=west,door_variant=windowed,upper=false,hinge_left=false,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=west,door_variant=windowed,upper=false,hinge_left=false,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=west,door_variant=windowed,upper=false,hinge_left=true,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=west,door_variant=windowed,upper=false,hinge_left=true,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=west,door_variant=windowed,upper=true,hinge_left=false,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=west,door_variant=windowed,upper=true,hinge_left=false,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=west,door_variant=windowed,upper=true,hinge_left=true,open=false": {
+      "model": "syscore_power:block/switchboard_door"
+    },
+    "facing=west,door_variant=windowed,upper=true,hinge_left=true,open=true": {
+      "model": "syscore_power:block/switchboard_door"
+    }
+  }
+}

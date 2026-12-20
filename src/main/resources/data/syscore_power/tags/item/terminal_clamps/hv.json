@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "syscore_power:hv_feed_through_clamp",
+    "syscore_power:hv_breaker_clamp",
+    "syscore_power:isolator_loto_clamp"
+  ]
+}

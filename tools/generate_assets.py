@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """
-Asset generator for SysCore: Power & Grid (Phase 1).
+Asset generator for SysCore: Power & Grid (Phase 1 + Phase 2).
 
-Produces, from the catalogue below (mirrors PowerGridContent.java; a unit test keeps both in sync):
+Produces, from the catalogue below (mirrors PowerGridContent.java / PowerBlocks.java /
+PowerItems.java; a unit test keeps both in sync):
   - 16x16 item textures (Industrial Slate / JAPPA: 5-step ramps, top-left light, cool shadows, no #000000,
     strict alpha 0/255, 1px outline #27303E)
   - item models, client items, block states/models for liquid blocks
+  - Phase 2: switchboard PT1..PT8 (incl. door-open variants), switchboard door block,
+    E-Stop pillar, terminal clamp items, door items; blockstates with the exact
+    property names/values from SwitchboardBlock/SwitchboardDoorBlock/EStopPillarBlock,
+    loot tables (self-drop), syscore_power block/item tags
   - en_us.json and de_de.json (full parity)
   - c:* item and fluid tags
 
@@ -353,6 +358,52 @@ def t_cable_heavy(c, col, acc):
     c.px(12, 5, 0xF0F5FA, 2)
 
 
+# ------------------------------------------------------------- phase 2 templates
+def t_clamp(c, col, acc):
+    """Terminal clamp module: DIN-rail body with a round clamp jaw."""
+    c.rect(3, 3, 12, 12, SLATE)
+    c.add(disc(7.5, 7.5, 4.2, 2.2), col)
+    c.rect(6, 1, 9, 2, acc)
+
+
+def t_door(c, col, acc, windowed):
+    """Switchboard door panel; windowed variant gets a glass pane cut-out."""
+    c.rect(3, 1, 12, 14, col)
+    c.rect(4, 2, 11, 13, acc)
+    if windowed:
+        c.rect(5, 3, 10, 7, 0xA9D4E6)
+        c.add([(6, 4), (7, 5), (8, 6)], 0xE6F3FA)
+    else:
+        c.rect(5, 4, 10, 11, col)
+    c.px(11, 8, GOLD, 3)
+
+
+def t_door_small_solid(c, col, acc):
+    t_door(c, col, acc, False)
+
+
+def t_door_small_windowed(c, col, acc):
+    t_door(c, col, acc, True)
+
+
+def t_door_tall_solid(c, col, acc):
+    t_door(c, col, acc, False)
+    c.add([(x, 8) for x in range(4, 12)], SLATE)
+
+
+def t_door_tall_windowed(c, col, acc):
+    t_door(c, col, acc, True)
+    c.add([(x, 8) for x in range(4, 12)], SLATE)
+
+
+def t_estop_pillar(c, col, acc):
+    """E-Stop pillar: slim column with a red mushroom button."""
+    c.rect(6, 2, 9, 14, col)
+    c.add(disc(7.5, 5.5, 3.4, 0), 0xC93B3B)
+    c.px(6, 4, 0xE07070, 3)
+    c.rect(5, 12, 10, 13, acc)
+
+
 # id -> (name_en, name_de, template, base colour, accent colour)
 ITEMS = {
     "electrical_steel_ingot": ("Electrical Steel Ingot", "Elektrostahl-Barren", t_ingot, 0x7F8EA6, STEEL),
@@ -433,6 +484,53 @@ LOCKOUTS = {
 
 TOOL_ACTIONS = {}
 
+# ---------------------------------------------------------------- phase 2 catalogues
+# Switchboard cabinets PT1..PT8 (PowerBlocks.SWITCHBOARDS). PT1..PT3 are half-block LV,
+# PT4..PT8 full-block HV cabinets.
+SWITCHBOARDS = {
+    "switchboard_pt1": ("PT1 Switchboard", "PT1-Schaltschrank", 0x4D5B72),
+    "switchboard_pt2": ("PT2 Switchboard", "PT2-Schaltschrank", 0x4D5B72),
+    "switchboard_pt3": ("PT3 Switchboard", "PT3-Schaltschrank", 0x4D5B72),
+    "switchboard_pt4": ("PT4 Switchboard", "PT4-Schaltschrank", 0x5B6B85),
+    "switchboard_pt5": ("PT5 Switchboard", "PT5-Schaltschrank", 0x5B6B85),
+    "switchboard_pt6": ("PT6 Switchboard", "PT6-Schaltschrank", 0x5B6B85),
+    "switchboard_pt7": ("PT7 Switchboard", "PT7-Schaltschrank", 0x5B6B85),
+    "switchboard_pt8": ("PT8 Switchboard", "PT8-Schaltschrank", 0x5B6B85),
+}
+
+# Terminal clamp modules (PowerItems.CLAMP_ITEMS, keyed by TerminalModuleKind).
+CLAMPS = {
+    "feed_through_clamp": ("Feed-Through Clamp", "Durchführungs-Klemme", 0x3B9E9C),
+    "breaker_clamp": ("Breaker Clamp", "Schutzschalt-Klemme", 0xD6A832),
+    "metering_clamp": ("Metering Clamp", "Messklemme", 0x54C7EC),
+    "it_ups_feed_clamp": ("IT/UPS Feed Clamp", "IT/UPS-Versorgungsklemme", 0x36B34E),
+    "exotic_48v_converter_clamp": ("Exotic 48 V Converter Clamp", "Exotische 48-V-Umsetzerklemme", 0x7A5CB0),
+    "hv_feed_through_clamp": ("HV Feed-Through Clamp", "HS-Durchführungs-Klemme", 0xD96B27),
+    "hv_breaker_clamp": ("HV Breaker Clamp", "HS-Schutzschalt-Klemme", 0xD96B27),
+    "isolator_loto_clamp": ("Isolator LOTO Clamp", "Trennschalter-LOTO-Klemme", 0xC93B3B),
+}
+
+# Switchboard door items (PowerItems.DOOR_*).
+DOORS = {
+    "switchboard_door_small_solid": ("Small Solid Switchboard Door", "Kleine massive Schaltschranktür", 0x65768F),
+    "switchboard_door_small_windowed": ("Small Windowed Switchboard Door", "Kleine verglaste Schaltschranktür", 0x65768F),
+    "switchboard_door_tall_solid": ("Tall Solid Switchboard Door", "Hohe massive Schaltschranktür", 0x5B6B85),
+    "switchboard_door_tall_windowed": ("Tall Windowed Switchboard Door", "Hohe verglaste Schaltschranktür", 0x5B6B85),
+}
+
+# E-Stop pillar block item (PowerItems.E_STOP_PILLAR).
+E_STOP_PILLAR = {
+    "e_stop_pillar": ("Emergency Stop Pillar", "Not-Halt-Säule", 0x65768F),
+}
+
+# Blockstate property values, exactly as registered in the block classes
+# (SwitchboardBlock / SwitchboardDoorBlock / EStopPillarBlock + blockstate enums).
+FACING_VALUES = ["north", "east", "south", "west"]
+BUS_VALUES = ["single", "left", "center", "right"]
+VISUAL_VALUES = ["off", "idle", "online", "overload", "lockout"]
+BREAKER_VALUES = ["open", "closed", "tripped"]
+DOOR_VARIANT_VALUES = ["none", "solid", "windowed"]
+
 
 def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -455,6 +553,96 @@ def item_files(item_id):
                {"model": {"type": "minecraft:model", "model": f"{NS}:item/{item_id}"}})
     write_json(os.path.join(ASSETS, "models", "item", item_id + ".json"),
                {"parent": "minecraft:item/generated", "textures": {"layer0": f"{NS}:item/{item_id}"}})
+
+
+def block_item_files(block_id):
+    """Item + item model for a block item (parent = block model)."""
+    write_json(os.path.join(ASSETS, "items", block_id + ".json"),
+               {"model": {"type": "minecraft:model", "model": f"{NS}:item/{block_id}"}})
+    write_json(os.path.join(ASSETS, "models", "item", block_id + ".json"),
+               {"parent": f"{NS}:block/{block_id}"})
+
+
+def switchboard_block_model(block_id):
+    """Cube-all block model for a switchboard cabinet (front = side texture)."""
+    tex = f"{NS}:block/{block_id}"
+    write_json(os.path.join(ASSETS, "models", "block", block_id + ".json"),
+               {"parent": "minecraft:block/cube_all", "textures": {"all": tex}})
+
+
+def door_block_model():
+    """Cube-all model for the thin switchboard door block."""
+    tex = f"{NS}:block/switchboard_door"
+    write_json(os.path.join(ASSETS, "models", "block", "switchboard_door.json"),
+               {"parent": "minecraft:block/cube_all", "textures": {"all": tex}})
+
+
+def estop_block_model():
+    """Cube-all model for the E-Stop pillar."""
+    tex = f"{NS}:block/e_stop_pillar"
+    write_json(os.path.join(ASSETS, "models", "block", "e_stop_pillar.json"),
+               {"parent": "minecraft:block/cube_all", "textures": {"all": tex}})
+
+
+def loot_self(block_id):
+    """Loot table: the block drops itself via its block item."""
+    write_json(os.path.join(DATA, NS, "loot_table", "blocks", block_id + ".json"),
+               {"type": "minecraft:block",
+                "pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": f"{NS}:{block_id}"}]}]})
+
+
+def switchboard_blockstate(block_id):
+    """Blockstate for a switchboard cabinet: facing x bus x visual x breaker x loto x door.
+
+    Property names/values mirror SwitchboardBlock (FACING, connected_bus,
+    power_visual_state, breaker_position, loto_locked, door_variant, door_open).
+    The door_open property is only listed for door_variant != none (otherwise the
+    state would be unreachable).
+    """
+    variants = {}
+    for facing in FACING_VALUES:
+        for bus in BUS_VALUES:
+            for visual in VISUAL_VALUES:
+                for breaker in BREAKER_VALUES:
+                    for loto in ("false", "true"):
+                        for door in DOOR_VARIANT_VALUES:
+                            if door == "none":
+                                key = (f"facing={facing},connected_bus={bus},power_visual_state={visual},"
+                                       f"breaker_position={breaker},loto_locked={loto},door_variant=none")
+                                variants[key] = {"model": f"{NS}:block/{block_id}"}
+                            else:
+                                for open_ in ("false", "true"):
+                                    key = (f"facing={facing},connected_bus={bus},power_visual_state={visual},"
+                                           f"breaker_position={breaker},loto_locked={loto},"
+                                           f"door_variant={door},door_open={open_}")
+                                    variants[key] = {"model": f"{NS}:block/{block_id}"}
+    write_json(os.path.join(ASSETS, "blockstates", block_id + ".json"), {"variants": variants})
+
+
+def door_blockstate():
+    """Blockstate for the thin switchboard door block (SwitchboardDoorBlock).
+
+    Properties: facing, door_variant (solid/windowed), upper, hinge_left, open.
+    """
+    variants = {}
+    for facing in FACING_VALUES:
+        for door in ("solid", "windowed"):
+            for upper in ("false", "true"):
+                for hinge in ("false", "true"):
+                    for open_ in ("false", "true"):
+                        key = (f"facing={facing},door_variant={door},upper={upper},"
+                               f"hinge_left={hinge},open={open_}")
+                        variants[key] = {"model": f"{NS}:block/switchboard_door"}
+    write_json(os.path.join(ASSETS, "blockstates", "switchboard_door.json"), {"variants": variants})
+
+
+def estop_blockstate():
+    """Blockstate for the E-Stop pillar (EStopPillarBlock): estop_pressed x facing."""
+    variants = {}
+    for pressed in ("false", "true"):
+        for facing in FACING_VALUES:
+            variants[f"estop_pressed={pressed},facing={facing}"] = {"model": f"{NS}:block/e_stop_pillar"}
+    write_json(os.path.join(ASSETS, "blockstates", "e_stop_pillar.json"), {"variants": variants})
 
 
 def main():
@@ -492,6 +680,70 @@ def main():
                    {"textures": {"particle": "syscore:block/molten_still"}})
         write_json(os.path.join(ASSETS, "blockstates", fid + "_block.json"),
                    {"variants": {"": {"model": f"{NS}:block/{fid}_block"}}})
+
+    # ---- phase 2: switchboards PT1..PT8 (block + block item + textures + loot)
+    for bid, (en, de, col) in SWITCHBOARDS.items():
+        c = Canvas()
+        t_rack(c, col, GOLD)
+        save_png(bid, c)
+        save_png(bid + "_block", c)
+        switchboard_block_model(bid)
+        block_item_files(bid)
+        switchboard_blockstate(bid)
+        loot_self(bid)
+        lang_en[f"block.{NS}.{bid}"] = en
+        lang_de[f"block.{NS}.{bid}"] = de
+
+    # ---- phase 2: terminal clamp items
+    for cid, (en, de, col) in CLAMPS.items():
+        c = Canvas()
+        t_clamp(c, col, STEEL)
+        save_png(cid, c)
+        item_files(cid)
+        lang_en[f"item.{NS}.{cid}"] = en
+        lang_de[f"item.{NS}.{cid}"] = de
+
+    # ---- phase 2: switchboard door items
+    door_tpls = {
+        "switchboard_door_small_solid": t_door_small_solid,
+        "switchboard_door_small_windowed": t_door_small_windowed,
+        "switchboard_door_tall_solid": t_door_tall_solid,
+        "switchboard_door_tall_windowed": t_door_tall_windowed,
+    }
+    for did, (en, de, col) in DOORS.items():
+        c = Canvas()
+        door_tpls[did](c, col, STEEL)
+        save_png(did, c)
+        item_files(did)
+        lang_en[f"item.{NS}.{did}"] = en
+        lang_de[f"item.{NS}.{did}"] = de
+
+    # ---- phase 2: thin switchboard door block (no block item registered)
+    c = Canvas()
+    t_door_small_solid(c, 0x65768F, STEEL)
+    save_png("switchboard_door", c)
+    door_block_model()
+    door_blockstate()
+    loot_self("switchboard_door")
+
+    # ---- phase 2: E-Stop pillar (block + block item)
+    for bid, (en, de, col) in E_STOP_PILLAR.items():
+        c = Canvas()
+        t_estop_pillar(c, col, SLATE)
+        save_png(bid, c)
+        save_png(bid + "_block", c)
+        estop_block_model()
+        block_item_files(bid)
+        estop_blockstate()
+        loot_self(bid)
+        lang_en[f"block.{NS}.{bid}"] = en
+        lang_de[f"block.{NS}.{bid}"] = de
+
+    # ---- phase 2: message keys used by SwitchboardBlock
+    lang_en[f"block.{NS}.switchboard.door_closed"] = "The switchboard door is closed."
+    lang_de[f"block.{NS}.switchboard.door_closed"] = "Die Schaltschranktür ist geschlossen."
+    lang_en[f"block.{NS}.switchboard.hv_shock"] = "Electric shock! Use insulated tools on live HV cells."
+    lang_de[f"block.{NS}.switchboard.hv_shock"] = "Elektrischer Schlag! Nutze isoliertes Werkzeug an spannungsführenden HS-Zellen."
 
     for lid, (en, de) in LOCKOUTS.items():
         lang_en[f"lockout.{NS}.{lid}"] = en
@@ -541,7 +793,30 @@ def main():
     fluid_tag("battery_acid", ["battery_acid", "battery_acid_flowing"])
     fluid_tag("lithium_electrolyte", ["lithium_electrolyte", "lithium_electrolyte_flowing"])
 
-    print(f"items={len(ITEMS)} cables={len(CABLES)} fluids={len(FLUIDS)} lockouts={len(LOCKOUTS)}")
+    # ---- phase 2 tags (syscore_power namespace)
+    def ns_block_tag(path, values):
+        write_json(os.path.join(DATA, NS, "tags", "block", path + ".json"),
+                   {"replace": False, "values": [f"{NS}:{v}" for v in values]})
+
+    def ns_item_tag(path, values):
+        write_json(os.path.join(DATA, NS, "tags", "item", path + ".json"),
+                   {"replace": False, "values": [f"{NS}:{v}" for v in values]})
+
+    ns_block_tag("switchboards", list(SWITCHBOARDS))
+    ns_block_tag("switchboards/lv", list(SWITCHBOARDS)[:3])
+    ns_block_tag("switchboards/hv", list(SWITCHBOARDS)[3:])
+    ns_block_tag("switchboard_doors", ["switchboard_door"])
+    ns_block_tag("estop_pillars", list(E_STOP_PILLAR))
+    ns_item_tag("switchboards", list(SWITCHBOARDS))
+    ns_item_tag("switchboards/lv", list(SWITCHBOARDS)[:3])
+    ns_item_tag("switchboards/hv", list(SWITCHBOARDS)[3:])
+    ns_item_tag("terminal_clamps", list(CLAMPS))
+    ns_item_tag("terminal_clamps/lv", list(CLAMPS)[:5])
+    ns_item_tag("terminal_clamps/hv", list(CLAMPS)[5:])
+    ns_item_tag("switchboard_doors", list(DOORS))
+
+    print(f"items={len(ITEMS)} cables={len(CABLES)} fluids={len(FLUIDS)} lockouts={len(LOCKOUTS)} "
+          f"switchboards={len(SWITCHBOARDS)} clamps={len(CLAMPS)} doors={len(DOORS)}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "estop_pressed=false,facing=north": {
+      "model": "syscore_power:block/e_stop_pillar"
+    },
+    "estop_pressed=false,facing=east": {
+      "model": "syscore_power:block/e_stop_pillar"
+    },
+    "estop_pressed=false,facing=south": {
+      "model": "syscore_power:block/e_stop_pillar"
+    },
+    "estop_pressed=false,facing=west": {
+      "model": "syscore_power:block/e_stop_pillar"
+    },
+    "estop_pressed=true,facing=north": {
+      "model": "syscore_power:block/e_stop_pillar"
+    },
+    "estop_pressed=true,facing=east": {
+      "model": "syscore_power:block/e_stop_pillar"
+    },
+    "estop_pressed=true,facing=south": {
+      "model": "syscore_power:block/e_stop_pillar"
+    },
+    "estop_pressed=true,facing=west": {
+      "model": "syscore_power:block/e_stop_pillar"
+    }
+  }
+}
