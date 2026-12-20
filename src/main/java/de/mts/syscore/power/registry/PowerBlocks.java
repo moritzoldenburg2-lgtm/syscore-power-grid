@@ -1,12 +1,88 @@
 package de.mts.syscore.power.registry;
 
+import de.mts.syscore.api.tier.PowerTiers;
 import de.mts.syscore.power.SysCorePowerConstants;
+import de.mts.syscore.power.platform.cabinet.SwitchboardBlock;
+import de.mts.syscore.power.platform.cabinet.SwitchboardBlockEntity;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.MapColor;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-/** Block register (Phase 1: liquid blocks of the add-on fluids only). */
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+
+/**
+ * Phase-2 block register: the eight switchboard cabinets {@code switchboard_pt1} ..
+ * {@code switchboard_pt8} and their block entity type.
+ *
+ * <p>PT1..PT3 are half-block LV cabinets, PT4..PT8 full-block HV cabinets.
+ */
 public final class PowerBlocks {
 
-    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(SysCorePowerConstants.MOD_ID);
+    public static final DeferredRegister.Blocks BLOCKS =
+            DeferredRegister.createBlocks(SysCorePowerConstants.MOD_ID);
+
+    /** Switchboard cabinets keyed by tier level (1..8). */
+    public static final Map<Integer, DeferredBlock<SwitchboardBlock>> SWITCHBOARDS = new LinkedHashMap<>();
+
+    /** All switchboard blocks for loot tables / tags. */
+    public static final Set<DeferredBlock<? extends Block>> ALL_SWITCHBOARDS = new LinkedHashSet<>();
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SwitchboardBlockEntity>>
+            SWITCHBOARD_BE = registerSwitchboardBe();
+
+    static {
+        for (int lvl = 1; lvl <= 8; lvl++) {
+            final int level = lvl;
+            DeferredBlock<SwitchboardBlock> block = BLOCKS.registerBlock(
+                    "switchboard_pt" + level,
+                    props -> new SwitchboardBlock(tierForLevel(level), props),
+                    PowerBlocks::switchboardProps);
+            SWITCHBOARDS.put(level, block);
+            ALL_SWITCHBOARDS.add(block);
+        }
+    }
+
+    private static de.mts.syscore.api.tier.IPowerTier tierForLevel(int level) {
+        return switch (level) {
+            case 1 -> PowerTiers.PT1;
+            case 2 -> PowerTiers.PT2;
+            case 3 -> PowerTiers.PT3;
+            case 4 -> PowerTiers.PT4;
+            case 5 -> PowerTiers.PT5;
+            case 6 -> PowerTiers.PT6;
+            case 7 -> PowerTiers.PT7;
+            case 8 -> PowerTiers.PT8;
+            default -> throw new IllegalArgumentException("Unknown tier level: " + level);
+        };
+    }
+
+    private static BlockBehaviour.Properties switchboardProps(BlockBehaviour.Properties props) {
+        return props.strength(3.5f, 6.0f)
+                .sound(SoundType.METAL)
+                .noOcclusion()
+                .requiresCorrectToolForDrops();
+    }
+
+    private static DeferredHolder<BlockEntityType<?>, BlockEntityType<SwitchboardBlockEntity>> registerSwitchboardBe() {
+        java.util.Set<net.minecraft.world.level.block.Block> blocks = new java.util.LinkedHashSet<>();
+        for (net.neoforged.neoforge.registries.DeferredBlock<? extends net.minecraft.world.level.block.Block> holder
+                : ALL_SWITCHBOARDS) {
+            blocks.add(holder.get());
+        }
+        return PowerBlockEntities.BLOCK_ENTITIES.register("switchboard", () -> new BlockEntityType<SwitchboardBlockEntity>(
+                (pos, state) -> new SwitchboardBlockEntity(
+                        PowerBlocks.SWITCHBOARD_BE.get(), pos, state),
+                blocks));
+    }
 
     private PowerBlocks() {
     }

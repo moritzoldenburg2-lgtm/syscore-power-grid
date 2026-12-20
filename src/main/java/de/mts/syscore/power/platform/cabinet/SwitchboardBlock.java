@@ -1,0 +1,220 @@
+package de.mts.syscore.power.platform.cabinet;
+
+import de.mts.syscore.api.conduit.CableTrayDockingProfile;
+import de.mts.syscore.api.conduit.ICableTrayDockable;
+import de.mts.syscore.api.power.VoltageTier;
+import de.mts.syscore.api.tier.IPowerTier;
+import de.mts.syscore.power.core.cabinet.BreakerPosition;
+import de.mts.syscore.power.core.cabinet.CabinetClass;
+import de.mts.syscore.power.core.cabinet.ConnectedBusShape;
+import de.mts.syscore.power.core.cabinet.DoorVariant;
+import de.mts.syscore.power.core.cabinet.PowerVisualState;
+import de.mts.syscore.power.platform.cabinet.blockstate.SwitchboardBreakerPosition;
+import de.mts.syscore.power.platform.cabinet.blockstate.SwitchboardBusShape;
+import de.mts.syscore.power.platform.cabinet.blockstate.SwitchboardDoorVariant;
+import de.mts.syscore.power.platform.cabinet.blockstate.SwitchboardVisualState;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+import java.util.EnumMap;
+import java.util.Map;
+
+/**
+ * Switchboard cabinet block (PT1..PT8).
+ *
+ * <p>LV tiers (PT1..PT3) are half-block cabinets (VoxelShape z = 8..16 in local facing
+ * orientation) with optional door BlockStates; HV tiers (PT4..PT8) are full-block
+ * cabinets (VoxelShape 0..16). All visual axes are carried in BlockStates (zero BER
+ * overhead); the bay logic lives in {@link SwitchboardBlockEntity}.
+ */
+public class SwitchboardBlock extends Block implements ICableTrayDockable {
+
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
+    public static final EnumProperty<SwitchboardBusShape> CONNECTED_BUS =
+            EnumProperty.create("connected_bus", SwitchboardBusShape.class);
+    public static final EnumProperty<SwitchboardVisualState> POWER_VISUAL_STATE =
+            EnumProperty.create("power_visual_state", SwitchboardVisualState.class);
+    public static final EnumProperty<SwitchboardBreakerPosition> BREAKER_POSITION =
+            EnumProperty.create("breaker_position", SwitchboardBreakerPosition.class);
+    public static final BooleanProperty LOTO_LOCKED = BooleanProperty.create("loto_locked");
+    public static final EnumProperty<SwitchboardDoorVariant> DOOR_VARIANT =
+            EnumProperty.create("door_variant", SwitchboardDoorVariant.class);
+    public static final BooleanProperty DOOR_OPEN = BooleanProperty.create("door_open");
+
+    /** LV cabinets: 0.5-block depth (z = 8..16 local, front towards north). */
+    private static final VoxelShape LV_SHAPE_NORTH = Block.box(0, 0, 8, 16, 16, 16);
+    private static final VoxelShape LV_SHAPE_SOUTH = Block.box(0, 0, 0, 16, 16, 8);
+    private static final VoxelShape LV_SHAPE_WEST = Block.box(8, 0, 0, 16, 16, 16);
+    private static final VoxelShape LV_SHAPE_EAST = Block.box(0, 0, 0, 8, 16, 16);
+    /** HV cabinets: full block depth. */
+    private static final VoxelShape HV_SHAPE = Block.box(0, 0, 0, 16, 16, 16);
+
+    private static final Map<Direction, VoxelShape> LV_SHAPES = new EnumMap<>(Direction.class);
+
+    static {
+        LV_SHAPES.put(Direction.NORTH, LV_SHAPE_NORTH);
+        LV_SHAPES.put(Direction.SOUTH, LV_SHAPE_SOUTH);
+        LV_SHAPES.put(Direction.WEST, LV_SHAPE_WEST);
+        LV_SHAPES.put(Direction.EAST, LV_SHAPE_EAST);
+        LV_SHAPES.put(Direction.UP, LV_SHAPE_NORTH);
+        LV_SHAPES.put(Direction.DOWN, LV_SHAPE_NORTH);
+    }
+
+    private final IPowerTier tier;
+    private final CabinetClass cabinetClass;
+    private final VoltageTier voltage;
+    private final boolean halfBlock;
+
+    public SwitchboardBlock(IPowerTier tier, Properties props) {
+        super(props);
+        this.tier = tier;
+        this.cabinetClass = CabinetClass.of(tier.defaultVoltage());
+        this.voltage = tier.defaultVoltage();
+        this.halfBlock = cabinetClass == CabinetClass.HALF_BLOCK_LV;
+        this.registerDefaultState(this.stateDefinition.any()
+                .setValue(FACING, Direction.NORTH)
+                .setValue(CONNECTED_BUS, SwitchboardBusShape.SINGLE)
+                .setValue(POWER_VISUAL_STATE, SwitchboardVisualState.OFF)
+                .setValue(BREAKER_POSITION, SwitchboardBreakerPosition.OPEN)
+                .setValue(LOTO_LOCKED, false)
+                .setValue(DOOR_VARIANT, SwitchboardDoorVariant.NONE)
+                .setValue(DOOR_OPEN, false));
+    }
+
+    public IPowerTier tier() {
+        return tier;
+    }
+
+    public CabinetClass cabinetClass() {
+        return cabinetClass;
+    }
+
+    public VoltageTier voltage() {
+        return voltage;
+    }
+
+    public boolean isHalfBlock() {
+        return halfBlock;
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING, CONNECTED_BUS, POWER_VISUAL_STATE, BREAKER_POSITION, LOTO_LOCKED,
+                DOOR_VARIANT, DOOR_OPEN);
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, net.minecraft.world.level.BlockGetter level,
+                                  net.minecraft.core.BlockPos pos, CollisionContext context) {
+        if (!halfBlock) {
+            return HV_SHAPE;
+        }
+        return LV_SHAPES.get(state.getValue(FACING));
+    }
+
+    @Override
+    public CableTrayDockingProfile dockingProfile(BlockState state) {
+        return halfBlock ? CableTrayDockingProfile.BACK_HALF_BLOCK : CableTrayDockingProfile.FULL_BLOCK;
+    }
+
+    @Override
+    public Direction backDirection(BlockState state) {
+        // FACING points away from the back wall towards the front.
+        return state.getValue(FACING).getOpposite();
+    }
+
+    @Override
+    public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext context) {
+        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
+    }
+
+    @Override
+    protected void onPlace(BlockState state, Level level, net.minecraft.core.BlockPos pos,
+                           BlockState oldState, boolean movedByPiston) {
+        super.onPlace(state, level, pos, oldState, movedByPiston);
+        if (!level.isClientSide()) {
+            updateConnectedBus(level, pos);
+            updateNeighbourBus(level, pos);
+        }
+    }
+
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, net.minecraft.server.level.ServerLevel level,
+                                               net.minecraft.core.BlockPos pos, boolean movedByPiston) {
+        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+        updateConnectedBus(level, pos);
+        updateNeighbourBus(level, pos);
+    }
+
+    /** Recomputes CONNECTED_BUS for the cabinet at {@code pos} from its side neighbours. */
+    public void updateConnectedBus(Level level, net.minecraft.core.BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof SwitchboardBlock)) {
+            return;
+        }
+        Direction facing = state.getValue(FACING);
+        boolean leftMatch = isSameTierCabinet(level, pos.relative(facing.getClockWise()), facing);
+        boolean rightMatch = isSameTierCabinet(level, pos.relative(facing.getCounterClockWise()), facing);
+        SwitchboardBusShape shape = SwitchboardBusShape.of(
+                ConnectedBusShape.compute(leftMatch, rightMatch));
+        if (state.getValue(CONNECTED_BUS) != shape) {
+            level.setBlock(pos, state.setValue(CONNECTED_BUS, shape), Block.UPDATE_ALL);
+        }
+    }
+
+    private void updateNeighbourBus(Level level, net.minecraft.core.BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof SwitchboardBlock block)) {
+            return;
+        }
+        Direction facing = state.getValue(FACING);
+        for (Direction side : new Direction[] {facing.getClockWise(), facing.getCounterClockWise()}) {
+            net.minecraft.core.BlockPos neighbourPos = pos.relative(side);
+            if (level.getBlockState(neighbourPos).getBlock() instanceof SwitchboardBlock other) {
+                other.updateConnectedBus(level, neighbourPos);
+            }
+        }
+    }
+
+    private boolean isSameTierCabinet(Level level, net.minecraft.core.BlockPos pos, Direction facing) {
+        BlockState s = level.getBlockState(pos);
+        return s.getBlock() instanceof SwitchboardBlock other
+                && other.tier == this.tier
+                && s.getValue(FACING) == facing;
+    }
+
+    // ---- state sync helpers used by the block entity ----
+
+    /** Applies the bay's visual state to the BlockState. */
+    public static BlockState applyVisualState(BlockState state, PowerVisualState visual,
+                                              BreakerPosition breaker, boolean loto) {
+        return state.setValue(POWER_VISUAL_STATE, SwitchboardVisualState.of(visual))
+                .setValue(BREAKER_POSITION, SwitchboardBreakerPosition.of(breaker))
+                .setValue(LOTO_LOCKED, loto);
+    }
+
+    /** Applies door state. */
+    public static BlockState applyDoor(BlockState state, DoorVariant variant, boolean open) {
+        return state.setValue(DOOR_VARIANT, SwitchboardDoorVariant.of(variant)).setValue(DOOR_OPEN, open);
+    }
+}

@@ -1,30 +1,77 @@
 package de.mts.syscore.power.registry;
 
 import de.mts.syscore.power.SysCorePowerConstants;
-import de.mts.syscore.power.core.cable.PowerCableDefinition;
+import de.mts.syscore.power.core.cabinet.TerminalModuleKind;
 import de.mts.syscore.power.core.content.PowerGridContent;
+import de.mts.syscore.power.platform.cabinet.SwitchboardBlock;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Plain items (materials, assemblies, solar chain) and cable items. Bucket items live in {@link PowerFluids}. */
+/**
+ * Phase-2 items: switchboard block items, the eight terminal clamp modules and the
+ * four switchboard door items.
+ */
 public final class PowerItems {
 
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(SysCorePowerConstants.MOD_ID);
 
+    /** Simple phase-1 items (materials, assemblies, solar chain). */
     private static final Map<String, DeferredItem<Item>> SIMPLE = new LinkedHashMap<>();
+
+    /** Cable items keyed by cable id. */
     private static final Map<String, DeferredItem<Item>> CABLES = new LinkedHashMap<>();
+
+    /** Switchboard block items keyed by tier level (1..8). */
+    public static final Map<Integer, DeferredItem<BlockItem>> SWITCHBOARD_ITEMS = new LinkedHashMap<>();
+
+    /** Terminal clamp module items keyed by module kind. */
+    public static final Map<TerminalModuleKind, DeferredItem<Item>> CLAMP_ITEMS = new LinkedHashMap<>();
+
+    /** Switchboard door items. */
+    public static final DeferredItem<Item> DOOR_SMALL_SOLID;
+    public static final DeferredItem<Item> DOOR_SMALL_WINDOWED;
+    public static final DeferredItem<Item> DOOR_TALL_SOLID;
+    public static final DeferredItem<Item> DOOR_TALL_WINDOWED;
 
     static {
         for (String id : PowerGridContent.simpleItems()) {
             SIMPLE.put(id, ITEMS.registerSimpleItem(id));
         }
-        for (PowerCableDefinition cable : de.mts.syscore.power.core.cable.PowerCableCatalog.all()) {
+        for (var cable : de.mts.syscore.power.core.cable.PowerCableCatalog.all()) {
             CABLES.put(cable.id(), ITEMS.registerSimpleItem(cable.id()));
         }
+        for (int level = 1; level <= 8; level++) {
+            final int lvl = level;
+            DeferredBlock<SwitchboardBlock> block = PowerBlocks.SWITCHBOARDS.get(level);
+            SWITCHBOARD_ITEMS.put(level, ITEMS.register("switchboard_pt" + level,
+                    () -> new BlockItem(block.get(), new Item.Properties())));
+        }
+        CLAMP_ITEMS.put(TerminalModuleKind.FEED_THROUGH_CLAMP,
+                ITEMS.registerSimpleItem("feed_through_clamp"));
+        CLAMP_ITEMS.put(TerminalModuleKind.BREAKER_CLAMP,
+                ITEMS.registerSimpleItem("breaker_clamp"));
+        CLAMP_ITEMS.put(TerminalModuleKind.METERING_CLAMP,
+                ITEMS.registerSimpleItem("metering_clamp"));
+        CLAMP_ITEMS.put(TerminalModuleKind.IT_UPS_FEED_CLAMP,
+                ITEMS.registerSimpleItem("it_ups_feed_clamp"));
+        CLAMP_ITEMS.put(TerminalModuleKind.EXOTIC_48V_CONVERTER_CLAMP,
+                ITEMS.registerSimpleItem("exotic_48v_converter_clamp"));
+        CLAMP_ITEMS.put(TerminalModuleKind.HV_FEED_THROUGH_CLAMP,
+                ITEMS.registerSimpleItem("hv_feed_through_clamp"));
+        CLAMP_ITEMS.put(TerminalModuleKind.HV_BREAKER_CLAMP,
+                ITEMS.registerSimpleItem("hv_breaker_clamp"));
+        CLAMP_ITEMS.put(TerminalModuleKind.ISOLATOR_LOTO_CLAMP,
+                ITEMS.registerSimpleItem("isolator_loto_clamp"));
+        DOOR_SMALL_SOLID = ITEMS.registerSimpleItem("switchboard_door_small_solid");
+        DOOR_SMALL_WINDOWED = ITEMS.registerSimpleItem("switchboard_door_small_windowed");
+        DOOR_TALL_SOLID = ITEMS.registerSimpleItem("switchboard_door_tall_solid");
+        DOOR_TALL_WINDOWED = ITEMS.registerSimpleItem("switchboard_door_tall_windowed");
     }
 
     private PowerItems() {
