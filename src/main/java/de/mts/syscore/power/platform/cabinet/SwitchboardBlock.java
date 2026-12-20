@@ -289,6 +289,8 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable,
             if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
                 net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(serverPlayer, be.buildSyncPayload());
             }
+            // Send the cabinet position in the open-container buffer so the client
+            // menu factory can bind the menu to this exact cabinet.
             java.util.OptionalInt containerId = player.openMenu(new net.minecraft.world.MenuProvider() {
                 @Override
                 public net.minecraft.network.chat.Component getDisplayName() {
@@ -302,7 +304,7 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable,
                         net.minecraft.world.entity.player.Player player) {
                     return new de.mts.syscore.power.platform.menu.SwitchboardMenu(containerId, inventory, pos);
                 }
-            });
+            }, buf -> buf.writeBlockPos(pos));
             if (containerId.isPresent()) {
                 return net.minecraft.world.InteractionResult.SUCCESS;
             }

@@ -66,11 +66,11 @@ public class SwitchboardMenu extends AbstractContainerMenu {
 
     /**
      * Client-side factory constructor (container id + registry buffer from the
-     * open-container packet). The buffer is currently unused; the HMI state is
-     * pushed via {@code SwitchboardSyncPayload}.
+     * open-container packet). The buffer carries the cabinet position written by
+     * {@code SwitchboardBlock.useItemOn(...)} via {@code buf.writeBlockPos(pos)}.
      */
     public SwitchboardMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buf) {
-        this(containerId, playerInventory, (net.minecraft.core.BlockPos) null);
+        this(containerId, playerInventory, buf.isReadable() ? buf.readBlockPos() : null);
     }
 
     /**
