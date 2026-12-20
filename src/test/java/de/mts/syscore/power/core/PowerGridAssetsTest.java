@@ -139,8 +139,8 @@ class PowerGridAssetsTest {
             bsStream.filter(p -> p.toString().endsWith(".json"))
                     .forEach(bs -> {
                         String bsName = bs.getFileName().toString().replace(".json", "");
-                        String modelRef = "block/" + bsName;
-                        assertTrue(modelNames.contains(modelRef),
+                        // modelNames enthaelt nur Dateinamen (ohne 'block/'-Praefix) -> direkt vergleichen.
+                        assertTrue(modelNames.contains(bsName),
                                 "blockstate '" + bsName + ".json' has no matching model 'block/" + bsName + ".json'");
                     });
         }

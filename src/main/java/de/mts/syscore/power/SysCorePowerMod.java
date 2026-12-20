@@ -27,11 +27,11 @@ public final class SysCorePowerMod {
         PowerFluids.FLUID_TYPES.register(modEventBus);
         PowerFluids.FLUIDS.register(modEventBus);
         PowerCreativeTabs.TABS.register(modEventBus);
-        PowerBlocks.BLOCKS.register(modEventBus);
         PowerBlockEntities.BLOCK_ENTITIES.register(modEventBus);
 
         modEventBus.addListener(this::onCommonSetup);
-        NeoForge.EVENT_BUS.addListener(PowerCabinetCapabilities::onRegisterCapabilities);
+        // RegisterCapabilitiesEvent ist ein MOD-Bus-Event (nicht NeoForge.EVENT_BUS!)
+        modEventBus.addListener(PowerCabinetCapabilities::onRegisterCapabilities);
     }
 
     private void onCommonSetup(FMLCommonSetupEvent event) {

@@ -1,3 +1,6 @@
 {
-  "parent": "syscore_power:block/switchboard_pt8"
+  "parent": "syscore_power:block/switchboard_pt8",
+  "textures": {
+    "all": "syscore_power:block/switchboard_pt8"
+  }
 }

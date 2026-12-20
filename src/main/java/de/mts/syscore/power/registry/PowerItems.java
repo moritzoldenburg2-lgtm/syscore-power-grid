@@ -59,8 +59,10 @@ public final class PowerItems {
         for (int level = 1; level <= 8; level++) {
             final int lvl = level;
             DeferredBlock<SwitchboardBlock> block = PowerBlocks.SWITCHBOARDS.get(level);
-            SWITCHBOARD_ITEMS.put(level, ITEMS.register("switchboard_pt" + level,
-                    () -> new BlockItem(block.get(), new Item.Properties())));
+            // MC 26.1: Item.Properties verlangt eine gesetzte Item-ID ->
+            // registerSimpleBlockItem injiziert die ID vor der Item-Konstruktion.
+            SWITCHBOARD_ITEMS.put(level, ITEMS.registerSimpleBlockItem(
+                    "switchboard_pt" + level, block, Item.Properties::new));
         }
         CLAMP_ITEMS.put(TerminalModuleKind.FEED_THROUGH_CLAMP,
                 ITEMS.registerSimpleItem("feed_through_clamp"));
@@ -78,24 +80,25 @@ public final class PowerItems {
                 ITEMS.registerSimpleItem("hv_breaker_clamp"));
         CLAMP_ITEMS.put(TerminalModuleKind.ISOLATOR_LOTO_CLAMP,
                 ITEMS.registerSimpleItem("isolator_loto_clamp"));
-        DOOR_SMALL_SOLID = ITEMS.register("switchboard_door_small_solid",
-                () -> new de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem(
-                        new Item.Properties(),
+        // registerItem(String, Function<Properties,I>) injiziert die registrierte ID in die Properties.
+        DOOR_SMALL_SOLID = ITEMS.registerItem("switchboard_door_small_solid",
+                props -> new de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem(
+                        props,
                         de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem.DoorSize.SMALL,
                         de.mts.syscore.power.core.cabinet.DoorVariant.SOLID));
-        DOOR_SMALL_WINDOWED = ITEMS.register("switchboard_door_small_windowed",
-                () -> new de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem(
-                        new Item.Properties(),
+        DOOR_SMALL_WINDOWED = ITEMS.registerItem("switchboard_door_small_windowed",
+                props -> new de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem(
+                        props,
                         de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem.DoorSize.SMALL,
                         de.mts.syscore.power.core.cabinet.DoorVariant.WINDOWED));
-        DOOR_TALL_SOLID = ITEMS.register("switchboard_door_tall_solid",
-                () -> new de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem(
-                        new Item.Properties(),
+        DOOR_TALL_SOLID = ITEMS.registerItem("switchboard_door_tall_solid",
+                props -> new de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem(
+                        props,
                         de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem.DoorSize.TALL,
                         de.mts.syscore.power.core.cabinet.DoorVariant.SOLID));
-        DOOR_TALL_WINDOWED = ITEMS.register("switchboard_door_tall_windowed",
-                () -> new de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem(
-                        new Item.Properties(),
+        DOOR_TALL_WINDOWED = ITEMS.registerItem("switchboard_door_tall_windowed",
+                props -> new de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem(
+                        props,
                         de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem.DoorSize.TALL,
                         de.mts.syscore.power.core.cabinet.DoorVariant.WINDOWED));
         SWITCHBOARD_DOOR_BLOCK = PowerBlocks.BLOCKS.registerBlock("switchboard_door",

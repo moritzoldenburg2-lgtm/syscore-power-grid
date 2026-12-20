@@ -197,9 +197,10 @@ class PowerGridProtectionTest {
     void doorBlockingWhenClosed() {
         CabinetBayState bay = new CabinetBayState(1);
         bay.setDoorVariant(DoorVariant.SOLID);
-        assertFalse(bay.isDoorBlocking());
-        bay.setDoorOpen(true);
+        // Eine geschlossene Tuer blockiert das manuelle Schalten.
         assertTrue(bay.isDoorBlocking());
+        bay.setDoorOpen(true);
+        assertFalse(bay.isDoorBlocking());
     }
 
     @Test
@@ -207,7 +208,7 @@ class PowerGridProtectionTest {
         CabinetBayState bay = new CabinetBayState(1);
         bay.setDoorVariant(DoorVariant.SOLID);
         bay.setDoorOpen(true);
-        assertTrue(bay.isDoorBlocking());
+        assertFalse(bay.isDoorBlocking());
     }
 
     // ---- visual state ----
