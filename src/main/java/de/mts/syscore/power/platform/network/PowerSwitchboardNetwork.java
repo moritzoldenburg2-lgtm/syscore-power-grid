@@ -53,8 +53,9 @@ public final class PowerSwitchboardNetwork {
                     // Unknown module id: skip.
                 }
             }
-            int tierLevel = SwitchboardClientData.get().tierLevel();
-            SwitchboardClientData.set(SwitchboardClientData.fromSnapshot(payload.snapshot(), modules, tierLevel));
+            SwitchboardClientData.set(SwitchboardClientData.fromSnapshot(
+                    payload.snapshot(), modules, payload.tierLevel()));
+            SwitchboardClientData.setTargetPos(payload.pos());
         });
     }
 
@@ -80,7 +81,7 @@ public final class PowerSwitchboardNetwork {
                 case BREAKER_OPEN -> be.openBreaker();
                 case BREAKER_CLOSE -> be.closeBreaker();
                 case BREAKER_RESET -> be.resetTrip();
-                case SET_WATT_LIMIT -> be.setWattTripLimit(Math.max(0L, payload.value()));
+                case SET_WATT_LIMIT -> be.setWattTripLimit(Math.max(0L, payload.wattLimit()));
                 case SET_UFLS -> {
                     var priorities = de.mts.syscore.power.core.cabinet.UflsPriority.values();
                     if (payload.value() >= 0 && payload.value() < priorities.length) {

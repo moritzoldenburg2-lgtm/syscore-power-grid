@@ -16,7 +16,8 @@ import java.util.List;
  * {@code SwitchboardMenu#getSnapshot()} (longs/doubles already split into
  * low/high ints), plus the list of installed terminal module ids.
  */
-public record SwitchboardSyncPayload(int[] snapshot, List<String> modules) implements CustomPacketPayload {
+public record SwitchboardSyncPayload(int[] snapshot, List<String> modules, int tierLevel,
+                                     net.minecraft.core.BlockPos pos) implements CustomPacketPayload {
 
     // createType(String) setzt Default-Namespace "minecraft" -> forbidden domain.
     // Expliziter Identifier mit eigener Domain noetig (Type ist ein public Record).
@@ -39,6 +40,8 @@ public record SwitchboardSyncPayload(int[] snapshot, List<String> modules) imple
         for (String module : modules) {
             buf.writeUtf(module);
         }
+        buf.writeVarInt(payload.tierLevel());
+        buf.writeBlockPos(payload.pos() == null ? net.minecraft.core.BlockPos.ZERO : payload.pos());
     }
 
     public static SwitchboardSyncPayload decode(FriendlyByteBuf buf) {
@@ -52,7 +55,9 @@ public record SwitchboardSyncPayload(int[] snapshot, List<String> modules) imple
         for (int i = 0; i < moduleCount; i++) {
             modules.add(buf.readUtf());
         }
-        return new SwitchboardSyncPayload(snapshot, modules);
+        int tierLevel = buf.readVarInt();
+        net.minecraft.core.BlockPos pos = buf.readBlockPos();
+        return new SwitchboardSyncPayload(snapshot, modules, tierLevel, pos);
     }
 
     @Override

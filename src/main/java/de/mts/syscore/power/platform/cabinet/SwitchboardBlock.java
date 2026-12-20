@@ -244,6 +244,27 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable {
                     "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".switchboard.hv_shock"));
             return net.minecraft.world.InteractionResult.FAIL;
         }
+
+        // Open the switchboard HMI menu (server-authoritative).
+        if (level.getBlockEntity(pos) instanceof de.mts.syscore.power.platform.cabinet.SwitchboardBlockEntity) {
+            java.util.OptionalInt containerId = player.openMenu(new net.minecraft.world.MenuProvider() {
+                @Override
+                public net.minecraft.network.chat.Component getDisplayName() {
+                    return net.minecraft.network.chat.Component.literal("Switchboard");
+                }
+
+                @Override
+                public net.minecraft.world.inventory.AbstractContainerMenu createMenu(
+                        int containerId,
+                        net.minecraft.world.entity.player.Inventory inventory,
+                        net.minecraft.world.entity.player.Player player) {
+                    return new de.mts.syscore.power.platform.menu.SwitchboardMenu(containerId, inventory);
+                }
+            });
+            if (containerId.isPresent()) {
+                return net.minecraft.world.InteractionResult.SUCCESS;
+            }
+        }
         return net.minecraft.world.InteractionResult.PASS;
     }
 

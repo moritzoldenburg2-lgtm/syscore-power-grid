@@ -11,6 +11,9 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.RegisterFluidModelsEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import de.mts.syscore.power.client.screen.SwitchboardScreen;
+import de.mts.syscore.power.platform.menu.SwitchboardMenu;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.fluid.FluidTintSources;
@@ -23,6 +26,18 @@ public final class SysCorePowerClient {
     public SysCorePowerClient(IEventBus modEventBus) {
         modEventBus.addListener(this::onRegisterFluidModels);
         modEventBus.addListener(this::onRegisterClientExtensions);
+        modEventBus.addListener(this::onRegisterMenuScreens);
+    }
+
+    /**
+     * Registers the switchboard HMI screen for its container menu type.
+     * The {@code ScreenConstructor} bridge is required because the vanilla
+     * interface is package-private in this Minecraft version.
+     */
+    private void onRegisterMenuScreens(RegisterMenuScreensEvent event) {
+        event.register(SwitchboardMenu.MENU_TYPE.get(),
+                (SwitchboardMenu menu, net.minecraft.world.entity.player.Inventory playerInventory,
+                 net.minecraft.network.chat.Component title) -> new SwitchboardScreen(menu, playerInventory, title));
     }
 
     private void onRegisterFluidModels(RegisterFluidModelsEvent event) {

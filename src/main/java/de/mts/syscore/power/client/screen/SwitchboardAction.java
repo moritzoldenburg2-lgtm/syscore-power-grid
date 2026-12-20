@@ -43,7 +43,7 @@ public sealed interface SwitchboardAction permits
     record SetRole(BlockPos pos, CabinetRole role) implements SwitchboardAction {
         @Override
         public SwitchboardActionPayload toPayload() {
-            return new SwitchboardActionPayload(pos, SwitchboardActionPayload.Action.SET_ROLE, role.ordinal());
+            return new SwitchboardActionPayload(pos, SwitchboardActionPayload.Action.SET_ROLE, role.ordinal(), 0L);
         }
     }
 
@@ -51,7 +51,7 @@ public sealed interface SwitchboardAction permits
     record OpenBreaker(BlockPos pos) implements SwitchboardAction {
         @Override
         public SwitchboardActionPayload toPayload() {
-            return new SwitchboardActionPayload(pos, SwitchboardActionPayload.Action.BREAKER_OPEN, 0);
+            return new SwitchboardActionPayload(pos, SwitchboardActionPayload.Action.BREAKER_OPEN, 0, 0L);
         }
     }
 
@@ -59,7 +59,7 @@ public sealed interface SwitchboardAction permits
     record CloseBreaker(BlockPos pos) implements SwitchboardAction {
         @Override
         public SwitchboardActionPayload toPayload() {
-            return new SwitchboardActionPayload(pos, SwitchboardActionPayload.Action.BREAKER_CLOSE, 0);
+            return new SwitchboardActionPayload(pos, SwitchboardActionPayload.Action.BREAKER_CLOSE, 0, 0L);
         }
     }
 
@@ -67,7 +67,7 @@ public sealed interface SwitchboardAction permits
     record ResetTrip(BlockPos pos) implements SwitchboardAction {
         @Override
         public SwitchboardActionPayload toPayload() {
-            return new SwitchboardActionPayload(pos, SwitchboardActionPayload.Action.BREAKER_RESET, 0);
+            return new SwitchboardActionPayload(pos, SwitchboardActionPayload.Action.BREAKER_RESET, 0, 0L);
         }
     }
 
@@ -75,7 +75,7 @@ public sealed interface SwitchboardAction permits
     record SetWattLimit(BlockPos pos, long limit) implements SwitchboardAction {
         @Override
         public SwitchboardActionPayload toPayload() {
-            return new SwitchboardActionPayload(pos, SwitchboardActionPayload.Action.SET_WATT_LIMIT, (int) limit);
+            return new SwitchboardActionPayload(pos, SwitchboardActionPayload.Action.SET_WATT_LIMIT, (int) limit, limit);
         }
     }
 
@@ -83,7 +83,7 @@ public sealed interface SwitchboardAction permits
     record SetUfls(BlockPos pos, UflsPriority priority) implements SwitchboardAction {
         @Override
         public SwitchboardActionPayload toPayload() {
-            return new SwitchboardActionPayload(pos, SwitchboardActionPayload.Action.SET_UFLS, priority.ordinal());
+            return new SwitchboardActionPayload(pos, SwitchboardActionPayload.Action.SET_UFLS, priority.ordinal(), 0L);
         }
     }
 
@@ -91,7 +91,7 @@ public sealed interface SwitchboardAction permits
     record ToggleLoto(BlockPos pos) implements SwitchboardAction {
         @Override
         public SwitchboardActionPayload toPayload() {
-            return new SwitchboardActionPayload(pos, SwitchboardActionPayload.Action.TOGGLE_LOTO, 0);
+            return new SwitchboardActionPayload(pos, SwitchboardActionPayload.Action.TOGGLE_LOTO, 0, 0L);
         }
     }
 

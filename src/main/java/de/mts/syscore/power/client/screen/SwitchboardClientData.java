@@ -75,6 +75,23 @@ public record SwitchboardClientData(
     /** Pending actions queue for the network layer to send to the server. */
     private static final List<SwitchboardAction> pendingActions = new CopyOnWriteArrayList<>();
 
+    /** Position of the cabinet the last sync payload was sent from (client-side). */
+    private static volatile net.minecraft.core.BlockPos targetPos = net.minecraft.core.BlockPos.ZERO;
+
+    /**
+     * Sets the target cabinet position received from the latest sync payload.
+     */
+    public static void setTargetPos(net.minecraft.core.BlockPos pos) {
+        targetPos = pos == null ? net.minecraft.core.BlockPos.ZERO : pos;
+    }
+
+    /**
+     * Returns the target cabinet position of the last sync payload.
+     */
+    public static net.minecraft.core.BlockPos targetPos() {
+        return targetPos;
+    }
+
     /**
      * Updates the static holder with new data from a sync payload.
      */

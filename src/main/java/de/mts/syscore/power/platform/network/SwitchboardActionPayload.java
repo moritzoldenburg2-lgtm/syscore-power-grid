@@ -14,7 +14,7 @@ import de.mts.syscore.power.SysCorePowerConstants;
  * NOT needed here because the limit is sent as two var ints only when the
  * value exceeds int range - callers currently use values within int range).
  */
-public record SwitchboardActionPayload(net.minecraft.core.BlockPos pos, Action action, int value)
+public record SwitchboardActionPayload(net.minecraft.core.BlockPos pos, Action action, int value, long wattLimit)
         implements CustomPacketPayload {
 
     /** HMI actions the client can request from the server. */
@@ -43,6 +43,7 @@ public record SwitchboardActionPayload(net.minecraft.core.BlockPos pos, Action a
         buf.writeBlockPos(payload.pos());
         buf.writeVarInt(payload.action().ordinal());
         buf.writeVarInt(payload.value());
+        buf.writeLong(payload.wattLimit());
     }
 
     public static SwitchboardActionPayload decode(FriendlyByteBuf buf) {
@@ -50,7 +51,8 @@ public record SwitchboardActionPayload(net.minecraft.core.BlockPos pos, Action a
         int ordinal = buf.readVarInt();
         Action action = Action.values()[ordinal];
         int value = buf.readVarInt();
-        return new SwitchboardActionPayload(pos, action, value);
+        long wattLimit = buf.readLong();
+        return new SwitchboardActionPayload(pos, action, value, wattLimit);
     }
 
     @Override

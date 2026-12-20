@@ -390,7 +390,8 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
         for (TerminalModuleKind kind : installedModules) {
             modules.add(kind.name());
         }
-        return new de.mts.syscore.power.platform.network.SwitchboardSyncPayload(s, modules);
+        return new de.mts.syscore.power.platform.network.SwitchboardSyncPayload(
+                s, modules, bay.tierLevel(), worldPosition);
     }
 
     private static void writeDouble(int[] target, int index, double value) {
@@ -429,8 +430,13 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
             }
         }
         setChanged();
-        // Push the HMI snapshot to all clients tracking this cabinet.
-        net.neoforged.neoforge.network.PacketDistributor
-                .sendToPlayersTrackingEntityAndSelf(this, buildSyncPayload());
+        // Push the HMI snapshot to all clients tracking this cabinet's chunk.
+        if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            net.neoforged.neoforge.network.PacketDistributor
+                    .sendToPlayersTrackingChunk(serverLevel,
+                            new net.minecraft.world.level.ChunkPos(
+                                    worldPosition.getX() >> 4, worldPosition.getZ() >> 4),
+                            buildSyncPayload());
+        }
     }
 }
