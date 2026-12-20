@@ -18,6 +18,7 @@ import de.mts.syscore.power.core.cabinet.DoorVariant;
 import de.mts.syscore.power.core.cabinet.PowerVisualState;
 import de.mts.syscore.power.core.cabinet.TerminalModuleKind;
 import de.mts.syscore.power.core.cabinet.UflsPriority;
+import de.mts.syscore.power.platform.protection.PowerProtectionRuntime;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionResult;
@@ -431,6 +432,14 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
                 bay.tripBreaker();
             }
         });
+        // Register this bay with the protection runtime (idempotent re-register on load).
+        PowerProtectionRuntime.registerBay(worldPosition.asLong(), this);
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        PowerProtectionRuntime.unregisterBay(worldPosition.asLong());
     }
 
     // ---- HMI sync payload ----
