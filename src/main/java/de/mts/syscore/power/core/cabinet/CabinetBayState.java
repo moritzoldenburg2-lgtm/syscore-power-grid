@@ -18,6 +18,9 @@ import java.util.UUID;
  */
 public final class CabinetBayState {
 
+    /** Maximum number of terminal modules per bay (matches the switchboard slot count). */
+    public static final int SLOT_LIMIT = 4;
+
     private final IPowerTier tier;
     private CabinetRole role;
     private final List<TerminalModuleKind> modules = new ArrayList<>();
@@ -73,11 +76,15 @@ public final class CabinetBayState {
     /**
      * Installs a terminal module after the hard compatibility check.
      *
+     * <p>Multiple identical modules are allowed up to {@link #SLOT_LIMIT}; installation
+     * fails once the slot limit is reached or the module is incompatible with the bay's
+     * cabinet class / voltage.
+     *
      * @return true if the module was installed
      */
     public boolean installModule(TerminalModuleKind kind) {
         Objects.requireNonNull(kind, "kind");
-        if (modules.contains(kind)) {
+        if (modules.size() >= SLOT_LIMIT) {
             return false;
         }
         if (!kind.canInstallIn(CabinetClass.of(tier.defaultVoltage()), tier.defaultVoltage())) {
@@ -87,7 +94,7 @@ public final class CabinetBayState {
         return true;
     }
 
-    /** Removes a terminal module; returns true when it was present. */
+    /** Removes the first occurrence of a terminal module; returns true when it was present. */
     public boolean removeModule(TerminalModuleKind kind) {
         return modules.remove(kind);
     }
