@@ -3,21 +3,20 @@ package de.mts.syscore.power.client.screen;
 import de.mts.syscore.api.LockoutReason;
 import de.mts.syscore.api.MachineState;
 import de.mts.syscore.api.client.SysCoreHmiWidgets;
-import de.mts.syscore.platform.client.ui.SysCoreUiTheme;
+import de.mts.syscore.api.tier.IPowerTier;
+import de.mts.syscore.api.tier.PowerTiers;
 import de.mts.syscore.power.core.cabinet.BreakerPosition;
 import de.mts.syscore.power.core.cabinet.CabinetRole;
-import de.mts.syscore.power.core.cabinet.DoorVariant;
 import de.mts.syscore.power.core.cabinet.PowerVisualState;
 import de.mts.syscore.power.core.cabinet.TerminalModuleKind;
 import de.mts.syscore.power.core.cabinet.UflsPriority;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -32,6 +31,10 @@ import java.util.List;
  */
 public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu> {
 
+    /** Industrial Slate text colours (local constants; platform UI theme is not API). */
+    private static final int TEXT_SECONDARY = 0xFFA9B7CC;
+    private static final int TEXT_MUTED = 0xFFA9B7CC;
+
     /** Button width for control buttons. */
     private static final int BTN_W = 44;
 
@@ -40,9 +43,6 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
 
     /** Spacing between button rows. */
     private static final int BTN_ROW_SPACING = 22;
-
-    /** Telemetry HUD box width. */
-    private static final int HUD_W = 120;
 
     /** Telemetry HUD box height per line. */
     private static final int HUD_LINE_H = 10;
@@ -53,14 +53,8 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
     /** Y-offset for the telemetry HUD box below header. */
     private static final int HUD_Y_OFFSET = SysCoreHmiWidgets.HEADER_HEIGHT + 16;
 
-    /** X-offset for the role/breaker/UFLS controls. */
-    private static final int CONTROLS_X_OFFSET = 140;
-
     /** Y-offset for controls below header. */
     private static final int CONTROLS_Y_OFFSET = SysCoreHmiWidgets.HEADER_HEIGHT + 16;
-
-    /** Terminal module slot width. */
-    private static final int MODULE_SLOT_W = 160;
 
     /** Y-offset for terminal module slots. */
     private static final int MODULE_Y_OFFSET = 100;
@@ -68,9 +62,6 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
     /** Watt-trip limit edit box. */
     @Nullable
     private EditBox wattTripEdit;
-
-    /** Current pending actions for button clicks. */
-    private final List<Runnable> actionQueue = new ArrayList<>();
 
     /** Role buttons: FEEDER, OUTGOING, BUS_COUPLER. */
     @Nullable
@@ -120,7 +111,8 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
     }
 
     /**
-     * Creates all control buttons for the screen.
+     * Creates all control buttons for the screen and mounts them via
+     * {@link #addRenderableWidget(Button)}.
      */
     private void createButtons() {
         SwitchboardClientData data = SwitchboardClientData.get();
@@ -132,12 +124,18 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
         feederBtn = createRoleButton("FEEDER", CabinetRole.FEEDER, centerX, roleY, data.role() == CabinetRole.FEEDER);
         outgoingBtn = createRoleButton("OUTGOING", CabinetRole.OUTGOING, centerX + BTN_W + 4, roleY, data.role() == CabinetRole.OUTGOING);
         busCouplerBtn = createRoleButton("BUS_COUPLER", CabinetRole.BUS_COUPLER, centerX + 2 * (BTN_W + 4), roleY, data.role() == CabinetRole.BUS_COUPLER);
+        addRenderableWidget(feederBtn);
+        addRenderableWidget(outgoingBtn);
+        addRenderableWidget(busCouplerBtn);
 
         // Breaker buttons (OPEN, CLOSED, RESET TRIP)
         int breakerY = roleY + BTN_ROW_SPACING + 4;
-        breakerOpenBtn = createBreakerButton("OPEN", BreakerPosition.OPEN, centerX, breakerY);
-        breakerCloseBtn = createBreakerButton("CLOSED", BreakerPosition.CLOSED, centerX + BTN_W + 4, breakerY);
-        breakerResetBtn = createBreakerButton("RESET TRIP", BreakerPosition.TRIPPED, centerX + 2 * (BTN_W + 4), breakerY);
+        breakerOpenBtn = createBreakerButton("OPEN", centerX, breakerY);
+        breakerCloseBtn = createBreakerButton("CLOSED", centerX + BTN_W + 4, breakerY);
+        breakerResetBtn = createBreakerButton("RESET", centerX + 2 * (BTN_W + 4), breakerY);
+        addRenderableWidget(breakerOpenBtn);
+        addRenderableWidget(breakerCloseBtn);
+        addRenderableWidget(breakerResetBtn);
 
         // UFLS priority buttons (P1, P2, P3, P4)
         int uflsY = breakerY + BTN_ROW_SPACING + 4;
@@ -145,6 +143,10 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
         uflsP2Btn = createUflsButton("P2", UflsPriority.P2, centerX + BTN_W + 4, uflsY, data.uflsPriority() == UflsPriority.P2);
         uflsP3Btn = createUflsButton("P3", UflsPriority.P3, centerX + 2 * (BTN_W + 4), uflsY, data.uflsPriority() == UflsPriority.P3);
         uflsP4Btn = createUflsButton("P4", UflsPriority.P4, centerX + 3 * (BTN_W + 4), uflsY, data.uflsPriority() == UflsPriority.P4);
+        addRenderableWidget(uflsP1Btn);
+        addRenderableWidget(uflsP2Btn);
+        addRenderableWidget(uflsP3Btn);
+        addRenderableWidget(uflsP4Btn);
 
         // Watt-trip limit edit box
         int editX = centerX;
@@ -157,9 +159,7 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
             try {
                 long limit = Long.parseLong(value);
                 if (limit > 0) {
-                    SwitchboardClientData.addPendingAction(() -> {
-                        // Network worker will send this
-                    });
+                    SwitchboardClientData.addPendingAction(SwitchboardAction.wattLimit(limit));
                 }
             } catch (NumberFormatException ignored) {
                 // Ignore invalid input
@@ -170,12 +170,9 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
 
         // LOTO toggle button
         int lotoX = centerX + 80 + 4;
-        lotoBtn = Button.builder(Component.literal(data.lotoLocked() ? "[LOTO] LOCKED" : "[LOTO] UNLOCKED"),
-                button -> {
-                    SwitchboardClientData.addPendingAction(() -> {
-                        // Network worker will send LOTO toggle
-                    });
-                })
+        lotoBtn = Button.builder(
+                        Component.literal(data.lotoLocked() ? "[LOTO] LOCKED" : "[LOTO] UNLOCKED"),
+                        button -> SwitchboardClientData.addPendingAction(SwitchboardAction.TOGGLE_LOTO))
                 .bounds(lotoX, editY, 80, 16)
                 .build();
         addRenderableWidget(lotoBtn);
@@ -185,11 +182,8 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
      * Creates a role selection button.
      */
     private Button createRoleButton(String label, CabinetRole role, int x, int y, boolean active) {
-        Button b = Button.builder(Component.literal(label), button -> {
-            SwitchboardClientData.addPendingAction(() -> {
-                // Network worker will send role change
-            });
-        })
+        Button b = Button.builder(Component.literal(label),
+                        button -> SwitchboardClientData.addPendingAction(SwitchboardAction.role(role)))
                 .bounds(x, y, BTN_W, BTN_H)
                 .build();
         b.active = !active;
@@ -199,11 +193,13 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
     /**
      * Creates a breaker position button.
      */
-    private Button createBreakerButton(String label, BreakerPosition position, int x, int y) {
+    private Button createBreakerButton(String label, int x, int y) {
         return Button.builder(Component.literal(label), button -> {
-            SwitchboardClientData.addPendingAction(() -> {
-                // Network worker will send breaker command
-            });
+            switch (label) {
+                case "OPEN" -> SwitchboardClientData.addPendingAction(SwitchboardAction.OPEN_BREAKER);
+                case "CLOSED" -> SwitchboardClientData.addPendingAction(SwitchboardAction.CLOSE_BREAKER);
+                default -> SwitchboardClientData.addPendingAction(SwitchboardAction.RESET_TRIP);
+            }
         })
                 .bounds(x, y, BTN_W, BTN_H)
                 .build();
@@ -213,11 +209,8 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
      * Creates a UFLS priority button.
      */
     private Button createUflsButton(String label, UflsPriority priority, int x, int y, boolean active) {
-        Button b = Button.builder(Component.literal(label), button -> {
-            SwitchboardClientData.addPendingAction(() -> {
-                // Network worker will send UFLS priority change
-            });
-        })
+        Button b = Button.builder(Component.literal(label),
+                        button -> SwitchboardClientData.addPendingAction(SwitchboardAction.ufls(priority)))
                 .bounds(x, y, BTN_W, BTN_H)
                 .build();
         b.active = !active;
@@ -251,19 +244,19 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
             if (i < data.installedModules().size()) {
                 TerminalModuleKind kind = data.installedModules().get(i);
                 String label = "Slot " + (i + 1) + ": " + kind.name();
-                gui.text(font, label, panelX + 10, moduleY + i * 12,
-                        SysCoreUiTheme.TEXT_SECONDARY, false);
+                gui.text(font, label, panelX + 10, moduleY + i * HUD_LINE_H,
+                        TEXT_SECONDARY, false);
             } else {
                 String label = "Slot " + (i + 1) + ": [EMPTY]";
-                gui.text(font, label, panelX + 10, moduleY + i * 12,
-                        SysCoreUiTheme.TEXT_MUTED, false);
+                gui.text(font, label, panelX + 10, moduleY + i * HUD_LINE_H,
+                        TEXT_MUTED, false);
             }
         }
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean consumed) {
-        // Process pending actions
+        // Process pending actions before vanilla handles the click
         processPendingActions();
         return super.mouseClicked(event, consumed);
     }
@@ -276,13 +269,12 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
     }
 
     /**
-     * Processes any pending actions from the action queue.
+     * Processes any pending actions from the shared action queue.
      */
     private void processPendingActions() {
-        for (Runnable action : actionQueue) {
-            action.run();
+        for (SwitchboardAction action : SwitchboardClientData.consumePendingActions()) {
+            action.send();
         }
-        actionQueue.clear();
     }
 
     @Override
@@ -293,8 +285,8 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
     @Override
     protected String hmiBadge() {
         SwitchboardClientData data = SwitchboardClientData.get();
-        int tierLevel = data.role() == CabinetRole.FEEDER ? 1 : 3;
-        return "PT" + tierLevel + " | 1 kV LV";
+        IPowerTier tier = PowerTiers.byLevel(data.tierLevel()).orElse(PowerTiers.PT1);
+        return tier.code() + " | " + tier.defaultVoltage().shortLabel();
     }
 
     @Override

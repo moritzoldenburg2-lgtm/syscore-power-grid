@@ -2,14 +2,11 @@ package de.mts.syscore.power.client.screen;
 
 import de.mts.syscore.api.MachineState;
 import de.mts.syscore.api.client.SysCoreHmiWidgets;
-import de.mts.syscore.platform.client.ui.SysCoreUiTheme;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * Abstract base class for SysCore Power HMI screens.

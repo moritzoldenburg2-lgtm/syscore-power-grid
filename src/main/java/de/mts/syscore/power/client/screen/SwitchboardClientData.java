@@ -19,8 +19,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * Client-side data bridge for the Switchboard HMI screen.
  * <p>
  * This record holds all display-relevant fields that the screen needs to render.
- * A separate network-payload worker will populate the {@link #set(SwitchboardClientData)}
- * method from incoming sync packets.
+ * The network layer (M3 payloads) populates {@link #set(SwitchboardClientData)}
+ * from incoming sync packets; button clicks enqueue typed {@link SwitchboardAction}s
+ * which the screen drains and sends via {@link SwitchboardAction#send()}.
  * </p>
  */
 public record SwitchboardClientData(
@@ -41,7 +42,8 @@ public record SwitchboardClientData(
         double frequencyHz,
         double loadPercent,
         boolean n1Redundant,
-        List<TerminalModuleKind> installedModules
+        List<TerminalModuleKind> installedModules,
+        int tierLevel
 ) {
 
     /** Number of terminal module slots on the switchboard. */
@@ -66,11 +68,12 @@ public record SwitchboardClientData(
             Double.NaN,
             Double.NaN,
             true,
-            List.of()
+            List.of(),
+            1
     );
 
-    /** Pending actions queue for the network-payload worker to consume and send. */
-    private static final List<Runnable> pendingActions = new CopyOnWriteArrayList<>();
+    /** Pending actions queue for the network layer to send to the server. */
+    private static final List<SwitchboardAction> pendingActions = new CopyOnWriteArrayList<>();
 
     /**
      * Updates the static holder with new data from a sync payload.
@@ -88,17 +91,17 @@ public record SwitchboardClientData(
 
     /**
      * Returns the list of pending actions to be sent to the server.
-     * The network-payload worker should call {@link #consumePendingActions()} after draining.
+     * Consumers should call {@link #consumePendingActions()} after draining.
      */
-    public static List<Runnable> pendingActions() {
-        return pendingActions;
+    public static List<SwitchboardAction> pendingActions() {
+        return List.copyOf(pendingActions);
     }
 
     /**
      * Consumes and returns all pending actions, clearing the queue.
      */
-    public static List<Runnable> consumePendingActions() {
-        List<Runnable> actions = new ArrayList<>(pendingActions);
+    public static List<SwitchboardAction> consumePendingActions() {
+        List<SwitchboardAction> actions = new ArrayList<>(pendingActions);
         pendingActions.clear();
         return actions;
     }
@@ -106,7 +109,7 @@ public record SwitchboardClientData(
     /**
      * Registers a pending action (e.g., button click) to be sent to the server.
      */
-    public static void addPendingAction(Runnable action) {
+    public static void addPendingAction(SwitchboardAction action) {
         pendingActions.add(action);
     }
 
