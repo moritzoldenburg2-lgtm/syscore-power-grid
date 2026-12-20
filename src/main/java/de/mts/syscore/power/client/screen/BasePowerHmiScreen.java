@@ -75,25 +75,55 @@ public abstract class BasePowerHmiScreen<T extends AbstractContainerMenu>
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
-        // 1) Vanilla background/labels first so widgets stay visible.
+        // 1) Vanilla pass FIRST: super.extractRenderState(...) only draws the vanilla
+        //    grey background and the inventory labels — it NEVER draws widgets such as
+        //    EditBox. It must run before the chrome so the panel is layered on top of
+        //    the vanilla background instead of being covered by it.
         super.extractRenderState(gui, mouseX, mouseY, partialTick);
 
+        // 2) Panel + header chrome (panel background with micro-bevel, HMI header).
+        //    This is safe to draw AFTER super because super does not render any
+        //    widgets: the concrete widgets (EditBox, custom widgets) are drawn later
+        //    by drawHmiContent(...), so the panel can never overdraw them.
+        drawHmiChrome(gui, mouseX, mouseY);
+
+        // 3) Concrete screen content LAST — widgets drawn here are never overdrawn
+        //    by the panel/header chrome above.
+        int panelX = (this.width - panelWidth()) / 2;
+        int panelY = PANEL_Y_OFFSET;
+        drawHmiContent(gui, panelX, panelY + SysCoreHmiWidgets.HEADER_HEIGHT + 6);
+    }
+
+    /**
+     * Draws the HMI chrome: the Industrial Slate panel background with micro-bevel
+     * and the HMI header (title, badge, status LED, optional LOTO indicator).
+     * <p>
+     * This method draws NO widgets — only static chrome. It is intentionally called
+     * AFTER {@code super.extractRenderState(...)} (vanilla background/labels) and
+     * BEFORE {@link #drawHmiContent} (concrete widgets), so the layering is:
+     * vanilla background &rarr; panel/header chrome &rarr; widgets/content.
+     * Because {@code super.extractRenderState(...)} does not render widgets, the
+     * panel cannot overdraw any EditBox or custom widget.
+     * </p>
+     *
+     * @param gui    the graphics extractor
+     * @param mouseX current mouse x (reserved for chrome hover effects)
+     * @param mouseY current mouse y (reserved for chrome hover effects)
+     */
+    protected void drawHmiChrome(GuiGraphicsExtractor gui, int mouseX, int mouseY) {
         int panelX = (this.width - panelWidth()) / 2;
         int panelY = PANEL_Y_OFFSET;
 
-        // 2) Panel background with micro-bevel.
+        // Panel background with micro-bevel.
         SysCoreHmiWidgets.drawPanelWithMicroBevel(gui, panelX, panelY, panelWidth(), panelHeight());
 
-        // 3) HMI header.
+        // HMI header.
         String title = hmiTitle();
         String badge = hmiBadge();
         MachineState state = hmiMachineState();
         Boolean loto = hmiLoto();
         SysCoreHmiWidgets.drawHmiHeader(gui, font, panelX, panelY, panelWidth(),
                 title, badge, state, loto);
-
-        // 4) Concrete screen content (never overdraws the panel/header).
-        drawHmiContent(gui, panelX, panelY + SysCoreHmiWidgets.HEADER_HEIGHT + 6);
     }
 
     /**
