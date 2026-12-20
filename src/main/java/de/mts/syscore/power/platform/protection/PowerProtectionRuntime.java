@@ -7,11 +7,15 @@ import de.mts.syscore.power.platform.cabinet.SwitchboardBlockEntity;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Platform runtime of the protection stack (dedicated-server safe).
@@ -31,6 +35,13 @@ public final class PowerProtectionRuntime {
 
     private static PowerProtectionRuntime instance;
 
+    /**
+     * Static bay registry: works even before {@link #bootstrap()} and survives
+     * server stop/start (block entities re-register on load). Keyed by the
+     * packed {@code BlockPos.asLong()} node position.
+     */
+    private static final ConcurrentHashMap<Long, SwitchboardBlockEntity> BAYS = new ConcurrentHashMap<>();
+
     private final GridProtectionSolver solver;
     private volatile IGridFrequencyProvider frequencyProvider;
 
@@ -46,7 +57,43 @@ public final class PowerProtectionRuntime {
         instance = new PowerProtectionRuntime(new EventScheduler<>());
         NeoForge.EVENT_BUS.addListener(PowerProtectionRuntime::onServerStarted);
         NeoForge.EVENT_BUS.addListener(PowerProtectionRuntime::onServerStopping);
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> {
+            if (instance != null) {
+                instance.onServerTick(event.getServer().getTickCount());
+            }
+        });
         LOGGER.info("PowerProtectionRuntime bootstrapped (GridProtectionSolver ticking on server tick).");
+    }
+
+    /** Registers a monitored bay (null-safe; works before bootstrap). */
+    public static void registerBay(long nodePos, SwitchboardBlockEntity be) {
+        if (be == null) {
+            return;
+        }
+        BAYS.put(nodePos, be);
+    }
+
+    /** Unregisters a monitored bay (null-safe no-op). */
+    public static void unregisterBay(long nodePos) {
+        BAYS.remove(nodePos);
+    }
+
+    /** One protection pass driven by the NeoForge server tick loop. */
+    public void onServerTick(long nowTick) {
+        tick(nowTick, collectSamples());
+    }
+
+    /** Deterministic load samples from the bay registry, sorted by node position. */
+    private List<GridProtectionSolver.LoadSample> collectSamples() {
+        List<GridProtectionSolver.LoadSample> samples = new ArrayList<>(BAYS.size());
+        for (ConcurrentHashMap.Entry<Long, SwitchboardBlockEntity> entry : BAYS.entrySet()) {
+            SwitchboardBlockEntity be = entry.getValue();
+            if (be != null) {
+                samples.add(new GridProtectionSolver.LoadSample(entry.getKey(), be.currentLoadWatts()));
+            }
+        }
+        samples.sort(Comparator.comparingLong(GridProtectionSolver.LoadSample::nodePos));
+        return samples;
     }
 
     /** Exposes the shared solver (e.g. for bay load registration / tests). */
@@ -74,6 +121,8 @@ public final class PowerProtectionRuntime {
             instance.solver.scheduler().clear();
             instance.frequencyProvider = null;
         }
+        // NOTE: BAYS is intentionally NOT cleared here - block entities do not
+        // survive server stop/start; they re-register via loadAdditional().
     }
 
     /**
