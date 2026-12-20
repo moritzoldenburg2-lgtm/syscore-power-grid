@@ -2,6 +2,7 @@ package de.mts.syscore.power.core.protection;
 
 import de.mts.syscore.api.key.Key;
 import de.mts.syscore.api.sched.EventScheduler;
+import de.mts.syscore.power.core.cabinet.BreakerPosition;
 import de.mts.syscore.power.core.cabinet.CabinetBayState;
 import de.mts.syscore.power.core.cabinet.UflsPriority;
 import de.mts.syscore.power.core.lockout.PowerGridLockouts;
@@ -61,7 +62,12 @@ public final class UflsController {
             return shed;
         }
         // Shed order: P4 (severity 4) first, then P3, P2, P1.
+        // Only eligible bays: not already tripped, no active lockout, UFLS-capable.
+        // This also makes evaluate() idempotent: a shed bay is tripped + locked out and
+        // is filtered out on subsequent evaluations at the same frequency.
         List<UflsBay> candidates = bays.stream()
+                .filter(b -> b.bay().breakerPosition() != BreakerPosition.TRIPPED)
+                .filter(b -> b.bay().lockoutReason() == null)
                 .filter(b -> b.bay().uflsPriority().severity() > 0)
                 .sorted(Comparator.comparingInt((UflsBay b) -> b.bay().uflsPriority().severity()).reversed())
                 .toList();

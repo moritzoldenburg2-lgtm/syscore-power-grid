@@ -110,21 +110,42 @@ public final class BreakerMiddleware {
     }
 
     /**
-     * Applies all due overload trips from the scheduler.
+     * Applies all due overload (and arc-flash) trips from the scheduler.
+     *
+     * <p><b>Shared-scheduler safety:</b> the scheduler is shared with other subsystems and
+     * {@link EventScheduler#pollDue(long)} returns <em>every</em> due event and removes its
+     * target from the pending deadlines. Foreign event kinds must therefore NOT be silently
+     * dropped: each foreign event is immediately re-scheduled with its original
+     * {@code triggerTick}, {@code nodePos}, {@code subId}, {@code kind} and {@code payload}
+     * via {@link EventScheduler#schedule(long, long, int, de.mts.syscore.api.key.Key, Object)}
+     * (not {@code scheduleIfAbsent}, since the target was already removed from the deadlines),
+     * so its owner still sees and can process it. Only this middleware's own kinds
+     * ({@link #OVERLOAD_TRIP_KIND} and {@link #ARC_FLASH_TRIP_KIND}) are consumed here.
      *
      * @return number of bays tripped
      */
     public int applyDueOverloadTrips(long nowTick, EventScheduler<Object> scheduler) {
         int tripped = 0;
         for (EventScheduler.ScheduledEvent<Object> event : scheduler.pollDue(nowTick)) {
-            if (!OVERLOAD_TRIP_KIND.equals(event.kind())) {
-                continue;
-            }
-            MonitoredBay entry = monitored.get(event.nodePos());
-            if (entry != null && entry.bay().breakerPosition() != BreakerPosition.TRIPPED) {
-                entry.bay().tripBreaker();
-                entry.bay().applyLockout(PowerGridLockouts.OVERLOAD_TRIP);
-                tripped++;
+            if (OVERLOAD_TRIP_KIND.equals(event.kind())) {
+                MonitoredBay entry = monitored.get(event.nodePos());
+                if (entry != null && entry.bay().breakerPosition() != BreakerPosition.TRIPPED) {
+                    entry.bay().tripBreaker();
+                    entry.bay().applyLockout(PowerGridLockouts.OVERLOAD_TRIP);
+                    tripped++;
+                }
+            } else if (ARC_FLASH_TRIP_KIND.equals(event.kind())) {
+                MonitoredBay entry = monitored.get(event.nodePos());
+                if (entry != null && entry.bay().breakerPosition() != BreakerPosition.TRIPPED) {
+                    entry.bay().tripBreaker();
+                    entry.bay().applyLockout(PowerGridLockouts.ARC_FLASH);
+                    tripped++;
+                }
+            } else {
+                // Foreign event of another subsystem: pollDue already removed it from the
+                // deadlines, so re-schedule it verbatim so its owner can still see it.
+                scheduler.schedule(event.triggerTick(), event.nodePos(), event.subId(),
+                        event.kind(), event.payload());
             }
         }
         return tripped;
