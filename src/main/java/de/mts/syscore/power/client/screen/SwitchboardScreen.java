@@ -142,7 +142,7 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
         wattTripEdit.setResponder(value -> {
             // Only send on Enter key or Apply button click — not on every keystroke.
         });
-        wattTripEdit.setBidiOrder();
+
         wattTripEdit.setValue(String.valueOf(data.wattTripLimit()));
         addRenderableWidget(wattTripEdit);
 
@@ -215,7 +215,7 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
             } else {
                 String label = "Slot " + (i + 1) + ": [EMPTY]";
                 gui.text(font, label, panelX + 10, moduleY + i * HUD_LINE_H,
-                        TEXT_MUTED, false);
+                        TEXT_SECONDARY, false);
             }
         }
 
@@ -291,7 +291,7 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
         // Process pending actions before vanilla handles the click
         processPendingActions();
 
-        if (event.button() != 0 || !event.pressed()) {
+        if (event.button() != 0) {
             return super.mouseClicked(event, consumed);
         }
 

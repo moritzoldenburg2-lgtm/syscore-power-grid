@@ -3,6 +3,7 @@ package de.mts.syscore.power;
 import de.mts.syscore.power.core.lockout.PowerGridLockouts;
 import de.mts.syscore.power.platform.PowerCableBootstrap;
 import de.mts.syscore.power.platform.cabinet.PowerCabinetCapabilities;
+import de.mts.syscore.power.platform.network.PowerSwitchboardNetwork;
 import de.mts.syscore.power.registry.PowerBlockEntities;
 import de.mts.syscore.power.registry.PowerBlocks;
 import de.mts.syscore.power.registry.PowerCreativeTabs;

@@ -61,13 +61,16 @@ public class SwitchboardMenu extends AbstractContainerMenu {
 
     private final SimpleContainerData data;
 
+    /** Position of the switchboard cabinet this menu belongs to (nullable on legacy paths). */
+    private final net.minecraft.core.BlockPos pos;
+
     /**
      * Client-side factory constructor (container id + registry buffer from the
      * open-container packet). The buffer is currently unused; the HMI state is
      * pushed via {@code SwitchboardSyncPayload}.
      */
     public SwitchboardMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buf) {
-        this(containerId, playerInventory);
+        this(containerId, playerInventory, null);
     }
 
     /**
@@ -76,9 +79,23 @@ public class SwitchboardMenu extends AbstractContainerMenu {
      * kept for the vanilla contract.
      */
     public SwitchboardMenu(int containerId, Inventory playerInventory) {
+        this(containerId, playerInventory, null);
+    }
+
+    /**
+     * Full constructor carrying the cabinet position so the server can bind
+     * action payloads to the correct {@code SwitchboardBlockEntity}.
+     */
+    public SwitchboardMenu(int containerId, Inventory playerInventory, net.minecraft.core.BlockPos pos) {
         super(MENU_TYPE.get(), containerId);
         this.data = new SimpleContainerData(DATA_COUNT);
+        this.pos = pos;
         addDataSlots(this.data);
+    }
+
+    /** Position of the switchboard cabinet, or {@code null} if unknown. */
+    public net.minecraft.core.BlockPos pos() {
+        return pos;
     }
 
     /** NeoForge container factory (delegates to the null-buffer constructor path). */

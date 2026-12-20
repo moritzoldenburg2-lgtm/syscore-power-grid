@@ -280,7 +280,7 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable,
                         int containerId,
                         net.minecraft.world.entity.player.Inventory inventory,
                         net.minecraft.world.entity.player.Player player) {
-                    return new de.mts.syscore.power.platform.menu.SwitchboardMenu(containerId, inventory);
+                    return new de.mts.syscore.power.platform.menu.SwitchboardMenu(containerId, inventory, pos);
                 }
             });
             if (containerId.isPresent()) {
