@@ -4,6 +4,7 @@ import de.mts.syscore.power.SysCorePowerConstants;
 import de.mts.syscore.power.registry.PowerFluids;
 import de.mts.syscore.power.client.screen.SwitchboardClientData;
 import de.mts.syscore.power.core.cabinet.TerminalModuleKind;
+import de.mts.syscore.power.platform.network.PowerSwitchboardNetwork;
 import de.mts.syscore.power.platform.network.SwitchboardSyncPayload;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
