@@ -14,8 +14,10 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -107,7 +109,7 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
     @Nullable
     private Button lotoBtn;
 
-    public SwitchboardScreen(AbstractContainerMenu menu, AbstractContainerMenu playerInventory, Component title) {
+    public SwitchboardScreen(AbstractContainerMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
     }
 
@@ -148,7 +150,7 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
         int editX = centerX;
         int editY = uflsY + BTN_ROW_SPACING + 4;
         if (wattTripEdit != null) {
-            wattTripEdit.remove();
+            removeWidget(wattTripEdit);
         }
         wattTripEdit = new EditBox(font, editX, editY, 80, 16, Component.literal("Watt Trip Limit"));
         wattTripEdit.setResponder(value -> {
@@ -183,14 +185,15 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
      * Creates a role selection button.
      */
     private Button createRoleButton(String label, CabinetRole role, int x, int y, boolean active) {
-        return Button.builder(Component.literal(label), button -> {
+        Button b = Button.builder(Component.literal(label), button -> {
             SwitchboardClientData.addPendingAction(() -> {
                 // Network worker will send role change
             });
         })
                 .bounds(x, y, BTN_W, BTN_H)
-                .active(!active)
                 .build();
+        b.active = !active;
+        return b;
     }
 
     /**
@@ -210,37 +213,20 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
      * Creates a UFLS priority button.
      */
     private Button createUflsButton(String label, UflsPriority priority, int x, int y, boolean active) {
-        return Button.builder(Component.literal(label), button -> {
+        Button b = Button.builder(Component.literal(label), button -> {
             SwitchboardClientData.addPendingAction(() -> {
                 // Network worker will send UFLS priority change
             });
         })
                 .bounds(x, y, BTN_W, BTN_H)
-                .active(!active)
                 .build();
-    }
-
-    @Override
-    protected void renderWidget(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
-        // Render buttons
-        if (feederBtn != null) feederBtn.extractRenderState(gui, mouseX, mouseY, partialTick);
-        if (outgoingBtn != null) outgoingBtn.extractRenderState(gui, mouseX, mouseY, partialTick);
-        if (busCouplerBtn != null) busCouplerBtn.extractRenderState(gui, mouseX, mouseY, partialTick);
-        if (breakerOpenBtn != null) breakerOpenBtn.extractRenderState(gui, mouseX, mouseY, partialTick);
-        if (breakerCloseBtn != null) breakerCloseBtn.extractRenderState(gui, mouseX, mouseY, partialTick);
-        if (breakerResetBtn != null) breakerResetBtn.extractRenderState(gui, mouseX, mouseY, partialTick);
-        if (uflsP1Btn != null) uflsP1Btn.extractRenderState(gui, mouseX, mouseY, partialTick);
-        if (uflsP2Btn != null) uflsP2Btn.extractRenderState(gui, mouseX, mouseY, partialTick);
-        if (uflsP3Btn != null) uflsP3Btn.extractRenderState(gui, mouseX, mouseY, partialTick);
-        if (uflsP4Btn != null) uflsP4Btn.extractRenderState(gui, mouseX, mouseY, partialTick);
-        if (lotoBtn != null) lotoBtn.extractRenderState(gui, mouseX, mouseY, partialTick);
-        if (wattTripEdit != null) wattTripEdit.extractRenderState(gui, mouseX, mouseY, partialTick);
+        b.active = !active;
+        return b;
     }
 
     @Override
     protected void drawHmiContent(GuiGraphicsExtractor gui, int panelX, int contentY) {
         SwitchboardClientData data = SwitchboardClientData.get();
-        Font font = gui.minecraft().font;
 
         // Draw telemetry HUD box
         String title = "TELEMETRY";
@@ -256,9 +242,6 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
         }
 
         int hudX = panelX + HUD_X_OFFSET;
-        int hudY = panelX + contentY + HUD_Y_OFFSET - panelX;
-        // Recalculate: hudY should be relative to panel
-        hudY = contentY + HUD_Y_OFFSET - (SysCoreHmiWidgets.HEADER_HEIGHT + 6);
         SysCoreHmiWidgets.drawTelemetryHudBox(gui, font, hudX, contentY + HUD_Y_OFFSET, title,
                 telemetryLines.toArray(new String[0]));
 
@@ -268,28 +251,28 @@ public class SwitchboardScreen extends BasePowerHmiScreen<AbstractContainerMenu>
             if (i < data.installedModules().size()) {
                 TerminalModuleKind kind = data.installedModules().get(i);
                 String label = "Slot " + (i + 1) + ": " + kind.name();
-                gui.text(font, label, panelX + 10, contentY + MODULE_Y_OFFSET - (SysCoreHmiWidgets.HEADER_HEIGHT + 6) + i * 12,
+                gui.text(font, label, panelX + 10, moduleY + i * 12,
                         SysCoreUiTheme.TEXT_SECONDARY, false);
             } else {
                 String label = "Slot " + (i + 1) + ": [EMPTY]";
-                gui.text(font, label, panelX + 10, contentY + MODULE_Y_OFFSET - (SysCoreHmiWidgets.HEADER_HEIGHT + 6) + i * 12,
+                gui.text(font, label, panelX + 10, moduleY + i * 12,
                         SysCoreUiTheme.TEXT_MUTED, false);
             }
         }
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean consumed) {
         // Process pending actions
         processPendingActions();
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, consumed);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    public boolean mouseReleased(MouseButtonEvent event) {
         // Process pending actions on release
         processPendingActions();
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(event);
     }
 
     /**

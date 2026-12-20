@@ -7,6 +7,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,10 +33,8 @@ public abstract class BasePowerHmiScreen<T extends AbstractContainerMenu>
     /** Y-offset of the panel from the top of the screen. */
     protected static final int PANEL_Y_OFFSET = 10;
 
-    public BasePowerHmiScreen(T menu, AbstractContainerMenu playerInventory, Component title) {
-        super(menu, playerInventory, title);
-        this.imageWidth = PANEL_WIDTH;
-        this.imageHeight = PANEL_HEIGHT;
+    public BasePowerHmiScreen(T menu, Inventory playerInventory, Component title) {
+        super(menu, playerInventory, title, PANEL_WIDTH, PANEL_HEIGHT);
     }
 
     /**
@@ -70,7 +69,7 @@ public abstract class BasePowerHmiScreen<T extends AbstractContainerMenu>
         String badge = hmiBadge();
         MachineState state = hmiMachineState();
         Boolean loto = hmiLoto();
-        SysCoreHmiWidgets.drawHmiHeader(gui, gui.minecraft().font, panelX, panelY, PANEL_WIDTH,
+        SysCoreHmiWidgets.drawHmiHeader(gui, font, panelX, panelY, PANEL_WIDTH,
                 title, badge, state, loto);
 
         // Call the abstract hook for concrete screen content
@@ -82,11 +81,6 @@ public abstract class BasePowerHmiScreen<T extends AbstractContainerMenu>
      * Override in subclasses to render telemetry, buttons, etc.
      */
     protected abstract void drawHmiContent(GuiGraphicsExtractor gui, int panelX, int contentY);
-
-    @Override
-    public void extractBackground(GuiGraphicsExtractor gui) {
-        // No default background – the panel is drawn in extractRenderState
-    }
 
     @Override
     public boolean isPauseScreen() {

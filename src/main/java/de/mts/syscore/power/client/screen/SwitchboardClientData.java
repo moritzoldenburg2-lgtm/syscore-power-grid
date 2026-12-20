@@ -44,6 +44,9 @@ public record SwitchboardClientData(
         List<TerminalModuleKind> installedModules
 ) {
 
+    /** Number of terminal module slots on the switchboard. */
+    public static final int SLOT_COUNT = 8;
+
     /** Static holder for the latest client-side data snapshot. */
     private static volatile SwitchboardClientData holder = new SwitchboardClientData(
             CabinetRole.FEEDER,
