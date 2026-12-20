@@ -174,6 +174,13 @@ public class SwitchboardDoorBlock extends Block implements net.minecraft.world.l
         // Toggle this half.
         level.setBlock(pos, state.setValue(OPEN, targetOpen), Block.UPDATE_ALL);
 
+        // Persist the open state on the BlockEntity. setOpen(...) mirrors the OPEN
+        // property idempotently (it only calls setBlock when the state differs), and
+        // we call it AFTER the setBlock above, so no double-setBlock loop occurs.
+        if (level.getBlockEntity(pos) instanceof SwitchboardDoorBlockEntity doorBe) {
+            doorBe.setOpen(targetOpen);
+        }
+
         // Tall door: toggle the other half of the compound in sync.
         if (!upper) {
             net.minecraft.core.BlockPos abovePos = pos.above();
@@ -183,6 +190,9 @@ public class SwitchboardDoorBlock extends Block implements net.minecraft.world.l
                     && aboveState.getValue(FACING) == state.getValue(FACING)
                     && aboveState.getValue(DOOR_VARIANT) == state.getValue(DOOR_VARIANT)) {
                 level.setBlock(abovePos, aboveState.setValue(OPEN, targetOpen), Block.UPDATE_ALL);
+                if (level.getBlockEntity(abovePos) instanceof SwitchboardDoorBlockEntity aboveBe) {
+                    aboveBe.setOpen(targetOpen);
+                }
             }
         }
 
