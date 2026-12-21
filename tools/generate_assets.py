@@ -35,6 +35,11 @@ def rgb(h):
     return ((h >> 16) & 255, (h >> 8) & 255, h & 255)
 
 
+def rgba(h):
+    """24-bit int -> strict RGBA 4-tuple. Pillow requires alpha in every pixel."""
+    return ((h >> 16) & 255, (h >> 8) & 255, h & 255, 255)
+
+
 def clamp(v):
     return max(0, min(255, int(round(v))))
 
@@ -690,13 +695,13 @@ def _draw_bus_segment(canvas, base_col, seg_type):
 
 
 def _draw_led(canvas, color, state):
-    """Draw a single LED indicator."""
+    """Draw a single 2x2 px status LED on a slate bezel (strict RGBA tuples)."""
+    col = rgba(color) if isinstance(color, int) else tuple(color[:3]) + (255,)
     c = Canvas()
     c.rect(1, 1, 14, 14, SLATE)
-    c.fixed[(7, 7)] = color
-    c.fixed[(8, 7)] = color
-    c.fixed[(7, 8)] = color
-    c.fixed[(8, 8)] = color
+    for dx in (0, 1):
+        for dy in (0, 1):
+            c.fixed[(7 + dx, 7 + dy)] = col
     c.fixed[(6, 7)] = ramp(SLATE)[3]
     c.fixed[(9, 7)] = ramp(SLATE)[3]
     c.fixed[(6, 8)] = ramp(SLATE)[3]

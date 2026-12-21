@@ -433,7 +433,10 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
             }
         });
         // Register this bay with the protection runtime (idempotent re-register on load).
-        PowerProtectionRuntime.registerBay(worldPosition.asLong(), this);
+        // Server-side only: the static registry must never be mutated client-side.
+        if (level != null && !level.isClientSide()) {
+            PowerProtectionRuntime.registerBay(worldPosition.asLong(), this);
+        }
     }
 
     /**
@@ -452,7 +455,10 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
     @Override
     public void setRemoved() {
         super.setRemoved();
-        PowerProtectionRuntime.unregisterBay(worldPosition.asLong());
+        // Server-side only: the static registry must never be mutated client-side.
+        if (level != null && !level.isClientSide()) {
+            PowerProtectionRuntime.unregisterBay(worldPosition.asLong());
+        }
     }
 
     // ---- HMI sync payload ----

@@ -109,13 +109,11 @@ public abstract class BasePowerHmiScreen<T extends AbstractContainerMenu>
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
-        // 1) Panel + header chrome FIRST (background pass): the panel background
-        //    must be painted BEFORE the vanilla pipeline call below runs, because
-        //    that call already renders the registered widgets — drawing the
-        //    chrome afterwards would overpaint them.
-        drawHmiChrome(gui, mouseX, mouseY);
+        // NOTE: The panel/header chrome is drawn EXACTLY ONCE per frame — in the
+        // extractContents(...) override below (background pass before widgets).
+        // A second call here would double-paint the chrome.
 
-        // 2) Mandatory vanilla pass: grey background/labels + widget pass.
+        // Mandatory vanilla pass: grey background/labels + widget pass.
         super.extractRenderState(gui, mouseX, mouseY, partialTick);
 
         // NOTE: The concrete content (drawHmiContent) is NOT drawn here anymore.

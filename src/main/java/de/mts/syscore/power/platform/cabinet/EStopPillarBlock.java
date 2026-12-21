@@ -91,7 +91,8 @@ public class EStopPillarBlock extends Block implements net.neoforged.neoforge.co
             return net.minecraft.world.InteractionResult.FAIL;
         }
         if (state.getValue(ESTOP_PRESSED)) {
-            return net.minecraft.world.InteractionResult.FAIL;
+            // Latched: hand the interaction to useWithoutItem (shift + empty hand resets).
+            return net.minecraft.world.InteractionResult.TRY_WITH_EMPTY_HAND;
         }
         level.setBlock(pos, state.setValue(ESTOP_PRESSED, true), Block.UPDATE_ALL);
         level.playSound(null, pos,
