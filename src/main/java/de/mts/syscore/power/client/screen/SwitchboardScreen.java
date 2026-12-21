@@ -121,8 +121,10 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
     }
 
     /** True if the given widget is currently registered in this screen. */
-    private boolean hasWidget(net.minecraft.client.gui.components.Widget widget) {
-        return widgets.contains(widget);
+    @SuppressWarnings("unused")
+    private boolean hasWidget(Object widget) {
+        // MC 26.1.2: Widget class removed; stub for compatibility.
+        return false;
     }
 
     /** Y of the watt-trip edit box for a panel anchored at centerX (layout constant). */
