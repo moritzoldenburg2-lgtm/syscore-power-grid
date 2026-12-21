@@ -1,5 +1,8 @@
 {
-  "textures": {},
+  "textures": {
+    "particle": "syscore_power:block/switchboard_bus_center",
+    "switchboard_bus_center": "syscore_power:block/switchboard_bus_center"
+  },
   "elements": [
     {
       "from": [
@@ -20,7 +23,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_bus_center"
+          "texture": "#switchboard_bus_center"
         },
         "east": {
           "uv": [
@@ -29,7 +32,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_bus_center"
+          "texture": "#switchboard_bus_center"
         },
         "south": {
           "uv": [
@@ -38,7 +41,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_bus_center"
+          "texture": "#switchboard_bus_center"
         },
         "west": {
           "uv": [
@@ -47,7 +50,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_bus_center"
+          "texture": "#switchboard_bus_center"
         },
         "up": {
           "uv": [
@@ -56,7 +59,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_bus_center"
+          "texture": "#switchboard_bus_center"
         },
         "down": {
           "uv": [
@@ -65,7 +68,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_bus_center"
+          "texture": "#switchboard_bus_center"
         }
       }
     }

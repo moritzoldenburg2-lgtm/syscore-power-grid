@@ -1,5 +1,8 @@
 {
-  "textures": {},
+  "textures": {
+    "particle": "syscore_power:block/switchboard_led_idle",
+    "switchboard_led_idle": "syscore_power:block/switchboard_led_idle"
+  },
   "elements": [
     {
       "from": [
@@ -20,7 +23,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_led_idle"
+          "texture": "#switchboard_led_idle"
         },
         "east": {
           "uv": [
@@ -29,7 +32,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_led_idle"
+          "texture": "#switchboard_led_idle"
         },
         "south": {
           "uv": [
@@ -38,7 +41,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_led_idle"
+          "texture": "#switchboard_led_idle"
         },
         "west": {
           "uv": [
@@ -47,7 +50,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_led_idle"
+          "texture": "#switchboard_led_idle"
         },
         "up": {
           "uv": [
@@ -56,7 +59,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_led_idle"
+          "texture": "#switchboard_led_idle"
         },
         "down": {
           "uv": [
@@ -65,7 +68,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_led_idle"
+          "texture": "#switchboard_led_idle"
         }
       }
     }

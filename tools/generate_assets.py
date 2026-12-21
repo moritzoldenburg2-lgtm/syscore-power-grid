@@ -652,38 +652,44 @@ def _save_block_png(name, canvas):
 def _quad_model(name, quads):
     """Write a real quad-geometry block model (no 'multipart', no empty 'elements').
 
-    Each quad: (from[x,y,z], to[x,y,z], texture_ref). Coordinates in 0..16 px space.
+    Each quad: (from[x,y,z], to[x,y,z], texture_key). Coordinates in 0..16 px space.
+    The model carries a non-empty 'textures' map with 'particle' plus the named
+    key(s); every face references ONLY '#key' variables (never direct paths),
+    otherwise the block renders purple-black missing-texture.
     """
+    textures = {"particle": f"{NS}:block/{quads[0][2]}"}
+    for (_, _, tex) in quads:
+        textures.setdefault(tex, f"{NS}:block/{tex}")
     elements = []
     for (f, t, tex) in quads:
         elements.append({
             "from": list(f), "to": list(t),
             "faces": {
-                "north": {"uv": [0, 0, 16, 16], "texture": tex},
-                "east": {"uv": [0, 0, 16, 16], "texture": tex},
-                "south": {"uv": [0, 0, 16, 16], "texture": tex},
-                "west": {"uv": [0, 0, 16, 16], "texture": tex},
-                "up": {"uv": [0, 0, 16, 16], "texture": tex},
-                "down": {"uv": [0, 0, 16, 16], "texture": tex},
+                "north": {"uv": [0, 0, 16, 16], "texture": "#" + tex},
+                "east": {"uv": [0, 0, 16, 16], "texture": "#" + tex},
+                "south": {"uv": [0, 0, 16, 16], "texture": "#" + tex},
+                "west": {"uv": [0, 0, 16, 16], "texture": "#" + tex},
+                "up": {"uv": [0, 0, 16, 16], "texture": "#" + tex},
+                "down": {"uv": [0, 0, 16, 16], "texture": "#" + tex},
             },
         })
     write_json(os.path.join(ASSETS, "models", "block", name + ".json"),
-               {"textures": {}, "elements": elements})
+               {"textures": textures, "elements": elements})
 
 
 def _overlay_model(name, texture):
     """Thin full-face overlay model (2 px deep panel at z=14..16 local)."""
-    _quad_model(name, [((0, 0, 14), (16, 16, 16), f"{NS}:block/{texture}")])
+    _quad_model(name, [((0, 0, 14), (16, 16, 16), texture)])
 
 
 def _thin_overlay_model(name, texture):
     """Very thin overlay (1 px at z=15..16) for LEDs / locks / breakers."""
-    _quad_model(name, [((0, 0, 15), (16, 16, 16), f"{NS}:block/{texture}")])
+    _quad_model(name, [((0, 0, 15), (16, 16, 16), texture)])
 
 
 def _half_overlay_model(name, texture):
     """Half-depth overlay (z=8..16) for bus bars."""
-    _quad_model(name, [((0, 0, 8), (16, 16, 16), f"{NS}:block/{texture}")])
+    _quad_model(name, [((0, 0, 8), (16, 16, 16), texture)])
 
 
 def _draw_bus_segment(canvas, base_col, seg_type):
@@ -948,14 +954,17 @@ def _draw_pt_base(bid):
 
 def switchboard_base_model(bid):
     """Real quad-geometry base model: LV half-block (z=8..16) or HV full block."""
-    tex = f"{NS}:block/{bid}_base"
     half = bid in ("switchboard_pt1", "switchboard_pt2", "switchboard_pt3")
     z0 = 8 if half else 0
-    _quad_model(bid + "_base", [((0, 0, z0), (16, 16, 16), tex)])
+    _quad_model(bid + "_base", [((0, 0, z0), (16, 16, 16), bid + "_base")])
 
 
 def switchboard_item_model(bid):
-    """Item model pointing at the real base block model."""
+    """Item model pointing at the real base block model.
+
+    The item model re-declares 'particle' explicitly so the inventory icon and
+    the broken-block particle never fall back to missing-texture (purple-black).
+    """
     write_json(os.path.join(ASSETS, "items", bid + ".json"),
                {"model": {"type": "minecraft:model", "model": f"{NS}:item/{bid}"}})
     write_json(os.path.join(ASSETS, "models", "item", bid + ".json"),
@@ -1005,21 +1014,24 @@ def shared_overlay_models():
     _draw_estop(None, False)
     _draw_estop(None, True)
     for state in ("closed", "pressed"):
-        tex = f"{NS}:block/e_stop_pillar_{state}"
-        _quad_model(f"e_stop_pillar_{state}", [((5, 0, 5), (11, 16, 11), tex)])
+        _quad_model(f"e_stop_pillar_{state}", [((5, 0, 5), (11, 16, 11), f"e_stop_pillar_{state}")])
 
 
 def estop_item_model():
-    """E-Stop item model: standalone quads referencing the real pillar texture."""
+    """E-Stop item model: standalone quads referencing the real pillar texture.
+
+    Uses '#key' face variables + explicit 'particle' so the item never renders
+    purple-black in inventory or as a placed block.
+    """
     write_json(os.path.join(ASSETS, "items", "e_stop_pillar.json"),
                {"model": {"type": "minecraft:model", "model": f"{NS}:item/e_stop_pillar"}})
-    tex = f"{NS}:block/e_stop_pillar_closed"
+    tex_key = "e_stop_pillar_closed"
     write_json(os.path.join(ASSETS, "models", "item", "e_stop_pillar.json"), {
         "parent": "minecraft:block/block",
-        "textures": {"particle": tex},
+        "textures": {"particle": f"{NS}:block/{tex_key}", tex_key: f"{NS}:block/{tex_key}"},
         "elements": [{
             "from": [5, 0, 5], "to": [11, 16, 11],
-            "faces": {f: {"uv": [0, 0, 16, 16], "texture": tex}
+            "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#" + tex_key}
                       for f in ("north", "east", "south", "west", "up", "down")},
         }],
     })

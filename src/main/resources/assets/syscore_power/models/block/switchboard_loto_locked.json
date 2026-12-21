@@ -1,5 +1,8 @@
 {
-  "textures": {},
+  "textures": {
+    "particle": "syscore_power:block/switchboard_loto_locked",
+    "switchboard_loto_locked": "syscore_power:block/switchboard_loto_locked"
+  },
   "elements": [
     {
       "from": [
@@ -20,7 +23,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_loto_locked"
+          "texture": "#switchboard_loto_locked"
         },
         "east": {
           "uv": [
@@ -29,7 +32,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_loto_locked"
+          "texture": "#switchboard_loto_locked"
         },
         "south": {
           "uv": [
@@ -38,7 +41,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_loto_locked"
+          "texture": "#switchboard_loto_locked"
         },
         "west": {
           "uv": [
@@ -47,7 +50,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_loto_locked"
+          "texture": "#switchboard_loto_locked"
         },
         "up": {
           "uv": [
@@ -56,7 +59,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_loto_locked"
+          "texture": "#switchboard_loto_locked"
         },
         "down": {
           "uv": [
@@ -65,7 +68,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_loto_locked"
+          "texture": "#switchboard_loto_locked"
         }
       }
     }

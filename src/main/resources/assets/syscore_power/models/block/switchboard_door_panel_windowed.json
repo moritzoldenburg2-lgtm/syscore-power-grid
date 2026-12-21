@@ -1,5 +1,8 @@
 {
-  "textures": {},
+  "textures": {
+    "particle": "syscore_power:block/switchboard_door_panel_windowed",
+    "switchboard_door_panel_windowed": "syscore_power:block/switchboard_door_panel_windowed"
+  },
   "elements": [
     {
       "from": [
@@ -20,7 +23,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_door_panel_windowed"
+          "texture": "#switchboard_door_panel_windowed"
         },
         "east": {
           "uv": [
@@ -29,7 +32,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_door_panel_windowed"
+          "texture": "#switchboard_door_panel_windowed"
         },
         "south": {
           "uv": [
@@ -38,7 +41,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_door_panel_windowed"
+          "texture": "#switchboard_door_panel_windowed"
         },
         "west": {
           "uv": [
@@ -47,7 +50,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_door_panel_windowed"
+          "texture": "#switchboard_door_panel_windowed"
         },
         "up": {
           "uv": [
@@ -56,7 +59,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_door_panel_windowed"
+          "texture": "#switchboard_door_panel_windowed"
         },
         "down": {
           "uv": [
@@ -65,7 +68,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_door_panel_windowed"
+          "texture": "#switchboard_door_panel_windowed"
         }
       }
     }

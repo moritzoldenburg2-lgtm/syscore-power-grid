@@ -1,5 +1,8 @@
 {
-  "textures": {},
+  "textures": {
+    "particle": "syscore_power:block/switchboard_door_panel_solid_open",
+    "switchboard_door_panel_solid_open": "syscore_power:block/switchboard_door_panel_solid_open"
+  },
   "elements": [
     {
       "from": [
@@ -20,7 +23,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_door_panel_solid_open"
+          "texture": "#switchboard_door_panel_solid_open"
         },
         "east": {
           "uv": [
@@ -29,7 +32,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_door_panel_solid_open"
+          "texture": "#switchboard_door_panel_solid_open"
         },
         "south": {
           "uv": [
@@ -38,7 +41,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_door_panel_solid_open"
+          "texture": "#switchboard_door_panel_solid_open"
         },
         "west": {
           "uv": [
@@ -47,7 +50,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_door_panel_solid_open"
+          "texture": "#switchboard_door_panel_solid_open"
         },
         "up": {
           "uv": [
@@ -56,7 +59,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_door_panel_solid_open"
+          "texture": "#switchboard_door_panel_solid_open"
         },
         "down": {
           "uv": [
@@ -65,7 +68,7 @@
             16,
             16
           ],
-          "texture": "syscore_power:block/switchboard_door_panel_solid_open"
+          "texture": "#switchboard_door_panel_solid_open"
         }
       }
     }
