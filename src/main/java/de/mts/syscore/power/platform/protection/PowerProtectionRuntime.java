@@ -19,6 +19,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
@@ -166,8 +167,10 @@ public final class PowerProtectionRuntime {
         List<GridProtectionSolver.LoadSample> samples = collectSamples(runtime);
 
         // Pre-tick snapshot of the protection-relevant bay state.
-        ConcurrentHashMap<Long, BreakerPosition> beforeBreaker = new ConcurrentHashMap<>();
-        ConcurrentHashMap<Long, LockoutReason> beforeLockout = new ConcurrentHashMap<>();
+        // NOTE: lockoutReason may legitimately be null (no active lockout), so plain
+        // HashMaps are used — ConcurrentHashMap rejects null values.
+        HashMap<Long, BreakerPosition> beforeBreaker = new HashMap<>();
+        HashMap<Long, LockoutReason> beforeLockout = new HashMap<>();
         for (ConcurrentHashMap.Entry<Long, SwitchboardBlockEntity> entry : runtime.bays.entrySet()) {
             SwitchboardBlockEntity be = entry.getValue();
             if (be != null) {

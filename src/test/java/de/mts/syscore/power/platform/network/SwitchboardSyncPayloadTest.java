@@ -184,7 +184,8 @@ class SwitchboardSyncPayloadTest {
         assertEquals(1, decoded.doorOrdinal());
         assertTrue(decoded.doorOpen());
         assertEquals(4, decoded.visualOrdinal());
-        assertEquals("e_stop", decoded.lockoutKey());
+        // Der Key wird verlustfrei als "namespace:path" übertragen (Add-on-Keys).
+        assertEquals(PowerGridLockouts.E_STOP.key().toString(), decoded.lockoutKey());
         assertSame(PowerGridLockouts.E_STOP, decoded.lockoutReason());
         assertTrue(decoded.n1Redundant());
         assertEquals(2, decoded.tierLevel());

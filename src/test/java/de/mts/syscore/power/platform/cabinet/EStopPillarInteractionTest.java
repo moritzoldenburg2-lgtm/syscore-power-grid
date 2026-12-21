@@ -22,9 +22,19 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class EStopPillarInteractionTest {
 
+    /**
+     * The registered E-Stop pillar block from the registry. A locally constructed
+     * {@code new EStopPillarBlock(...)} has no registry id ("Block id not set") and
+     * cannot build a valid default BlockState in plain JUnit — the DeferredHolder
+     * resolution is safe here (same pattern as PowerProtectionRuntimeTest).
+     */
+    private static Block pillarBlock() {
+        return de.mts.syscore.power.registry.PowerItems.E_STOP_PILLAR.get();
+    }
+
     @Test
     void testDefaultStateHasEstopNotPressed() {
-        Block block = new EStopPillarBlock(Block.Properties.of());
+        Block block = pillarBlock();
         BlockState state = block.defaultBlockState();
         assertFalse(state.getValue(EStopPillarBlock.ESTOP_PRESSED),
             "Default state must have ESTOP_PRESSED=false");
@@ -34,7 +44,7 @@ class EStopPillarInteractionTest {
 
     @Test
     void testSetValueCreatesValidState() {
-        Block block = new EStopPillarBlock(Block.Properties.of());
+        Block block = pillarBlock();
         BlockState base = block.defaultBlockState();
 
         // setValue(ESTOP_PRESSED, true) must produce a valid pressed state
