@@ -1125,6 +1125,20 @@ def main():
     lang_en[f"block.{NS}.switchboard.hv_shock"] = "Electric shock! Use insulated tools on live HV cells."
     lang_de[f"block.{NS}.switchboard.hv_shock"] = "Elektrischer Schlag! Nutze isoliertes Werkzeug an spannungsführenden HS-Zellen."
 
+    # ---- phase 2: static translation keys used by SwitchboardBlock / ClampItem
+    lang_en[f"item.{NS}.clamp.compatible"] = "Fits: %s"
+    lang_de[f"item.{NS}.clamp.compatible"] = "Passt auf: %s"
+    lang_en[f"block.{NS}.clamp.class.half_block_lv"] = "Half-Block LV Cabinet"
+    lang_de[f"block.{NS}.clamp.class.half_block_lv"] = "Halbblock-NS-Schrank"
+    lang_en[f"block.{NS}.clamp.class.full_block_hv"] = "Full-Block HV Cabinet"
+    lang_de[f"block.{NS}.clamp.class.full_block_hv"] = "Ganzblock-HS-Schrank"
+    lang_en[f"item.{NS}.clamp.lv230_only"] = "LV 230 V systems only"
+    lang_de[f"item.{NS}.clamp.lv230_only"] = "Nur NS-230-V-Anlagen"
+    lang_en[f"block.{NS}.estop.coupled"] = "E-Stop pillar coupled to switchboard."
+    lang_de[f"block.{NS}.estop.coupled"] = "Not-Halt-Säule mit Schaltschrank gekuppelt."
+    lang_en[f"block.{NS}.door.too_tall"] = "This door is too tall for an LV half-block cabinet."
+    lang_de[f"block.{NS}.door.too_tall"] = "Diese Tür ist zu hoch für einen NS-Halbblockschrank."
+
     for lid, (en, de) in LOCKOUTS.items():
         lang_en[f"lockout.{NS}.{lid}"] = en
         lang_de[f"lockout.{NS}.{lid}"] = de
