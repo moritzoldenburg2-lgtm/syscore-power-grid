@@ -650,13 +650,41 @@ def _save_block_png(name, canvas):
     canvas.render().save(path)
 
 
-def _multipart_block_model(name, parts):
-    """Write a multipart block model JSON (valid: 'textures' + 'elements' + 'multipart')."""
-    write_json(os.path.join(ASSETS, "models", "block", name + ".json"), {
-        "textures": {"particle": f"{NS}:block/{name}"},
-        "elements": [],
-        "multipart": [{"when": {"match_all": {}}, "apply": p} for p in parts],
-    })
+def _quad_model(name, quads):
+    """Write a real quad-geometry block model (no 'multipart', no empty 'elements').
+
+    Each quad: (from[x,y,z], to[x,y,z], texture_ref). Coordinates in 0..16 px space.
+    """
+    elements = []
+    for (f, t, tex) in quads:
+        elements.append({
+            "from": list(f), "to": list(t),
+            "faces": {
+                "north": {"uv": [0, 0, 16, 16], "texture": tex},
+                "east": {"uv": [0, 0, 16, 16], "texture": tex},
+                "south": {"uv": [0, 0, 16, 16], "texture": tex},
+                "west": {"uv": [0, 0, 16, 16], "texture": tex},
+                "up": {"uv": [0, 0, 16, 16], "texture": tex},
+                "down": {"uv": [0, 0, 16, 16], "texture": tex},
+            },
+        })
+    write_json(os.path.join(ASSETS, "models", "block", name + ".json"),
+               {"textures": {}, "elements": elements})
+
+
+def _overlay_model(name, texture):
+    """Thin full-face overlay model (2 px deep panel at z=14..16 local)."""
+    _quad_model(name, [((0, 0, 14), (16, 16, 16), f"{NS}:block/{texture}")])
+
+
+def _thin_overlay_model(name, texture):
+    """Very thin overlay (1 px at z=15..16) for LEDs / locks / breakers."""
+    _quad_model(name, [((0, 0, 15), (16, 16, 16), f"{NS}:block/{texture}")])
+
+
+def _half_overlay_model(name, texture):
+    """Half-depth overlay (z=8..16) for bus bars."""
+    _quad_model(name, [((0, 0, 8), (16, 16, 16), f"{NS}:block/{texture}")])
 
 
 def _draw_bus_segment(canvas, base_col, seg_type):
@@ -696,7 +724,7 @@ def _draw_bus_segment(canvas, base_col, seg_type):
 
 def _draw_led(canvas, color, state):
     """Draw a single 2x2 px status LED on a slate bezel (strict RGBA tuples)."""
-    col = rgba(color) if isinstance(color, int) else tuple(color[:3]) + (255,)
+    col = rgba(color) if isinstance(color, int) else tuple(int(v) for v in color[:3]) + (255,)
     c = Canvas()
     c.rect(1, 1, 14, 14, SLATE)
     for dx in (0, 1):
@@ -762,9 +790,11 @@ def _draw_door(canvas, variant, open_):
         # Door swung open - show edge
         c.rect(1, 1, 3, 14, 0x414D61)
     else:
-        # Handle
-        c.fixed[(11, 8)] = GOLD
-        c.fixed[(11, 9)] = GOLD
+        # Handle (rotary latch, gold) + 2x2 px LED light-pipe (green when idle-ready)
+        c.fixed[(11, 8)] = rgba(GOLD)[2]
+        c.fixed[(11, 9)] = rgba(GOLD)[3]
+        c.fixed[(4, 3)] = rgba(GREEN)[2]
+        c.fixed[(5, 3)] = rgba(GREEN)[3]
     _save_block_png(f"switchboard_door_{variant}" + ("_open" if open_ else ""), c)
 
 
