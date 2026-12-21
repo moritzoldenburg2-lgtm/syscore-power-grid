@@ -432,23 +432,20 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
                 bay.tripBreaker();
             }
         });
-        // Register this bay with the protection runtime (idempotent re-register on load).
-        // Server-side only: the static registry must never be mutated client-side.
-        if (level != null && !level.isClientSide()) {
-            PowerProtectionRuntime.registerBay(worldPosition.asLong(), this);
-        }
     }
 
     /**
-     * Registers this bay with the protection runtime as soon as it is loaded, so
-     * freshly placed cabinets are monitored immediately (loadAdditional covers
-     * re-registers after world load; this makes placement instant). Server-side only.
+     * Registers this bay with the per-dimension protection runtime as soon as it
+     * is loaded (covers both fresh placement and world re-load). STRICTLY
+     * server-side: the static registry must never be mutated client-side, and
+     * registration happens here — NOT in loadAdditional() — so partially decoded
+     * block entities are never monitored.
      */
     @Override
     public void onLoad() {
         super.onLoad();
         if (level != null && !level.isClientSide()) {
-            PowerProtectionRuntime.registerBay(worldPosition.asLong(), this);
+            PowerProtectionRuntime.registerBay(level.dimension(), worldPosition.asLong(), this);
         }
     }
 
@@ -457,7 +454,7 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
         super.setRemoved();
         // Server-side only: the static registry must never be mutated client-side.
         if (level != null && !level.isClientSide()) {
-            PowerProtectionRuntime.unregisterBay(worldPosition.asLong());
+            PowerProtectionRuntime.unregisterBay(level.dimension(), worldPosition.asLong());
         }
     }
 

@@ -1,11 +1,15 @@
 package de.mts.syscore.power.platform.protection;
 
+import de.mts.syscore.api.LockoutReason;
 import de.mts.syscore.api.power.IGridFrequencyProvider;
 import de.mts.syscore.api.sched.EventScheduler;
+import de.mts.syscore.power.core.cabinet.BreakerPosition;
 import de.mts.syscore.power.core.protection.BreakerMiddleware;
 import de.mts.syscore.power.core.protection.GridProtectionSolver;
 import de.mts.syscore.power.core.protection.UflsController;
 import de.mts.syscore.power.platform.cabinet.SwitchboardBlockEntity;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
@@ -22,11 +26,18 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Platform runtime of the protection stack (dedicated-server safe).
  *
- * <p>Instantiates the pure-Java {@link GridProtectionSolver} once per server,
- * ticks it from the NeoForge server tick loop and feeds the grid frequency
- * from an {@link IGridFrequencyProvider} (no hard-coded 50.0 Hz). The solver
+ * <p>Instantiates a pure-Java {@link GridProtectionSolver} PER DIMENSION and
+ * ticks it from the NeoForge server tick loop. Bay registration is keyed by
+ * {@code ResourceKey<Level>} + packed {@code BlockPos.asLong()} so that bays in
+ * different dimensions never collide on a bare node position. The solver
  * coordinates {@code BreakerMiddleware}, {@code UflsController} and
- * {@code EStopCircuit} on a single shared {@link EventScheduler}.
+ * {@code EStopCircuit} on one shared scheduler per dimension.
+ *
+ * <p>After every protection pass each monitored bay's
+ * {@code (breakerPosition, lockoutReason)} is compared against the pre-tick
+ * snapshot; bays whose state changed receive an immediate
+ * {@link SwitchboardBlockEntity#markDirtyAndSync()} so trips reach BlockState,
+ * DirtyIndex and open HMIs without waiting for player interaction.
  */
 public final class PowerProtectionRuntime {
 
@@ -35,20 +46,37 @@ public final class PowerProtectionRuntime {
     /** Nominal fallback frequency used only while no provider is registered. */
     private static final double NOMINAL_HZ = 50.0;
 
-    private static PowerProtectionRuntime instance;
+    private static volatile PowerProtectionRuntime instance;
 
     /**
-     * Static bay registry: works even before {@link #bootstrap()} and survives
-     * server stop/start (block entities re-register on load). Keyed by the
-     * packed {@code BlockPos.asLong()} node position.
+     * Static per-dimension bay registry: works even before {@link #bootstrap()}
+     * and survives server stop/start (block entities re-register on load).
+     * Keyed by dimension, inner map by the packed {@code BlockPos.asLong()}.
      */
-    private static final ConcurrentHashMap<Long, SwitchboardBlockEntity> BAYS = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<ResourceKey<Level>, DimensionRuntime> DIMENSIONS =
+            new ConcurrentHashMap<>();
 
-    private final GridProtectionSolver solver;
+    /** Shared scheduler across all dimensions (solver components are per-dimension). */
+    private final EventScheduler<Object> scheduler;
+
+    /** Grid frequency source, shared by all dimension runtimes. */
     private volatile IGridFrequencyProvider frequencyProvider;
 
+    /**
+     * Per-dimension runtime: own solver + own bay map. Created lazily on first
+     * registration or tick of a dimension.
+     */
+    static final class DimensionRuntime {
+        final GridProtectionSolver solver;
+        final ConcurrentHashMap<Long, SwitchboardBlockEntity> bays = new ConcurrentHashMap<>();
+
+        DimensionRuntime(EventScheduler<Object> scheduler) {
+            this.solver = new GridProtectionSolver(scheduler);
+        }
+    }
+
     public PowerProtectionRuntime(EventScheduler<Object> scheduler) {
-        this.solver = new GridProtectionSolver(Objects.requireNonNull(scheduler, "scheduler"));
+        this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
     }
 
     /** Registers the runtime on the NeoForge game bus (server tick driven). */
@@ -60,36 +88,60 @@ public final class PowerProtectionRuntime {
         NeoForge.EVENT_BUS.addListener(PowerProtectionRuntime::onServerStarted);
         NeoForge.EVENT_BUS.addListener(PowerProtectionRuntime::onServerStopping);
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> {
-            if (instance != null) {
-                instance.onServerTick(event.getServer().getTickCount());
+            PowerProtectionRuntime runtime = instance;
+            if (runtime != null) {
+                runtime.onServerTick(event.getServer().getTickCount());
             }
         });
-        LOGGER.info("PowerProtectionRuntime bootstrapped (GridProtectionSolver ticking on server tick).");
+        LOGGER.info("PowerProtectionRuntime bootstrapped (GridProtectionSolver ticking per dimension).");
     }
 
-    /** Registers a monitored bay (null-safe; works before bootstrap). */
-    public static void registerBay(long nodePos, SwitchboardBlockEntity be) {
-        if (be == null) {
+    /** Returns (and lazily creates) the runtime of one dimension. */
+    private static DimensionRuntime dimensionOf(ResourceKey<Level> dim) {
+        return DIMENSIONS.computeIfAbsent(dim, d -> new DimensionRuntime(instanceScheduler()));
+    }
+
+    private static EventScheduler<Object> instanceScheduler() {
+        PowerProtectionRuntime runtime = instance;
+        return runtime != null ? runtime.scheduler : new EventScheduler<>();
+    }
+
+    /**
+     * Registers a monitored bay in the given dimension (null-safe; works before
+     * bootstrap). Server-side only — callers must guard with
+     * {@code level != null && !level.isClientSide()}.
+     */
+    public static void registerBay(ResourceKey<Level> dim, long nodePos, SwitchboardBlockEntity be) {
+        if (be == null || dim == null) {
             return;
         }
-        BAYS.put(nodePos, be);
-        PowerProtectionRuntime runtime = instance;
-        if (runtime != null) {
-            // Replace any stale registration for this node first, so no duplicate
-            // entries accumulate in the middleware map / UFLS list.
-            runtime.solver.breakerMiddleware().unmonitor(nodePos, runtime.solver.scheduler());
-            runtime.solver.uflsController().unregister(nodePos);
+        DimensionRuntime runtime = dimensionOf(dim);
+        // Replace any stale registration for this node first, so no duplicate
+        // entries accumulate in the middleware map / UFLS list.
+        runtime.bays.remove(nodePos);
+        runtime.solver.breakerMiddleware().unmonitor(nodePos, runtime.solver.scheduler());
+        runtime.solver.uflsController().unregister(nodePos);
+        runtime.bays.put(nodePos, be);
+        PowerProtectionRuntime owner = instance;
+        if (owner != null) {
             runtime.solver.breakerMiddleware().monitor(
                     new BreakerMiddleware.MonitoredBay(nodePos, be.bay(), be.maxRatedWatts()));
             runtime.solver.uflsController().register(new UflsController.UflsBay(nodePos, be.bay()));
         }
     }
 
-    /** Unregisters a monitored bay (null-safe no-op). */
-    public static void unregisterBay(long nodePos) {
-        BAYS.remove(nodePos);
-        PowerProtectionRuntime runtime = instance;
-        if (runtime != null) {
+    /** Unregisters a monitored bay from the given dimension (null-safe no-op). */
+    public static void unregisterBay(ResourceKey<Level> dim, long nodePos) {
+        if (dim == null) {
+            return;
+        }
+        DimensionRuntime runtime = DIMENSIONS.get(dim);
+        if (runtime == null) {
+            return;
+        }
+        runtime.bays.remove(nodePos);
+        PowerProtectionRuntime owner = instance;
+        if (owner != null) {
             runtime.solver.breakerMiddleware().unmonitor(nodePos, runtime.solver.scheduler());
             runtime.solver.uflsController().unregister(nodePos);
         }
@@ -97,13 +149,53 @@ public final class PowerProtectionRuntime {
 
     /** One protection pass driven by the NeoForge server tick loop. */
     public void onServerTick(long nowTick) {
-        tick(nowTick, collectSamples());
+        double hz = frequencyProvider != null
+                ? frequencyProvider.getGridFrequencyHz()
+                : SwitchboardBlockEntity.currentGridFrequencyHz(NOMINAL_HZ);
+        for (DimensionRuntime runtime : DIMENSIONS.values()) {
+            tickDimension(runtime, nowTick, hz);
+        }
     }
 
-    /** Deterministic load samples from the bay registry, sorted by node position. */
-    private List<GridProtectionSolver.LoadSample> collectSamples() {
-        List<GridProtectionSolver.LoadSample> samples = new ArrayList<>(BAYS.size());
-        for (ConcurrentHashMap.Entry<Long, SwitchboardBlockEntity> entry : BAYS.entrySet()) {
+    /**
+     * One deterministic protection pass of a single dimension, including the
+     * trip-sync diff: bays whose {@code (breakerPosition, lockoutReason)} changed
+     * during the solver tick are synced immediately.
+     */
+    private void tickDimension(DimensionRuntime runtime, long nowTick, double hz) {
+        List<GridProtectionSolver.LoadSample> samples = collectSamples(runtime);
+
+        // Pre-tick snapshot of the protection-relevant bay state.
+        ConcurrentHashMap<Long, BreakerPosition> beforeBreaker = new ConcurrentHashMap<>();
+        ConcurrentHashMap<Long, LockoutReason> beforeLockout = new ConcurrentHashMap<>();
+        for (ConcurrentHashMap.Entry<Long, SwitchboardBlockEntity> entry : runtime.bays.entrySet()) {
+            SwitchboardBlockEntity be = entry.getValue();
+            if (be != null) {
+                beforeBreaker.put(entry.getKey(), be.bay().breakerPosition());
+                beforeLockout.put(entry.getKey(), be.bay().lockoutReason());
+            }
+        }
+
+        runtime.solver.tick(nowTick, hz, samples);
+
+        // Post-tick diff: sync every bay whose state changed.
+        for (ConcurrentHashMap.Entry<Long, SwitchboardBlockEntity> entry : runtime.bays.entrySet()) {
+            SwitchboardBlockEntity be = entry.getValue();
+            if (be == null) {
+                continue;
+            }
+            BreakerPosition beforeB = beforeBreaker.get(entry.getKey());
+            LockoutReason beforeL = beforeLockout.get(entry.getKey());
+            if (be.bay().breakerPosition() != beforeB || be.bay().lockoutReason() != beforeL) {
+                be.markDirtyAndSync();
+            }
+        }
+    }
+
+    /** Deterministic load samples of one dimension, sorted by node position. */
+    private List<GridProtectionSolver.LoadSample> collectSamples(DimensionRuntime runtime) {
+        List<GridProtectionSolver.LoadSample> samples = new ArrayList<>(runtime.bays.size());
+        for (ConcurrentHashMap.Entry<Long, SwitchboardBlockEntity> entry : runtime.bays.entrySet()) {
             SwitchboardBlockEntity be = entry.getValue();
             if (be != null) {
                 samples.add(new GridProtectionSolver.LoadSample(entry.getKey(), be.currentLoadWatts()));
@@ -113,13 +205,9 @@ public final class PowerProtectionRuntime {
         return samples;
     }
 
-    /** Exposes the shared solver (e.g. for bay load registration / tests). */
+    /** Exposes the shared runtime (e.g. for bay load registration / tests). */
     public static PowerProtectionRuntime instance() {
         return instance;
-    }
-
-    public GridProtectionSolver solver() {
-        return solver;
     }
 
     /** Sets the grid frequency source; {@code null} resets to the nominal fallback. */
@@ -128,41 +216,59 @@ public final class PowerProtectionRuntime {
     }
 
     private static void onServerStarted(ServerStartedEvent event) {
-        if (instance != null) {
-            instance.solver.scheduler().clear();
-            // Re-register all known bays with the fresh solver components: the
-            // scheduler was just cleared, so middleware/UFLS state must be rebuilt.
-            for (ConcurrentHashMap.Entry<Long, SwitchboardBlockEntity> entry : BAYS.entrySet()) {
+        PowerProtectionRuntime runtime = instance;
+        if (runtime == null) {
+            return;
+        }
+        // Fresh scheduler: rebuild every dimension's solver components from the
+        // surviving bay registry (block entities re-register via onLoad()).
+        runtime.scheduler.clear();
+        for (DimensionRuntime dim : DIMENSIONS.values()) {
+            for (ConcurrentHashMap.Entry<Long, SwitchboardBlockEntity> entry : dim.bays.entrySet()) {
                 SwitchboardBlockEntity be = entry.getValue();
                 if (be != null) {
-                    instance.solver.breakerMiddleware().monitor(
+                    dim.solver.breakerMiddleware().monitor(
                             new BreakerMiddleware.MonitoredBay(entry.getKey(), be.bay(), be.maxRatedWatts()));
-                    instance.solver.uflsController().register(new UflsController.UflsBay(entry.getKey(), be.bay()));
+                    dim.solver.uflsController().register(new UflsController.UflsBay(entry.getKey(), be.bay()));
                 }
             }
         }
     }
 
     private static void onServerStopping(ServerStoppingEvent event) {
-        if (instance != null) {
-            instance.solver.scheduler().clear();
-            instance.frequencyProvider = null;
+        PowerProtectionRuntime runtime = instance;
+        if (runtime != null) {
+            runtime.scheduler.clear();
+            runtime.frequencyProvider = null;
         }
-        // NOTE: BAYS is cleared here - block entities do not survive server
-        // stop/start; they re-register via onLoad()/loadAdditional() on world load.
-        BAYS.clear();
+        // NOTE: DIMENSIONS is cleared here - block entities do not survive server
+        // stop/start; they re-register via onLoad() on world load.
+        DIMENSIONS.clear();
     }
 
     /**
-     * One deterministic protection pass. Called from the server tick loop.
+     * One deterministic protection pass over all dimensions (test entry point).
      *
-     * @param nowTick     current server tick
-     * @param loadSamples monitored bay load samples (deterministic order)
+     * @param nowTick current server tick
      */
-    public void tick(long nowTick, List<GridProtectionSolver.LoadSample> loadSamples) {
+    public void tick(long nowTick) {
+        onServerTick(nowTick);
+    }
+
+    /**
+     * Test seam: runs one deterministic protection pass with EXPLICIT load samples
+     * against the runtime of one dimension (no sample collection from the registry).
+     * Mirrors the old {@code tick(long, List)} entry point.
+     */
+    public void tickDimension(ResourceKey<Level> dim, long nowTick, List<GridProtectionSolver.LoadSample> samples) {
         double hz = frequencyProvider != null
                 ? frequencyProvider.getGridFrequencyHz()
                 : SwitchboardBlockEntity.currentGridFrequencyHz(NOMINAL_HZ);
-        solver.tick(nowTick, hz, loadSamples);
+        dimensionOf(dim).solver.tick(nowTick, hz, samples);
+    }
+
+    /** Test seam: the solver of one dimension (creates it if absent). */
+    public GridProtectionSolver solverOf(ResourceKey<Level> dim) {
+        return dimensionOf(dim).solver;
     }
 }
