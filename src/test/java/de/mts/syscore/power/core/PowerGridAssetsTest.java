@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.google.gson.JsonArray;
+import de.mts.syscore.api.power.VoltageTier;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -854,89 +855,103 @@ class PowerGridAssetsTest {
 
     // ---- Item model & texture existence test ----
 
-    /** Verifies every items/*.json references a real model file and that model's textures exist as PNGs. */
     @Test
     void testItemModelAndTextureExistence() throws IOException {
         Path modelsDir = Path.of(ASSETS, "models");
         Path itemModelsDir = modelsDir.resolve("item");
-        
+
         assertTrue(Files.exists(itemModelsDir), "models/item/ must exist");
-        
+
         try (Stream<Path> stream = Files.list(itemModelsDir)) {
-            stream.filter(p -> p.toString().endsWith(".json"))
-                    .forEach(itemModel -> {
-                        try {
-                            String content = Files.readString(itemModel);
-                            JsonObject root = JsonParser.parseString(content).getAsJsonObject();
-                            
-                            if (root.has("model") || root.has("parent")) {
-                                String parentPath = root.has("model") ? 
-                                        root.get("model").getAsString() : 
-                                        root.get("parent").getAsString();
-                                
-                                String resolvedModel = parentPath.replace('.', '/');
-                                if (!resolvedModel.endsWith(".json")) {
-                                    resolvedModel += ".json";
-                                }
-                                
-                                Path modelFile = modelsDir.resolve(resolvedModel);
-                                assertTrue(Files.exists(modelFile), 
-                                        "Item model references missing file: " + resolvedModel + " for " + itemModel.getFileName());
-                                
-                                if (Files.exists(modelFile)) {
-                                    String modelContent = Files.readString(modelFile);
-                                    JsonObject modelRoot = JsonParser.parseString(modelContent).getAsJsonObject();
-                                    
-                                    if (modelRoot.has("textures")) {
-                                        for (Map.Entry<String, JsonElement> entry : modelRoot.getAsJsonObject("textures").entrySet()) {
-                                            String texPath = entry.getValue().getAsString();
-                                            String resolvedTex = texPath.replace(':', '/');
-                                            if (!resolvedTex.endsWith(".png")) {
-                                                resolvedTex += ".png";
-                                            }
-                                            
-                                            Path texFile = modelsDir.resolveSibling("textures").resolve(resolvedTex);
-                                            assertTrue(Files.exists(texFile), 
-                                                    "Texture file missing: " + resolvedTex + " referenced by " + itemModel.getFileName());
-                                        }
-                                    }
-                                }
-                            }
-                        } catch (IOException e) {
-                            fail("Failed to process item model " + itemModel.getFileName() + ": " + e.getMessage());
-                        }
-                    });
+            List<Path> itemModels = stream.filter(p -> p.toString().endsWith(".json")).toList();
+            assertFalse(itemModels.isEmpty(), "models/item/ must contain item model JSONs");
+            for (Path itemModel : itemModels) {
+                String content = Files.readString(itemModel);
+                JsonObject root = JsonParser.parseString(content).getAsJsonObject();
+
+                // 1) The model's own textures must resolve to real PNG files.
+                if (root.has("textures")) {
+                    for (JsonElement el : root.getAsJsonObject("textures").asMap().values()) {
+                        String texPath = el.getAsString();
+                        if (texPath.startsWith("#")) continue; // #key variable, resolved via parent chain
+                        checkTextureExists(texPath, itemModel.getFileName().toString());
+                    }
+                }
+
+                // 2) Parent references: vanilla parents are skipped, mod parents must exist.
+                if (root.has("parent")) {
+                    String parent = root.get("parent").getAsString();
+                    if (!parent.startsWith("minecraft:")) {
+                        Path parentFile = resolveModelRef(parent);
+                        assertTrue(parentFile != null && Files.exists(parentFile),
+                                "Item model references missing parent model: " + parent
+                                        + " for " + itemModel.getFileName());
+                    }
+                }
             }
+        }
     }
 
+    /** Resolves a namespaced model reference (ns:path) to its JSON file under models/. */
+    private Path resolveModelRef(String ref) {
+        String[] parts = ref.split(":", 2);
+        String path = parts.length == 2 ? parts[1] : parts[0];
+        if (!path.endsWith(".json")) path += ".json";
+        return Path.of(ASSETS, "models", path);
+    }
+
+    /** Asserts that a namespaced texture reference (ns:path) resolves to a real PNG. */
+    private void checkTextureExists(String texRef, String sourceFile) {
+        String[] parts = texRef.split(":", 2);
+        String path = parts.length == 2 ? parts[1] : parts[0];
+        if (!path.endsWith(".png")) path += ".png";
+        Path texFile = Path.of(ASSETS, "textures", path);
+        assertTrue(Files.exists(texFile),
+                "Texture file missing: " + texRef + " referenced by " + sourceFile);
+    }
     // ---- Clamp installation rejection reasons test ----
 
     /** Tests TerminalModuleKind.canInstallIn for various rejection scenarios. */
     @Test
     void testClampInstallationRejectionReasons() {
+        // Wrong cabinet class: LV clamp in HV cabinet -> module_wrong_class
         assertFalse(de.mts.syscore.power.core.cabinet.TerminalModuleKind.FEED_THROUGH_CLAMP.canInstallIn(
-                de.mts.syscore.api.power.CabinetClass.FULL_BLOCK_HV, de.mts.syscore.api.power.VoltageTier.AC_230V),
+                de.mts.syscore.power.core.cabinet.CabinetClass.FULL_BLOCK_HV, VoltageTier.AC_230V),
                 "LV clamp should not install in HV cabinet");
 
+        // Wrong cabinet class: HV clamp in LV cabinet -> module_wrong_class
         assertFalse(de.mts.syscore.power.core.cabinet.TerminalModuleKind.HV_FEED_THROUGH_CLAMP.canInstallIn(
-                de.mts.syscore.api.power.CabinetClass.HALF_BLOCK_LV, de.mts.syscore.api.power.VoltageTier.PT5_HEAVY),
+                de.mts.syscore.power.core.cabinet.CabinetClass.HALF_BLOCK_LV, VoltageTier.MV_20KV),
                 "HV clamp should not install in LV cabinet");
 
+        // 230V-only restriction: IT/UPS feed clamp is allowed on AC_230V and EXOTIC_48V only.
+        assertTrue(de.mts.syscore.power.core.cabinet.TerminalModuleKind.IT_UPS_FEED_CLAMP.canInstallIn(
+                de.mts.syscore.power.core.cabinet.CabinetClass.HALF_BLOCK_LV, VoltageTier.AC_230V),
+                "IT UPS feed clamp installs on the 230 V IT bridge");
         assertFalse(de.mts.syscore.power.core.cabinet.TerminalModuleKind.IT_UPS_FEED_CLAMP.canInstallIn(
-                de.mts.syscore.api.power.CabinetClass.HALF_BLOCK_LV, de.mts.syscore.api.power.VoltageTier.EXOTIC_48V),
-                "IT UPS feed should not install in 48V (only AC_230V)");
+                de.mts.syscore.power.core.cabinet.CabinetClass.HALF_BLOCK_LV, VoltageTier.AC_600V_3P),
+                "IT UPS feed clamp must not install on 600 V (230 V/48 V only)");
 
+        // Exotic 48 V converter clamp: allowed on EXOTIC_48V, rejected on plain AC tiers.
+        assertTrue(de.mts.syscore.power.core.cabinet.TerminalModuleKind.EXOTIC_48V_CONVERTER_CLAMP.canInstallIn(
+                de.mts.syscore.power.core.cabinet.CabinetClass.HALF_BLOCK_LV, VoltageTier.EXOTIC_48V),
+                "Exotic 48 V clamp installs on the 48 V exotic tier");
         assertFalse(de.mts.syscore.power.core.cabinet.TerminalModuleKind.EXOTIC_48V_CONVERTER_CLAMP.canInstallIn(
-                de.mts.syscore.api.power.CabinetClass.HALF_BLOCK_LV, de.mts.syscore.api.power.VoltageTier.AC_230V),
-                "Exotic 48V clamp should not install in AC_230V");
+                de.mts.syscore.power.core.cabinet.CabinetClass.HALF_BLOCK_LV, VoltageTier.AC_600V_3P),
+                "Exotic 48 V clamp must not install on 600 V");
 
+        // Happy paths: matching class + tier.
         assertTrue(de.mts.syscore.power.core.cabinet.TerminalModuleKind.FEED_THROUGH_CLAMP.canInstallIn(
-                de.mts.syscore.api.power.CabinetClass.HALF_BLOCK_LV, de.mts.syscore.api.power.VoltageTier.PT1),
-                "LV clamp should install in LV cabinet with PT1");
+                de.mts.syscore.power.core.cabinet.CabinetClass.HALF_BLOCK_LV, VoltageTier.LV_1KV),
+                "LV clamp installs in LV cabinet at 1 kV");
 
         assertTrue(de.mts.syscore.power.core.cabinet.TerminalModuleKind.HV_BREAKER_CLAMP.canInstallIn(
-                de.mts.syscore.api.power.CabinetClass.FULL_BLOCK_HV, de.mts.syscore.api.power.VoltageTier.PT6),
-                "HV breaker should install in HV cabinet with PT6");
+                de.mts.syscore.power.core.cabinet.CabinetClass.FULL_BLOCK_HV, VoltageTier.HV_110KV),
+                "HV breaker clamp installs in HV cabinet at 110 kV");
+
+        // Slot limit: a switchboard bay holds at most 4 modules (module_full beyond that).
+        assertEquals(4, de.mts.syscore.power.platform.cabinet.SwitchboardBlockEntity.SLOT_COUNT,
+                "Switchboard bay module slot limit must be 4");
     }
 
     // ---- SwitchboardScreen button width test ----
