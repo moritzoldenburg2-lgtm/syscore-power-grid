@@ -761,4 +761,208 @@ class PowerGridAssetsTest {
             }
         }
     }
+
+    // ---- #key face texture resolution test ----
+
+    /**
+     * Verifies that every block and item model uses only #key references in faces[].texture,
+     * resolves them against the effective textures map (including parent inheritance),
+     * and that blocks with elements have a non-blank 'particle' key.
+     */
+    @Test
+    void testKeyFaceTextureResolution() throws IOException {
+        Map<String, String> KNOWN_PARENTS = Map.of(
+                "minecraft:block/cube_all", "minecraft:block/cube",
+                "minecraft:block/cube", "",
+                "minecraft:item/generated", "minecraft:item/handheld",
+                "minecraft:item/handheld", ""
+        );
+
+        Path modelsDir = Path.of(ASSETS, "models");
+        List<Path> allModels = Files.walk(modelsDir)
+                .filter(p -> p.toString().endsWith(".json"))
+                .toList();
+
+        for (Path model : allModels) {
+            String content = Files.readString(model);
+            JsonObject root = JsonParser.parseString(content).getAsJsonObject();
+
+            Map<String, String> effectiveTextures = new LinkedHashMap<>();
+            String currentParent = root.has("parent") ? root.get("parent").getAsString() : null;
+            
+            if (root.has("textures")) {
+                JsonObject texObj = root.getAsJsonObject("textures");
+                for (String key : texObj.keySet()) {
+                    effectiveTextures.put(key, texObj.get(key).getAsString());
+                }
+            }
+
+            while (currentParent != null && !currentParent.isEmpty()) {
+                String parentPath = "models/" + currentParent.replace('.', '/') + ".json";
+                Path parentFile = modelsDir.resolve(parentPath);
+                
+                if (Files.exists(parentFile)) {
+                    String parentContent = Files.readString(parentFile);
+                    JsonObject parentRoot = JsonParser.parseString(parentContent).getAsJsonObject();
+                    
+                    if (parentRoot.has("textures")) {
+                        for (Map.Entry<String, JsonElement> entry : parentRoot.getAsJsonObject("textures").entrySet()) {
+                            effectiveTextures.putIfAbsent(entry.getKey(), entry.getValue().getAsString());
+                        }
+                    }
+                    
+                    currentParent = parentRoot.has("parent") ? parentRoot.get("parent").getAsString() : null;
+                } else {
+                    String nextParent = KNOWN_PARENTS.getOrDefault(currentParent, "");
+                    if (nextParent.isEmpty()) break;
+                    currentParent = nextParent;
+                }
+            }
+
+            boolean hasElements = root.has("elements");
+            
+            if (hasElements) {
+                assertTrue(effectiveTextures.containsKey("particle"), 
+                        "Block model with elements must have 'particle' key: " + model.getFileName());
+                String particleVal = effectiveTextures.get("particle");
+                assertFalse(particleVal.isEmpty(), 
+                        "'particle' value must not be empty in: " + model.getFileName());
+            }
+
+            if (root.has("elements")) {
+                JsonArray elements = root.getAsJsonArray("elements");
+                for (JsonElement elem : elements) {
+                    JsonObject elemObj = elem.getAsJsonObject();
+                    if (elemObj.has("faces")) {
+                        JsonObject faces = elemObj.getAsJsonObject("faces");
+                        for (String faceName : faces.keySet()) {
+                            JsonElement faceVal = faces.get(faceName);
+                            String textureRef = faceVal.getAsJsonObject().get("texture").getAsString();
+                            
+                            assertTrue(textureRef.startsWith("#"), 
+                                    "Face texture must use #key reference, found: " + textureRef + " in " + model.getFileName());
+                            
+                            String keyName = textureRef.substring(1);
+                            assertTrue(effectiveTextures.containsKey(keyName), 
+                                    "#key '" + keyName + "' not resolved in effective textures for: " + model.getFileName());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- Item model & texture existence test ----
+
+    /** Verifies every items/*.json references a real model file and that model's textures exist as PNGs. */
+    @Test
+    void testItemModelAndTextureExistence() throws IOException {
+        Path modelsDir = Path.of(ASSETS, "models");
+        Path itemModelsDir = modelsDir.resolve("item");
+        
+        assertTrue(Files.exists(itemModelsDir), "models/item/ must exist");
+        
+        try (Stream<Path> stream = Files.list(itemModelsDir)) {
+            stream.filter(p -> p.toString().endsWith(".json"))
+                    .forEach(itemModel -> {
+                        try {
+                            String content = Files.readString(itemModel);
+                            JsonObject root = JsonParser.parseString(content).getAsJsonObject();
+                            
+                            if (root.has("model") || root.has("parent")) {
+                                String parentPath = root.has("model") ? 
+                                        root.get("model").getAsString() : 
+                                        root.get("parent").getAsString();
+                                
+                                String resolvedModel = parentPath.replace('.', '/');
+                                if (!resolvedModel.endsWith(".json")) {
+                                    resolvedModel += ".json";
+                                }
+                                
+                                Path modelFile = modelsDir.resolve(resolvedModel);
+                                assertTrue(Files.exists(modelFile), 
+                                        "Item model references missing file: " + resolvedModel + " for " + itemModel.getFileName());
+                                
+                                if (Files.exists(modelFile)) {
+                                    String modelContent = Files.readString(modelFile);
+                                    JsonObject modelRoot = JsonParser.parseString(modelContent).getAsJsonObject();
+                                    
+                                    if (modelRoot.has("textures")) {
+                                        for (Map.Entry<String, JsonElement> entry : modelRoot.getAsJsonObject("textures").entrySet()) {
+                                            String texPath = entry.getValue().getAsString();
+                                            String resolvedTex = texPath.replace(':', '/');
+                                            if (!resolvedTex.endsWith(".png")) {
+                                                resolvedTex += ".png";
+                                            }
+                                            
+                                            Path texFile = modelsDir.resolveSibling("textures").resolve(resolvedTex);
+                                            assertTrue(Files.exists(texFile), 
+                                                    "Texture file missing: " + resolvedTex + " referenced by " + itemModel.getFileName());
+                                        }
+                                    }
+                                }
+                            }
+                        } catch (IOException e) {
+                            fail("Failed to process item model " + itemModel.getFileName() + ": " + e.getMessage());
+                        }
+                    });
+            }
+    }
+
+    // ---- Clamp installation rejection reasons test ----
+
+    /** Tests TerminalModuleKind.canInstallIn for various rejection scenarios. */
+    @Test
+    void testClampInstallationRejectionReasons() {
+        assertFalse(de.mts.syscore.power.core.cabinet.TerminalModuleKind.FEED_THROUGH_CLAMP.canInstallIn(
+                de.mts.syscore.api.power.CabinetClass.FULL_BLOCK_HV, de.mts.syscore.api.power.VoltageTier.AC_230V),
+                "LV clamp should not install in HV cabinet");
+
+        assertFalse(de.mts.syscore.power.core.cabinet.TerminalModuleKind.HV_FEED_THROUGH_CLAMP.canInstallIn(
+                de.mts.syscore.api.power.CabinetClass.HALF_BLOCK_LV, de.mts.syscore.api.power.VoltageTier.PT5_HEAVY),
+                "HV clamp should not install in LV cabinet");
+
+        assertFalse(de.mts.syscore.power.core.cabinet.TerminalModuleKind.IT_UPS_FEED_CLAMP.canInstallIn(
+                de.mts.syscore.api.power.CabinetClass.HALF_BLOCK_LV, de.mts.syscore.api.power.VoltageTier.EXOTIC_48V),
+                "IT UPS feed should not install in 48V (only AC_230V)");
+
+        assertFalse(de.mts.syscore.power.core.cabinet.TerminalModuleKind.EXOTIC_48V_CONVERTER_CLAMP.canInstallIn(
+                de.mts.syscore.api.power.CabinetClass.HALF_BLOCK_LV, de.mts.syscore.api.power.VoltageTier.AC_230V),
+                "Exotic 48V clamp should not install in AC_230V");
+
+        assertTrue(de.mts.syscore.power.core.cabinet.TerminalModuleKind.FEED_THROUGH_CLAMP.canInstallIn(
+                de.mts.syscore.api.power.CabinetClass.HALF_BLOCK_LV, de.mts.syscore.api.power.VoltageTier.PT1),
+                "LV clamp should install in LV cabinet with PT1");
+
+        assertTrue(de.mts.syscore.power.core.cabinet.TerminalModuleKind.HV_BREAKER_CLAMP.canInstallIn(
+                de.mts.syscore.api.power.CabinetClass.FULL_BLOCK_HV, de.mts.syscore.api.power.VoltageTier.PT6),
+                "HV breaker should install in HV cabinet with PT6");
+    }
+
+    // ---- SwitchboardScreen button width test ----
+
+    /** Verifies that breaker button widths are sufficient for their labels. */
+    @Test
+    void testSwitchboardScreenButtonWidths() throws IOException {
+        Path screenPath = Path.of("src/main/java/de/mts/syscore/power/client/screen/SwitchboardScreen.java");
+        assertTrue(Files.exists(screenPath), "SwitchboardScreen.java must exist");
+        
+        String content = Files.readString(screenPath);
+        
+        Pattern bwPattern = Pattern.compile("int\\s+bw\\s*=\\s*(\\d+);");
+        Matcher matcher = bwPattern.matcher(content);
+        assertTrue(matcher.find(), "Breaker button width constant must exist");
+        
+        int bw = Integer.parseInt(matcher.group(1));
+        
+        String[] labels = {"OPEN", "CLOSE", "RESET"};
+        int maxLabelLen = 0;
+        for (String label : labels) {
+            if (label.length() > maxLabelLen) maxLabelLen = label.length();
+        }
+        
+        int minWidth = maxLabelLen * 5 + 6; 
+        assertTrue(bw >= minWidth, 
+                "Breaker button width (" + bw + ") must be >= min required (" + minWidth + ") for labels: " + String.join(", ", labels));
+    }
 }
