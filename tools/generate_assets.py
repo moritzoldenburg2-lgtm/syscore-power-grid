@@ -361,10 +361,8 @@ def t_cable(c, col, acc):
 
 def t_cable_heavy(c, col, acc):
     t_cable(c, col, acc)
-    c.px(4, 4, 0xF0F5FA, 2)
-    c.px(5, 3, 0xF0F5FA, 2)
-    c.px(11, 4, 0xF0F5FA, 2)
-    c.px(12, 5, 0xF0F5FA, 2)
+    for p in ((4, 4), (5, 3), (11, 4), (12, 5)):
+        c.fixed[p] = rgba(0xF0F5FA)[2]
 
 
 # ------------------------------------------------------------- phase 2 templates
@@ -381,7 +379,8 @@ def t_door(c, col, acc, windowed):
     c.rect(4, 2, 11, 13, acc)
     if windowed:
         c.rect(5, 3, 10, 7, 0xA9D4E6)
-        c.add([(6, 4), (7, 5), (8, 6)], 0xE6F3FA)
+        for p in ((6, 4), (7, 5), (8, 6)):
+            c.fixed[p] = rgba(0xE6F3FA)[3]
     else:
         c.rect(5, 4, 10, 11, col)
     c.px(11, 8, GOLD, 3)
@@ -723,38 +722,41 @@ def _draw_bus_segment(canvas, base_col, seg_type):
 
 
 def _draw_led(canvas, color, state):
-    """Draw a single 2x2 px status LED on a slate bezel (strict RGBA tuples)."""
+    """2x2 px status LED overlay: transparent background, LED top-right (strict RGBA)."""
     col = rgba(color) if isinstance(color, int) else tuple(int(v) for v in color[:3]) + (255,)
     c = Canvas()
-    c.rect(1, 1, 14, 14, SLATE)
+    # 2x2 LED core at (12..13, 2..3), dark bezel ring around it.
     for dx in (0, 1):
         for dy in (0, 1):
-            c.fixed[(7 + dx, 7 + dy)] = col
-    c.fixed[(6, 7)] = ramp(SLATE)[3]
-    c.fixed[(9, 7)] = ramp(SLATE)[3]
-    c.fixed[(6, 8)] = ramp(SLATE)[3]
-    c.fixed[(9, 8)] = ramp(SLATE)[3]
+            c.fixed[(12 + dx, 2 + dy)] = col
+    for p in ((11, 2), (12, 1), (13, 1), (14, 2), (11, 3), (14, 3), (12, 4), (13, 4)):
+        c.fixed[p] = ramp(SLATE)[0]
+    # bright leading pixel (top-left of the LED) for glow effect.
+    c.fixed[(12, 2)] = tuple(min(255, v + 60) for v in col[:3]) + (255,)
     _save_block_png("switchboard_led_" + state, c)
 
 
 def _draw_breaker(canvas, state):
-    """Draw breaker position indicator."""
+    """Breaker lever overlay (transparent background, no full slate plate)."""
     c = Canvas()
-    c.rect(1, 1, 14, 14, SLATE)
     if state == "open":
-        # Lever pointing up
-        c.rect(6, 2, 9, 8, TUNGSTEN)
-        for p in (7, 3), (8, 3), (7, 4), (8, 4):
-            c.fixed[p] = ramp(GOLD)[2]
+        # Lever pointing up.
+        for y in range(3, 10):
+            c.fixed[(7, y)] = ramp(TUNGSTEN)[3]
+            c.fixed[(8, y)] = ramp(TUNGSTEN)[2]
+        c.fixed[(7, 9)] = ramp(GOLD)[2]
+        c.fixed[(8, 9)] = ramp(GOLD)[1]
     elif state == "closed":
-        # Lever pointing down
-        c.rect(6, 6, 9, 13, TUNGSTEN)
-        for p in (7, 11), (8, 11), (7, 12), (8, 12):
-            c.fixed[p] = ramp(GOLD)[2]
+        # Lever pointing down.
+        for y in range(6, 13):
+            c.fixed[(7, y)] = ramp(TUNGSTEN)[3]
+            c.fixed[(8, y)] = ramp(TUNGSTEN)[2]
+        c.fixed[(7, 6)] = ramp(GOLD)[2]
+        c.fixed[(8, 6)] = ramp(GOLD)[1]
     elif state == "tripped":
-        # 45-degree lever
-        for i in range(4, 12):
-            c.fixed[(i, i)] = ramp(TUNGSTEN)[2]
+        # Real 45-degree trip lever with gold pivot.
+        for i in range(5, 12):
+            c.fixed[(i, i)] = ramp(TUNGSTEN)[3]
             c.fixed[(i + 1, i)] = ramp(TUNGSTEN)[1]
         for dx in (0, 1):
             for dy in (0, 1):
@@ -763,15 +765,19 @@ def _draw_breaker(canvas, state):
 
 
 def _draw_loto(canvas):
-    """Draw LOTO lock."""
+    """3x4 px yellow-red LOTO padlock overlay (transparent background)."""
     c = Canvas()
-    c.rect(1, 1, 14, 14, SLATE)
-    # Lock body
-    c.rect(6, 5, 9, 10, COPPER)
-    for p in (7, 6), (8, 6), (7, 7), (8, 7):
-        c.fixed[p] = ramp(GOLD)[3]
-    # Shackle
-    c.add(disc(7.5, 4.5, 2.0, 0.8), COPPER)
+    # Shackle (steel arc, 1px).
+    for p in ((6, 3), (7, 2), (8, 2), (9, 3)):
+        c.fixed[p] = ramp(STEEL)[3]
+    # Lock body 3x4 px: yellow top row, red bottom rows.
+    for x in range(6, 10):
+        c.fixed[(x, 5)] = rgba(GOLD)[2]          # #E0A82E
+        c.fixed[(x, 6)] = rgba(GOLD)[1]
+        c.fixed[(x, 7)] = rgba(0xE54845)[2]      # #E54845
+        c.fixed[(x, 8)] = rgba(0xE54845)[1]
+    # Keyhole.
+    c.fixed[(7, 6)] = ramp(SLATE)[0]
     _save_block_png("switchboard_loto_locked", c)
 
 
@@ -784,8 +790,8 @@ def _draw_door(canvas, variant, open_):
     elif variant == "windowed":
         c.rect(3, 3, 12, 12, 0x5B6B85)
         c.rect(5, 5, 10, 9, 0xA9D4E6)
-        for p in (6, 6), (7, 6), (6, 7), (7, 7):
-            c.fixed[p] = 0xE6F3FA
+        for p in ((6, 6), (7, 6), (6, 7), (7, 7)):
+            c.fixed[p] = rgba(0xE6F3FA)[3]
     if open_:
         # Door swung open - show edge
         c.rect(1, 1, 3, 14, 0x414D61)
@@ -806,12 +812,12 @@ def _draw_estop(canvas, pressed):
         # Mushroom button pressed down (2px lower)
         c.add(disc(7.5, 7.0, 3.4, 0), 0xC93B3B)
         for p in ((6, 6), (7, 6), (8, 6), (9, 6)):
-            c.fixed[p] = 0xE07070
+            c.fixed[p] = rgba(0xE07070)[2]
     else:
         # Mushroom button up
         c.add(disc(7.5, 5.0, 3.4, 0), 0xC93B3B)
         for p in ((6, 4), (7, 4), (8, 4), (9, 4)):
-            c.fixed[p] = 0xE07070
+            c.fixed[p] = rgba(0xE07070)[2]
     c.rect(5, 12, 10, 13, SLATE)
     _save_block_png(f"e_stop_pillar_{'pressed' if pressed else 'closed'}", c)
 
