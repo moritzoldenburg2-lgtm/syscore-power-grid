@@ -131,40 +131,6 @@ public record SwitchboardClientData(
     }
 
     /**
-     * Rebuilds a {@link SwitchboardClientData} from the 24-raw-int snapshot
-     * produced by the server menu container data channel (see
-     * {@code SwitchboardMenu#getSnapshot()}). The installed module list is
-     * taken from the separate module string list of the sync payload.
-     */
-    public static SwitchboardClientData fromSnapshot(int[] s, List<TerminalModuleKind> modules, int tierLevel) {
-        if (s == null || s.length < 24) {
-            return get();
-        }
-        long wattTripLimit = ((long) s[3] << 32) | (s[4] & 0xFFFFFFFFL);
-        double volts = longToDouble(((long) s[11] << 32) | (s[12] & 0xFFFFFFFFL));
-        double amps = longToDouble(((long) s[13] << 32) | (s[14] & 0xFFFFFFFFL));
-        double watts = longToDouble(((long) s[15] << 32) | (s[16] & 0xFFFFFFFFL));
-        double maxWatts = longToDouble(((long) s[17] << 32) | (s[18] & 0xFFFFFFFFL));
-        double frequencyHz = longToDouble(((long) s[19] << 32) | (s[20] & 0xFFFFFFFFL));
-        double loadPercent = longToDouble(((long) s[21] << 32) | (s[22] & 0xFFFFFFFFL));
-        return new SwitchboardClientData(
-                CabinetRole.values()[clampOrdinal(s[0], CabinetRole.values().length)],
-                BreakerPosition.values()[clampOrdinal(s[1], BreakerPosition.values().length)],
-                s[2] != 0,
-                wattTripLimit,
-                UflsPriority.values()[clampOrdinal(s[5], UflsPriority.values().length)],
-                DoorVariant.values()[clampOrdinal(s[6], DoorVariant.values().length)],
-                s[7] != 0,
-                PowerVisualState.values()[clampOrdinal(s[8], PowerVisualState.values().length)],
-                MachineState.values()[clampOrdinal(s[9], MachineState.values().length)],
-                lockoutByOrdinal(s[10]),
-                volts, amps, watts, maxWatts, frequencyHz, loadPercent,
-                s[23] != 0,
-                modules == null ? List.of() : List.copyOf(modules),
-                tierLevel
-        );
-    }
-
     /**
      * Rebuilds a {@link SwitchboardClientData} from the typed sync payload
      * ({@code SwitchboardSyncPayload} record). Ordinals are clamped to the
@@ -198,21 +164,6 @@ public record SwitchboardClientData(
 
     private static int clampOrdinal(int ordinal, int length) {
         return ordinal >= 0 && ordinal < length ? ordinal : 0;
-    }
-
-    /**
-     * Resolves a {@link LockoutReason} by ordinal. LockoutReason is an open
-     * type (not an enum), so the ordinal is mapped over the registry values.
-     */
-    private static LockoutReason lockoutByOrdinal(int ordinal) {
-        if (ordinal >= 0 && ordinal < LockoutOrder.ORDER.size()) {
-            return LockoutOrder.ORDER.get(ordinal);
-        }
-        return LockoutReason.NONE;
-    }
-
-    private static double longToDouble(long bits) {
-        return Double.longBitsToDouble(bits);
     }
 
     /**
