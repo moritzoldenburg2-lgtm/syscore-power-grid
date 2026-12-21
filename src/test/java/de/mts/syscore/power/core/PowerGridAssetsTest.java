@@ -1,12 +1,18 @@
 package de.mts.syscore.power.core;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -357,7 +363,346 @@ class PowerGridAssetsTest {
         }
     }
 
-    // ---- multipart blockstate validation ----
+    // ---- NEW TESTS (Phase 2 Hardened) ----
+
+    /** Every "model" value in every blockstate JSON (multipart apply + variants) must resolve to an existing model file. */
+    @Test
+    void everyBlockstateModelReferenceExists() throws IOException {
+        Path blockstatesDir = Path.of(ASSETS, "blockstates");
+        assumeTrue(Files.exists(blockstatesDir), "blockstates/ directory missing");
+
+        try (Stream<Path> bsStream = Files.list(blockstatesDir)) {
+            bsStream.filter(p -> p.toString().endsWith(".json"))
+                    .forEach(bsFile -> {
+                        try {
+                            String content = Files.readString(bsFile);
+                            JsonObject root = JsonParser.parseString(content).getAsJsonObject();
+
+                            // 1) Check multipart array
+                            if (root.has("multipart")) {
+                                JsonArray parts = root.getAsJsonArray("multipart");
+                                for (JsonElement part : parts) {
+                                    if (part.isJsonObject()) {
+                                        JsonObject apply = part.getAsJsonObject().getAsJsonObject("apply");
+                                        if (apply != null && apply.has("model")) {
+                                            String modelRef = apply.get("model").getAsString();
+                                            resolveAndCheckModel(modelRef, bsFile);
+                                        }
+                                    }
+                                }
+                            }
+
+                            // 2) Check variants (if present — some blockstates use this instead of multipart)
+                            if (root.has("variants")) {
+                                JsonObject variants = root.getAsJsonObject("variants");
+                                for (Map.Entry<String, JsonElement> entry : variants.entrySet()) {
+                                    JsonElement elem = entry.getValue();
+                                    // Could be object or array
+                                    if (elem.isJsonObject()) {
+                                        String modelRef = elem.getAsJsonObject().get("model").getAsString();
+                                        resolveAndCheckModel(modelRef, bsFile);
+                                    } else if (elem.isJsonArray()) {
+                                        for (JsonElement item : elem.getAsJsonArray()) {
+                                            if (item.isJsonObject()) {
+                                                String modelRef = item.getAsJsonObject().get("model").getAsString();
+                                                resolveAndCheckModel(modelRef, bsFile);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } catch (Exception e) {
+                            fail("Failed to parse blockstate " + bsFile.getFileName() + ": " + e.getMessage());
+                        }
+                    });
+        }
+    }
+
+    private void resolveAndCheckModel(String modelRef, Path sourceFile) {
+        // Expected format: "namespace:path" or just "path" (defaults to current namespace)
+        String[] parts = modelRef.split(":", 2);
+        String ns = "syscore_power";
+        String path;
+        if (parts.length == 2) {
+            ns = parts[0];
+            path = parts[1];
+        } else {
+            path = parts[0];
+        }
+
+        // Only check our namespace
+        if (!ns.equals("syscore_power")) return;
+
+        // Remove leading slash if present
+        if (path.startsWith("/")) path = path.substring(1);
+
+        Path modelPath = Path.of(ASSETS, "models", path + ".json");
+        assertTrue(Files.exists(modelPath),
+                "Model reference '" + modelRef + "' in " + sourceFile.getFileName()
+                        + " resolves to missing file: " + modelPath);
+    }
+
+    /** No blockstate JSON may contain forbidden condition strings. */
+    @Test
+    void noForbiddenBlockstateConditions() throws IOException {
+        Path blockstatesDir = Path.of(ASSETS, "blockstates");
+        assumeTrue(Files.exists(blockstatesDir), "blockstates/ directory missing");
+
+        String[] forbidden = {
+                "\"match_all\"",
+                "\"minecraft:blockstate_condition\"",
+                "\"minecraft:all_of\"",
+                "\"minecraft:bool\""
+        };
+
+        try (Stream<Path> bsStream = Files.list(blockstatesDir)) {
+            bsStream.filter(p -> p.toString().endsWith(".json"))
+                    .forEach(bsFile -> {
+                        try {
+                            String content = Files.readString(bsFile);
+                            for (String pattern : forbidden) {
+                                assertTrue(!content.contains(pattern),
+                                        "Forbidden string '" + pattern + "' found in " + bsFile.getFileName());
+                            }
+                        } catch (IOException e) {
+                            fail("Failed to read blockstate " + bsFile.getFileName() + ": " + e.getMessage());
+                        }
+                    });
+        }
+    }
+
+    /** No model JSON may contain "multipart" or empty "elements": []. */
+    @Test
+    void noMultipartOrEmptyElementsInModels() throws IOException {
+        Path modelsDir = Path.of(ASSETS, "models");
+        assumeTrue(Files.exists(modelsDir), "models/ directory missing");
+
+        try (Stream<Path> modelStream = Files.walk(modelsDir)) {
+            modelStream.filter(p -> p.toString().endsWith(".json"))
+                    .forEach(modelFile -> {
+                        try {
+                            String content = Files.readString(modelFile);
+                            JsonObject root = JsonParser.parseString(content).getAsJsonObject();
+
+                            // Check for "multipart" key (forbidden in models)
+                            assertTrue(!root.has("multipart"),
+                                    "'multipart' found in model file: " + modelFile.getFileName());
+
+                            // Check for empty "elements": []
+                            if (root.has("elements")) {
+                                JsonArray elements = root.getAsJsonArray("elements");
+                                assertFalse(elements.isEmpty(),
+                                        "Empty 'elements': [] found in " + modelFile.getFileName()
+                                                + " (only fluid-particle models may have this)");
+
+                                // Exception: fluid-particle models with only textures/particle
+                                if (elements.isEmpty()) {
+                                    boolean hasOnlyParticle = root.has("textures")
+                                            && !root.getAsJsonObject().get("textures").isJsonNull();
+                                    assertTrue(hasOnlyParticle,
+                                            "Empty 'elements': [] in non-particle model: " + modelFile.getFileName());
+                                }
+                            }
+                        } catch (Exception e) {
+                            fail("Failed to parse model " + modelFile.getFileName() + ": " + e.getMessage());
+                        }
+                    });
+        }
+    }
+
+    /** Every syscore_power texture reference in models must point to a valid 16x16 PNG with no black-outline pixels. */
+    @Test
+    void everySyscoreTextureReferenceValid() throws IOException {
+        Path modelsDir = Path.of(ASSETS, "models");
+        assumeTrue(Files.exists(modelsDir), "models/ directory missing");
+
+        // Collect all texture references from model JSONs
+        Set<String> texturePaths = new HashSet<>();
+        Pattern texturePattern = Pattern.compile("\"(?:layer[0-9]+|all|side|front|top|bottom|particle)\"\\s*:\\s*\"([^\"]+)\"");
+
+        try (Stream<Path> modelStream = Files.walk(modelsDir)) {
+            modelStream.filter(p -> p.toString().endsWith(".json"))
+                    .forEach(modelFile -> {
+                        try {
+                            String content = Files.readString(modelFile);
+                            Matcher matcher = texturePattern.matcher(content);
+                            while (matcher.find()) {
+                                String ref = matcher.group(1);
+                                if (ref.startsWith("syscore_power:")) {
+                                    String path = ref.substring("syscore_power:".length());
+                                    texturePaths.add(path);
+                                }
+                            }
+                        } catch (IOException e) {
+                            fail("Failed to read model " + modelFile.getFileName() + ": " + e.getMessage());
+                        }
+                    });
+        }
+
+        // Validate each texture path
+        for (String texPath : texturePaths) {
+            Path pngPath = Path.of(ASSETS, "textures", texPath + ".png");
+            assertTrue(Files.exists(pngPath),
+                    "Texture file missing for model reference '" + texPath + "': " + pngPath);
+
+            // Validate PNG properties
+            try {
+                File file = pngPath.toFile();
+                BufferedImage img = ImageIO.read(file);
+                assertNotNull(img, "ImageIO.read returned null for: " + pngPath);
+                assertEquals(16, img.getWidth(), "Texture must be 16x16: " + pngPath);
+                assertEquals(16, img.getHeight(), "Texture must be 16x16: " + pngPath);
+
+                boolean hasAlpha = false;
+                for (int y = 0; y < img.getHeight(); y++) {
+                    for (int x = 0; x < img.getWidth(); x++) {
+                        int rgb = img.getRGB(x, y);
+                        int alpha = (rgb >> 24) & 0xFF;
+                        int color = rgb & 0x00FFFFFF;
+                        if (alpha > 0) hasAlpha = true;
+                        assertTrue(!(alpha > 0 && color == 0x000000),
+                                "Black-outline pixel at (" + x + "," + y + ") in " + pngPath);
+                    }
+                }
+                assertTrue(hasAlpha, "Texture must have at least one non-transparent pixel: " + pngPath);
+            } catch (IOException e) {
+                fail("Failed to read PNG " + pngPath + ": " + e.getMessage());
+            }
+        }
+    }
+
+    /** switchboard_pt1_base.png .. pt8_base.png must be pairwise pixel-different. */
+    @Test
+    void tierTextureDifferentiation() throws IOException {
+        Path texturesDir = Path.of(ASSETS, "textures", "block");
+        assumeTrue(Files.exists(texturesDir), "textures/block/ directory missing");
+
+        // Test switchboard_pt*_base.png pairwise
+        List<Path> ptTextures = new ArrayList<>();
+        for (int i = 1; i <= 8; i++) {
+            Path p = texturesDir.resolve("switchboard_pt" + i + "_base.png");
+            if (Files.exists(p)) {
+                ptTextures.add(p);
+            }
+        }
+
+        // Load all images
+        List<BufferedImage> images = new ArrayList<>();
+        for (Path p : ptTextures) {
+            BufferedImage img = ImageIO.read(p.toFile());
+            assertNotNull(img, "Could not read: " + p);
+            images.add(img);
+        }
+
+        // Pairwise comparison
+        for (int i = 0; i < images.size(); i++) {
+            for (int j = i + 1; j < images.size(); j++) {
+                BufferedImage a = images.get(i);
+                BufferedImage b = images.get(j);
+                assertEquals(a.getWidth(), b.getWidth(), "Width mismatch between " + ptTextures.get(i) + " and " + ptTextures.get(j));
+                assertEquals(a.getHeight(), b.getHeight(), "Height mismatch between " + ptTextures.get(i) + " and " + ptTextures.get(j));
+
+                boolean different = false;
+                for (int y = 0; y < a.getHeight(); y++) {
+                    for (int x = 0; x < a.getWidth(); x++) {
+                        if (a.getRGB(x, y) != b.getRGB(x, y)) {
+                            different = true;
+                            break;
+                        }
+                    }
+                    if (different) break;
+                }
+                assertTrue(different,
+                        "Textures must be pairwise different: " + ptTextures.get(i).getFileName()
+                                + " and " + ptTextures.get(j).getFileName());
+            }
+        }
+
+        // Also test solar_cell_matrix_t1..t4.png in textures/item/
+        Path itemTexturesDir = Path.of(ASSETS, "textures", "item");
+        if (Files.exists(itemTexturesDir)) {
+            List<Path> solarTextures = new ArrayList<>();
+            for (int i = 1; i <= 4; i++) {
+                Path p = itemTexturesDir.resolve("solar_cell_matrix_t" + i + ".png");
+                if (Files.exists(p)) {
+                    solarTextures.add(p);
+                }
+            }
+
+            List<BufferedImage> solarImages = new ArrayList<>();
+            for (Path p : solarTextures) {
+                BufferedImage img = ImageIO.read(p.toFile());
+                assertNotNull(img, "Could not read: " + p);
+                solarImages.add(img);
+            }
+
+            for (int i = 0; i < solarImages.size(); i++) {
+                for (int j = i + 1; j < solarImages.size(); j++) {
+                    BufferedImage a = solarImages.get(i);
+                    BufferedImage b = solarImages.get(j);
+                    boolean different = false;
+                    for (int y = 0; y < Math.min(a.getHeight(), b.getHeight()); y++) {
+                        for (int x = 0; x < Math.min(a.getWidth(), b.getWidth()); x++) {
+                            if (a.getRGB(x, y) != b.getRGB(x, y)) {
+                                different = true;
+                                break;
+                            }
+                        }
+                        if (different) break;
+                    }
+                    assertTrue(different,
+                            "Solar textures must be pairwise different: solar_cell_matrix_t" + (i + 1) + ".png and t" + (j + 1) + ".png");
+                }
+            }
+        }
+    }
+
+    /** All Component.translatable("...") literal keys in src/main/java must exist in en_us.json AND de_de.json. */
+    @Test
+    void allTranslatableKeysExist() throws IOException {
+        Path srcMain = Path.of("src/main/java");
+        assumeTrue(Files.exists(srcMain), "src/main/java/ directory missing");
+
+        // Regex to find translatable("...") literal strings
+        Pattern translatablePattern = Pattern.compile("translatable\\(\"([^\"\\\\]+)\"\\)");
+
+        Set<String> keys = new HashSet<>();
+        try (Stream<Path> walk = Files.walk(srcMain)) {
+            walk.filter(p -> p.toString().endsWith(".java"))
+                    .forEach(javaFile -> {
+                        try {
+                            String content = Files.readString(javaFile);
+                            Matcher matcher = translatablePattern.matcher(content);
+                            while (matcher.find()) {
+                                keys.add(matcher.group(1));
+                            }
+                        } catch (IOException e) {
+                            // Ignore unreadable files
+                        }
+                    });
+        }
+
+        if (keys.isEmpty()) return;
+
+        // Load lang files
+        Path enPath = Path.of(ASSETS, "lang", "en_us.json");
+        Path dePath = Path.of(ASSETS, "lang", "de_de.json");
+
+        assertTrue(Files.exists(enPath), "en_us.json must exist");
+        assertTrue(Files.exists(dePath), "de_de.json must exist");
+
+        Map<String, String> en = parseLangJson(enPath);
+        Map<String, String> de = parseLangJson(dePath);
+
+        for (String key : keys) {
+            assertTrue(en.containsKey(key),
+                    "translatable key '" + key + "' missing from en_us.json");
+            assertTrue(de.containsKey(key),
+                    "translatable key '" + key + "' missing from de_de.json");
+        }
+    }
+
+    // ---- existing tests below (unchanged) ----
 
     /**
      * Verifies that switchboard_pt1.json, switchboard_pt8.json, switchboard_door.json
