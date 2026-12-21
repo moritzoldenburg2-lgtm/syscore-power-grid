@@ -14,6 +14,7 @@ import de.mts.syscore.power.platform.cabinet.blockstate.SwitchboardBusShape;
 import de.mts.syscore.power.platform.cabinet.blockstate.SwitchboardDoorVariant;
 import de.mts.syscore.power.platform.cabinet.blockstate.SwitchboardVisualState;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
@@ -291,12 +292,61 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable,
         if (be != null) {
             // Held item is a terminal module: install it directly into the cabinet.
             if (stack.getItem() instanceof de.mts.syscore.power.core.cabinet.ITerminalModule module) {
-                if (be.installModule(module.kind())) {
+                // TODO(M3a): installModuleWithResult — fallback to manual result check.
+                de.mts.syscore.power.core.cabinet.TerminalModuleKind kind = module.kind();
+                de.mts.syscore.api.tier.IPowerTier tier = be.bay().tier();
+                de.mts.syscore.api.power.VoltageTier voltage = tier.defaultVoltage();
+                de.mts.syscore.power.core.cabinet.CabinetClass targetClass = de.mts.syscore.power.core.cabinet.CabinetClass.of(voltage);
+                boolean ok = true;
+                String failKey = null;
+
+                if (be.installedModules().size() >= de.mts.syscore.power.platform.cabinet.SwitchboardBlockEntity.SLOT_COUNT) {
+                    ok = false;
+                    failKey = "module_full";
+                } else if (!kind.canInstallIn(targetClass, voltage)) {
+                    // Determine WHY canInstallIn failed: WRONG_CLASS vs WRONG_VOLTAGE.
+                    if (kind.cabinetClass() != targetClass) {
+                        ok = false;
+                        failKey = "module_wrong_class";
+                    } else if (kind.isLv230Only() && voltage != de.mts.syscore.api.power.VoltageTier.AC_230V
+                            && voltage != de.mts.syscore.api.power.VoltageTier.EXOTIC_48V) {
+                        ok = false;
+                        failKey = "module_wrong_voltage";
+                    } else {
+                        return net.minecraft.world.InteractionResult.FAIL; // unknown rejection
+                    }
+                }
+
+                if (ok) {
                     if (!player.isCreative()) {
                         stack.shrink(1);
                     }
+                    String itemPath = kind.getItemId();
+                    net.minecraft.network.chat.Component msg = net.minecraft.network.chat.Component.translatable(
+                            "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".switchboard.module_installed",
+                            Component.translatable("item.syscore_power." + itemPath),
+                            be.installedModules().size(),
+                            de.mts.syscore.power.platform.cabinet.SwitchboardBlockEntity.SLOT_COUNT);
+                    if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+                        sp.sendOverlayMessage(msg, true);
+                    } else {
+                        player.sendSystemMessage(msg);
+                    }
+                    level.playSound(null, pos, net.minecraft.sounds.SoundEvents.ANVIL_PLACE,
+                            net.minecraft.sounds.SoundSource.BLOCKS, 1.0f, 1.0f);
                     return net.minecraft.world.InteractionResult.SUCCESS_SERVER;
                 }
+
+                String fullKey = "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".switchboard." + failKey;
+                net.minecraft.network.chat.Component failMsg = net.minecraft.network.chat.Component.translatable(
+                        fullKey, be.installedModules().size());
+                if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+                    sp.sendOverlayMessage(failMsg, true);
+                } else {
+                    player.sendSystemMessage(failMsg);
+                }
+                level.playSound(null, pos, net.minecraft.sounds.SoundEvents.VILLAGER_NO,
+                        net.minecraft.sounds.SoundSource.BLOCKS, 1.0f, 1.0f);
                 return net.minecraft.world.InteractionResult.FAIL;
             }
             // Initial state sync before the menu opens.
