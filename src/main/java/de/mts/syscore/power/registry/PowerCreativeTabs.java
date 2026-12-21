@@ -40,7 +40,6 @@ public final class PowerCreativeTabs {
                         output.accept(PowerItems.DOOR_TALL_SOLID.get());
                         output.accept(PowerItems.DOOR_TALL_WINDOWED.get());
                         output.accept(PowerItems.E_STOP_PILLAR_ITEM.get());
-                        output.accept(PowerItems.SWITCHBOARD_DOOR_ITEM.get());
                         for (PowerFluids.Entry e : PowerFluids.entries().values()) {
                             output.accept(e.bucket().get());
                         }

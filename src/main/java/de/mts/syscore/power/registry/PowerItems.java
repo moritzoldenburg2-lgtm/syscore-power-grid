@@ -53,9 +53,6 @@ public final class PowerItems {
     /** BlockItem for the emergency stop pillar (creative tab would otherwise get Items.AIR). */
     public static final DeferredItem<BlockItem> E_STOP_PILLAR_ITEM;
 
-    /** BlockItem for the switchboard door block. */
-    public static final DeferredItem<BlockItem> SWITCHBOARD_DOOR_ITEM;
-
     static {
         for (String id : PowerGridContent.simpleItems()) {
             SIMPLE.put(id, ITEMS.registerSimpleItem(id));
@@ -131,7 +128,9 @@ public final class PowerItems {
         // BlockItems for the phase-2 blocks: without them the creative tab would receive
         // Items.AIR and crash with IllegalStateException on output.accept(...).
         E_STOP_PILLAR_ITEM = ITEMS.registerSimpleBlockItem("e_stop_pillar", E_STOP_PILLAR, Item.Properties::new);
-        SWITCHBOARD_DOOR_ITEM = ITEMS.registerSimpleBlockItem("switchboard_door", SWITCHBOARD_DOOR_BLOCK, Item.Properties::new);
+        // NOTE: No BlockItem for switchboard_door — players place it exclusively through the
+        // four polymorphic SwitchboardDoorItems (DOOR_SMALL/TALL_SOLID/WINDOWED). A plain
+        // helper BlockItem would be an orphan item without a proper asset.
     }
 
     private PowerItems() {
