@@ -980,4 +980,84 @@ class PowerGridAssetsTest {
         assertTrue(bw >= minWidth, 
                 "Breaker button width (" + bw + ") must be >= min required (" + minWidth + ") for labels: " + String.join(", ", labels));
     }
+    // ---- Fluid block particle model test ----
+
+    /**
+     * Verifies the fluid-particle exception models (models/block/&lt;fluid&gt;_block.json):
+     * <ol>
+     *   <li>'elements' exists and is not empty,</li>
+     *   <li>the first element has all 6 faces (north/east/south/west/up/down) with texture '#particle',</li>
+     *   <li>the effective textures map contains a non-blank 'particle' key in the format
+     *       'syscore_power:block/&lt;fluid&gt;_still',</li>
+     *   <li>the referenced PNG textures/block/&lt;fluid&gt;_still.png exists on disk and is
+     *       readable via ImageIO with width/height 16.</li>
+     * </ol>
+     */
+    @Test
+    void testFluidBlockParticleModels() throws IOException {
+        List<String> fluidIds = List.of(
+                "battery_acid",
+                "lithium_electrolyte",
+                "molten_electrical_steel",
+                "sf6_gas",
+                "transformer_oil");
+
+        Path modelsDir = Path.of(ASSETS, "models");
+
+        for (String fid : fluidIds) {
+            String label = "fluid '" + fid + "'";
+
+            // Load the model JSON.
+            Path modelPath = modelsDir.resolve("block").resolve(fid + "_block.json");
+            assertTrue(Files.exists(modelPath),
+                    label + ": block model must exist: " + modelPath);
+            JsonObject root = JsonParser.parseString(Files.readString(modelPath)).getAsJsonObject();
+
+            // (a) 'elements' exists and is not empty.
+            assertTrue(root.has("elements"),
+                    label + ": model must define 'elements': " + modelPath.getFileName());
+            JsonArray elements = root.getAsJsonArray("elements");
+            assertFalse(elements.isEmpty(),
+                    label + ": 'elements' must not be empty: " + modelPath.getFileName());
+
+            // (b) First element has all 6 faces, each with texture == '#particle'.
+            JsonObject firstElement = elements.get(0).getAsJsonObject();
+            assertTrue(firstElement.has("faces"),
+                    label + ": first element must have 'faces': " + modelPath.getFileName());
+            JsonObject faces = firstElement.getAsJsonObject("faces");
+            for (String face : List.of("north", "east", "south", "west", "up", "down")) {
+                assertTrue(faces.has(face),
+                        label + ": first element must have face '" + face + "': " + modelPath.getFileName());
+                JsonObject faceObj = faces.getAsJsonObject(face);
+                assertTrue(faceObj.has("texture"),
+                        label + ": face '" + face + "' must define 'texture': " + modelPath.getFileName());
+                assertEquals("#particle", faceObj.get("texture").getAsString(),
+                        label + ": face '" + face + "' must use '#particle' texture: " + modelPath.getFileName());
+            }
+
+            // (c) Effective textures map contains a non-blank 'particle' key with the expected format.
+            assertTrue(root.has("textures"),
+                    label + ": model must define 'textures': " + modelPath.getFileName());
+            JsonObject textures = root.getAsJsonObject("textures");
+            assertTrue(textures.has("particle"),
+                    label + ": effective textures must contain a 'particle' key: " + modelPath.getFileName());
+            String particleRef = textures.get("particle").getAsString();
+            assertFalse(particleRef.isEmpty(),
+                    label + ": 'particle' texture value must not be empty: " + modelPath.getFileName());
+            assertEquals("syscore_power:block/" + fid + "_still", particleRef,
+                    label + ": 'particle' must reference syscore_power:block/" + fid + "_still");
+
+            // (d) The referenced PNG exists on disk and is a readable 16x16 image.
+            Path pngPath = Path.of(ASSETS, "textures", "block", fid + "_still.png");
+            assertTrue(Files.exists(pngPath),
+                    label + ": particle texture PNG must exist: " + pngPath);
+            BufferedImage img = ImageIO.read(pngPath.toFile());
+            assertNotNull(img,
+                    label + ": ImageIO.read returned null for: " + pngPath);
+            assertEquals(16, img.getWidth(),
+                    label + ": particle texture width must be 16: " + pngPath);
+            assertEquals(16, img.getHeight(),
+                    label + ": particle texture height must be 16: " + pngPath);
+        }
+    }
 }
