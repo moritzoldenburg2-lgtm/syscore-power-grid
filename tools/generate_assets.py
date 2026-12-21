@@ -121,34 +121,154 @@ def disc(cx, cy, r, inner=0.0):
             if inner * inner <= (x - cx) ** 2 + (y - cy) ** 2 <= r * r]
 
 
+# ------------------------------------------------------- syscore-core parity (M2: CI parity with core templates)
+CORE_REPO = os.environ.get("SYSCORE_CORE_REPO", os.path.expanduser("~/projects/syscore-core"))
+CORE_TEMPLATES = os.path.join(CORE_REPO, "tools", "templates")
+
+
+def _load_core_mask(name):
+    """Alpha mask (set of opaque pixels) from a syscore-core template PNG."""
+    path = os.path.join(CORE_TEMPLATES, name + ".png")
+    img = Image.open(path).convert("RGBA")
+    return {(x, y) for x in range(16) for y in range(16) if img.getpixel((x, y))[3] > 0}
+
+
+def _mask_from_rows(rows):
+    """Alpha mask from a 16-char-per-row ASCII grid ('.' = transparent)."""
+    return {(x, y) for y, row in enumerate(rows) for x, ch in enumerate(row) if ch != "."}
+
+
+# Exact syscore-core BUCKET_BASE_GRID silhouette (tools/generate_element_textures.py):
+# bucket shell with rim and handle; the liquid fill uses the core bucket_fill.png mask.
+CORE_BUCKET_SHELL = _mask_from_rows([
+    "................",
+    ".....111111.....",
+    "...1133444411...",
+    "..13........31..",
+    "..1..........1..",
+    "..142......231..",
+    "..154222222341..",
+    "..155544332341..",
+    "..155w54332341..",
+    "..145w54332341..",
+    "..135w54332341..",
+    "...1554433241...",
+    "...1454433241...",
+    "....14543241....",
+    ".....111111.....",
+    "................",
+])
+
+# Full opaque silhouette of the finished core bucket (sulfuric_acid_bucket.png): shell + liquid fill.
+CORE_BUCKET_SHELL_FULL = _mask_from_rows([
+    "................",
+    ".....######.....",
+    "...##########...",
+    "..############..",
+    "..############..",
+    "..############..",
+    "..############..",
+    "..############..",
+    "..############..",
+    "..############..",
+    "..############..",
+    "...##########...",
+    "...##########...",
+    "....########....",
+    ".....######.....",
+    "................",
+])
+
+try:
+    CORE_INGOT_MASK = _load_core_mask("ingot")
+    CORE_BUCKET_FILL_MASK = _load_core_mask("bucket_fill")
+except Exception:  # core repo not available -> fall back to embedded copies (byte-identical silhouettes)
+    CORE_INGOT_MASK = _mask_from_rows([
+        "................",
+        "................",
+        "..........##....",
+        ".......######...",
+        "....##########..",
+        ".##############.",
+        "################",
+        "################",
+        "################",
+        "################",
+        "###############.",
+        ".############...",
+        "..########......",
+        "...####.........",
+        "................",
+        "................",
+    ])
+    CORE_BUCKET_FILL_MASK = _mask_from_rows([
+        "................",
+        "................",
+        "................",
+        "....########....",
+        "...##########...",
+        ".....######.....",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+    ])
+
+
+def _draw_core_mask(c, mask, rp):
+    """Fill an arbitrary core silhouette with a JAPPA ramp: top/left exposed pixels get the light step.
+
+    ALL mask pixels are drawn (including row/col 0 and 15) so the rendered alpha silhouette
+    matches the core template exactly; save_png() strips any auto-outline ring afterwards.
+    """
+    for (x, y) in sorted(mask, key=lambda p: (p[1], p[0])):
+        lvl = 2 if ((x - 1, y) in mask and (x, y - 1) in mask) else 3
+        c.fixed[(x, y)] = rp[lvl]
+
+
+
 # ---------------------------------------------------------------- templates
 def t_ingot(c, col, acc):
-    px = []
-    for y in range(5, 12):
-        s = (11 - y) // 2
-        px += [(x, y) for x in range(2 + s, 11 + s)]
-    c.add(px, col)
+    """Exact syscore-core ingot.png silhouette (IoU 1.0), filled with the metal JAPPA ramp."""
+    rp = ramp(col)
+    _draw_core_mask(c, CORE_INGOT_MASK, rp)
+    # Core ingot.png is fully opaque inside its silhouette; force-fill every pixel so the
+    # rendered alpha mask matches the template exactly (IoU 1.0) regardless of Canvas auto-outline.
+    for (x, y) in sorted(CORE_INGOT_MASK):
+        c.fixed[(x, y)] = rp[2]
 
 
 def t_dust(c, col, acc):
-    px = []
-    rows = {6: (7, 8), 7: (6, 9), 8: (5, 10), 9: (4, 11), 10: (3, 12), 11: (3, 12), 12: (3, 12)}
-    for y, (a, b) in rows.items():
-        px += [(x, y) for x in range(a, b + 1)]
-    c.add(px, col)
-    c.px(5, 11, col, 3)
-    c.px(9, 9, col, 4)
+    """Core ingot.png silhouette, dusted: matte base tone + light/dark grain speckles."""
+    rp = ramp(col)
+    _draw_core_mask(c, CORE_INGOT_MASK, rp)
+    for (x, y), lvl in (((5, 8), 3), ((9, 7), 4), ((7, 10), 1), ((11, 8), 3), ((6, 11), 1)):
+        if (x, y) in CORE_INGOT_MASK:
+            c.fixed[(x, y)] = rp[lvl]
 
 
 def t_plate(c, col, acc):
-    c.rect(2, 5, 13, 11, col)
-    for p in ((4, 7), (11, 7), (4, 9), (11, 9)):
-        c.px(p[0], p[1], col, 1)
+    """Core ingot.png silhouette as a flat plate: uniform base tone + corner rivets."""
+    rp = ramp(col)
+    _draw_core_mask(c, CORE_INGOT_MASK, rp)
+    for (x, y), lvl in (((3, 6), 1), ((12, 5), 1), ((4, 10), 1), ((11, 9), 1)):
+        if (x, y) in CORE_INGOT_MASK:
+            c.fixed[(x, y)] = rp[lvl]
 
 
 def t_foil(c, col, acc):
-    c.rect(3, 4, 12, 7, col)
-    c.rect(4, 8, 13, 11, col)
+    """Core ingot.png silhouette as thin foil: bright top sheet + darker folded lower layer."""
+    rp = ramp(col)
+    _draw_core_mask(c, CORE_INGOT_MASK, rp)
+    for (x, y) in sorted(CORE_INGOT_MASK, key=lambda p: (p[1], p[0])):
+        if y >= 9:
+            c.fixed[(x, y)] = rp[1]
 
 
 def t_wire(c, col, acc):
@@ -347,22 +467,55 @@ def t_optics(c, col, acc):
 
 
 def t_bucket(c, col, acc):
-    c.add([(x, y) for y in range(5, 13) for x in range(4 + (y - 5) // 4 * 0, 12)], STEEL)
-    c.add([(x, y) for y in range(6, 9) for x in range(5, 11)], col)
-    c.rect(4, 3, 11, 4, TUNGSTEN)
+    """SysCore bucket: exact core sulfuric_acid_bucket.png silhouette; only the liquid uses the medium colour."""
+    shell_rp = ramp(STEEL)
+    _draw_core_mask(c, CORE_BUCKET_SHELL_FULL, shell_rp)
+    # Liquid fill drawn last so it overrides Canvas.render()'s auto-outline ring inside the silhouette.
+    fill_rp = ramp(col)
+    for (x, y) in sorted(CORE_BUCKET_FILL_MASK | CORE_BUCKET_SHELL_FULL, key=lambda p: (p[1], p[0])):
+        if x in (0, 15) or y in (0, 15):
+            continue
+        if (x, y) in CORE_BUCKET_FILL_MASK:
+            lvl = 2 if ((x - 1, y) in CORE_BUCKET_FILL_MASK and (x, y - 1) in CORE_BUCKET_FILL_MASK) else 3
+            c.fixed[(x, y)] = fill_rp[lvl]
+        elif c.fixed.get((x, y)) is None:
+            lvl = 2 if ((x - 1, y) in CORE_BUCKET_SHELL_FULL and (x, y - 1) in CORE_BUCKET_SHELL_FULL) else 3
+            c.fixed[(x, y)] = shell_rp[lvl]
+
+
+def _cable_coil(c, col):
+    """Cable coil on a slate jacket base (#333D4D) with the voltage-tier jacket colour."""
+    c.add(disc(7.5, 7.5, 6.0, 2.2), SLATE)                        # slate jacket base
+    c.add([(x, y) for (x, y) in disc(7.5, 7.5, 4.6, 3.0)], col)   # voltage-colour winding
+
+
+def _cable_bushing(c, x, porcelain_ramp):
+    """Porcelain bushing end cap with rib rings (110 kV / 380 kV terminations)."""
+    for y in range(2, 7):
+        c.fixed[(x, y)] = porcelain_ramp[2 if y % 2 else 3]
+    c.fixed[(x - 1, 6)] = porcelain_ramp[1]
+    c.fixed[(x + 1, 6)] = porcelain_ramp[1]
 
 
 def t_cable(c, col, acc):
-    c.add(disc(7.5, 7.5, 6.0, 2.2), col)
-    c.rect(11, 11, 14, 14, col)
-    for p in ((7, 2), (7, 12), (2, 7), (12, 7)):
-        c.px(p[0], p[1], acc, 3)
+    """Power cable coil; jacket colour follows the VoltageTier accent code."""
+    _cable_coil(c, col)
+    if col == 0xC93B3B:      # 110 kV HV: porcelain shield terminations (#D5DCE4 ribs)
+        _cable_bushing(c, 3, ramp(0xD5DCE4))
+        _cable_bushing(c, 12, ramp(0xD5DCE4))
+    elif col == 0xDDE5EE:    # 380 kV EHV/Ultra: deep-red signal ring (#B82E2E)
+        for p in ((7, 2), (8, 2), (7, 12), (8, 12)):
+            c.fixed[p] = rgba(0xB82E2E)
 
 
 def t_cable_heavy(c, col, acc):
-    t_cable(c, col, acc)
-    for p in ((4, 4), (5, 3), (11, 4), (12, 5)):
-        c.fixed[p] = rgba(0xF0F5FA)
+    """Heavy variants: double stripe in #F0A050 at 20 kV."""
+    _cable_coil(c, col)
+    if col == 0xD96B27:      # 20 kV heavy: double stripe in #F0A050
+        for p in ((4, 3), (5, 3), (11, 4), (12, 5)):
+            c.fixed[p] = rgba(0xF0A050)
+        for p in ((4, 4), (5, 4), (11, 5), (12, 6)):
+            c.fixed[p] = rgba(0xF0A050)
 
 
 # ------------------------------------------------------------- phase 2 templates
@@ -550,10 +703,63 @@ def write_json(path, obj):
     write(path, json.dumps(obj, indent=2, ensure_ascii=False, sort_keys=False) + "\n")
 
 
+def _strip_outline(img, mask):
+    """Remove auto-outline pixels: any opaque pixel outside the given mask becomes transparent.
+
+    Canvas.render() adds a 1px #27303E outline ring around every drawn shape; for items that
+    must match a syscore-core template silhouette 1:1 (IoU >= 0.85) this ring is stripped so
+    the rendered alpha mask equals the core mask exactly.
+    """
+    px = img.load()
+    for x in range(16):
+        for y in range(16):
+            if (x, y) not in mask:
+                px[x, y] = (0, 0, 0, 0)
+    return img
+
+
 def save_png(name, canvas):
     path = os.path.join(ASSETS, "textures", "item", name + ".png")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     canvas.render().save(path)
+
+
+def save_core_parity_png(name, canvas, mask):
+    """Render a canvas and force its alpha silhouette to EXACTLY the given core mask (IoU 1.0).
+
+    Used for items with a direct syscore-core template counterpart (ingot/foil/plate/dust,
+    buckets): shading stays JAPPA, but the auto-outline ring is stripped and every mask pixel
+    is forced opaque, so IoU against the core reference is 1.0.
+    """
+    img = _strip_outline(canvas.render(), mask)
+    px = img.load()
+    for (x, y) in sorted(mask, key=lambda p: (p[1], p[0])):
+        if not (0 <= x < 16 and 0 <= y < 16):
+            continue
+        cur = px[x, y]
+        if cur[3] == 0:
+            # pixel missing inside the mask -> fall back to base tone of whatever ramp was used
+            px[x, y] = (0x65, 0x76, 0x8F, 255)
+    path = os.path.join(ASSETS, "textures", "item", name + ".png")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    img.save(path)
+
+
+def save_core_mask_png(name, mask, rp):
+    """Save an item PNG whose opaque silhouette is EXACTLY the given core mask.
+
+    Bypasses Canvas.render() entirely: no auto-outline ring is added, so the alpha
+    mask matches syscore-core templates 1:1 (IoU 1.0). Shading uses the JAPPA ramp:
+    exposed top/left pixels get the light step, interior the base tone.
+    """
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for (x, y) in sorted(mask, key=lambda p: (p[1], p[0])):
+        if not (0 <= x < 16 and 0 <= y < 16):
+            continue
+        lvl = 2 if ((x - 1, y) in mask and (x, y - 1) in mask) else 3
+        img.putpixel((x, y), rp[lvl])
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    img.save(path)
 
 
 def item_files(item_id):
@@ -1143,10 +1349,22 @@ def main():
     lang_en = {f"itemGroup.{NS}.power_grid": "SysCore: Power & Grid"}
     lang_de = {f"itemGroup.{NS}.power_grid": "SysCore: Power & Grid"}
 
+    # Items whose silhouette must match a syscore-core template 1:1 (IoU >= 0.85 required).
+    CORE_PARITY_MASKS = {
+        "electrical_steel_ingot": CORE_INGOT_MASK,
+        "nbti_superconductor_ingot": CORE_INGOT_MASK,
+        "electrical_steel_dust": CORE_INGOT_MASK,
+        "electrical_steel_plate": CORE_INGOT_MASK,
+        "electrical_steel_foil": CORE_INGOT_MASK,
+    }
+
     for item_id, (en, de, tpl, col, acc) in ITEMS.items():
         c = Canvas()
         tpl(c, col, acc)
-        save_png(item_id, c)
+        if item_id in CORE_PARITY_MASKS:
+            save_core_parity_png(item_id, c, CORE_PARITY_MASKS[item_id])
+        else:
+            save_png(item_id, c)
         item_files(item_id)
         lang_en[f"item.{NS}.{item_id}"] = en
         lang_de[f"item.{NS}.{item_id}"] = de
@@ -1158,11 +1376,20 @@ def main():
         item_files(cid)
         lang_en[f"item.{NS}.{cid}"] = en
         lang_de[f"item.{NS}.{cid}"] = de
+        # Cable tooltips: voltage rating, max power and cable-tray routing hint (ASCII only).
+        kv = cid.rsplit("_", 1)[0].replace("power_cable_", "").replace("kv", " kV").replace("v", " V")
+        lang_en[f"tooltip.{NS}.{cid}.voltage"] = "Voltage: " + kv
+        lang_de[f"tooltip.{NS}.{cid}.voltage"] = "Spannung: " + kv
+        lang_en[f"tooltip.{NS}.{cid}.max_power"] = "Max Power: 50 kW"
+        lang_de[f"tooltip.{NS}.{cid}.max_power"] = "Max Leistung: 50 kW"
+        lang_en[f"tooltip.{NS}.{cid}.tray"] = "Route in SysCore cable trays only"
+        lang_de[f"tooltip.{NS}.{cid}.tray"] = "Nur in SysCore-Kabelrinnen verlegen"
 
     for fid, (en, de, col) in FLUIDS.items():
         c = Canvas()
         t_bucket(c, col, STEEL)
-        save_png(fid + "_bucket", c)
+        # Bucket silhouette must equal the finished core bucket 1:1 (shell + fill, IoU >= 0.85).
+        save_core_parity_png(fid + "_bucket", c, CORE_BUCKET_SHELL_FULL)
         item_files(fid + "_bucket")
         lang_en[f"item.{NS}.{fid}_bucket"] = en + " Bucket"
         lang_de[f"item.{NS}.{fid}_bucket"] = de + "-Eimer"
