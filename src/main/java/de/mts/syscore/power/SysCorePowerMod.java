@@ -37,6 +37,11 @@ public final class SysCorePowerMod {
         // RegisterCapabilitiesEvent ist ein MOD-Bus-Event (nicht NeoForge.EVENT_BUS!)
         modEventBus.addListener(PowerCabinetCapabilities::onRegisterCapabilities);
         modEventBus.addListener(PowerSwitchboardNetwork::register);
+
+        // Game bus: clear the static E-Stop circuit registry on server stop so no
+        // stale Level references leak across world unload/reload.
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppingEvent event) ->
+                de.mts.syscore.power.platform.cabinet.PowerEStopBridge.clearAll());
     }
 
     private void onCommonSetup(FMLCommonSetupEvent event) {

@@ -78,20 +78,33 @@ public class EStopPillarBlock extends Block implements net.neoforged.neoforge.co
         if (level.isClientSide()) {
             return net.minecraft.world.InteractionResult.SUCCESS;
         }
-        // Shift-click with an item in hand: couple the pillar with the switchboard in
-        // front of the pillar (facing direction).
-        if (player.isShiftKeyDown() && !stack.isEmpty()) {
-            net.minecraft.core.BlockPos cabinetPos = pos.relative(state.getValue(FACING));
-            if (level.getBlockState(cabinetPos).getBlock() instanceof SwitchboardBlock) {
-                PowerEStopBridge.couple(level, pos, cabinetPos);
-                player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
-                        "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".estop.coupled"));
-                return net.minecraft.world.InteractionResult.SUCCESS_SERVER;
+        // Empty hand: NEVER consume here — always fall through to useWithoutItem so a
+        // latched pillar can really be reset by right-clicking with an empty hand.
+        if (stack.isEmpty()) {
+            return net.minecraft.world.InteractionResult.TRY_WITH_EMPTY_HAND;
+        }
+        // Shift-click with an item in hand: couple the pillar with the switchboard
+        // BEHIND the pillar (the facing direction points away from the player, so the
+        // cabinet sits at pos.relative(FACING.getOpposite())) or any directly adjacent
+        // switchboard. Never FAIL here — fall through to useWithoutItem otherwise.
+        if (player.isShiftKeyDown()) {
+            net.minecraft.core.BlockPos behind = pos.relative(state.getValue(FACING).getOpposite());
+            for (net.minecraft.core.BlockPos candidate : new net.minecraft.core.BlockPos[]{
+                    behind, pos.relative(Direction.NORTH), pos.relative(Direction.SOUTH),
+                    pos.relative(Direction.EAST), pos.relative(Direction.WEST)}) {
+                if (level.getBlockState(candidate).getBlock() instanceof SwitchboardBlock) {
+                    PowerEStopBridge.couple(level, pos, candidate);
+                    player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                            "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".estop.coupled"));
+                    return net.minecraft.world.InteractionResult.SUCCESS_SERVER;
+                }
             }
-            return net.minecraft.world.InteractionResult.FAIL;
+            // No cabinet found: do not consume, let useWithoutItem decide.
+            return net.minecraft.world.InteractionResult.TRY_WITH_EMPTY_HAND;
         }
         if (state.getValue(ESTOP_PRESSED)) {
-            // Latched: hand the interaction to useWithoutItem (shift + empty hand resets).
+            // Latched and no coupling item handled above: hand the interaction to
+            // useWithoutItem (shift + empty hand resets). NEVER FAIL here.
             return net.minecraft.world.InteractionResult.TRY_WITH_EMPTY_HAND;
         }
         level.setBlock(pos, state.setValue(ESTOP_PRESSED, true), Block.UPDATE_ALL);

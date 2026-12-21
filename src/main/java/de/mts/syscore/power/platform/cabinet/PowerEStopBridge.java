@@ -25,6 +25,11 @@ public final class PowerEStopBridge {
         return CIRCUITS.computeIfAbsent(level, l -> new EStopCircuit());
     }
 
+    /** Clears all per-level circuits (called on ServerStoppingEvent; no stale Level refs). */
+    public static void clearAll() {
+        CIRCUITS.clear();
+    }
+
     /** Couples a switchboard position into the zone of the pillar at {@code pillarPos}. */
     public static void couple(Level level, BlockPos pillarPos, BlockPos switchPos) {
         NodePos pillar = toNode(pillarPos);

@@ -49,6 +49,10 @@ class FrequencyProviderFallbackTest {
         };
     }
 
+    /** Dimension key used by all tests in this class. */
+    private static final net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> DIM =
+            net.minecraft.world.level.Level.OVERWORLD;
+
     @Test
     void runtimeInstantiationWithoutBootstrap() {
         // PowerProtectionRuntime can be instantiated directly without NeoForge bootstrap.
@@ -56,12 +60,12 @@ class FrequencyProviderFallbackTest {
         PowerProtectionRuntime runtime = new PowerProtectionRuntime(scheduler);
 
         assertNotNull(runtime);
-        assertNotNull(runtime.solver());
+        assertNotNull(runtime.solverOf(DIM));
     }
 
     @Test
     void nullProviderFallsBackToNominal() {
-        // With no frequency provider set, tick() uses the nominal fallback (50.0 Hz).
+        // With no frequency provider set, tickDimension() uses the nominal fallback (50.0 Hz).
         EventScheduler<Object> scheduler = new EventScheduler<>();
         PowerProtectionRuntime runtime = new PowerProtectionRuntime(scheduler);
 
@@ -71,12 +75,12 @@ class FrequencyProviderFallbackTest {
         CabinetBayState bay = new CabinetBayState(1);
         bay.setWattTripLimit(50_000L);
         bay.setUflsPriority(UflsPriority.P4);
-        runtime.solver().breakerMiddleware().monitor(
+        runtime.solverOf(DIM).breakerMiddleware().monitor(
                 new BreakerMiddleware.MonitoredBay(nodePos, bay, 100_000L));
-        runtime.solver().uflsController().register(
+        runtime.solverOf(DIM).uflsController().register(
                 new UflsController.UflsBay(nodePos, bay));
 
-        runtime.tick(0L, List.of());
+        runtime.tickDimension(DIM, 0L, List.of());
 
         // At nominal 50.0 Hz, no shedding.
         assertEquals(BreakerPosition.OPEN, bay.breakerPosition(), "Bay must remain open at nominal frequency");
@@ -94,12 +98,12 @@ class FrequencyProviderFallbackTest {
         CabinetBayState bay = new CabinetBayState(1);
         bay.setWattTripLimit(50_000L);
         bay.setUflsPriority(UflsPriority.P4);
-        runtime.solver().breakerMiddleware().monitor(
+        runtime.solverOf(DIM).breakerMiddleware().monitor(
                 new BreakerMiddleware.MonitoredBay(nodePos, bay, 100_000L));
-        runtime.solver().uflsController().register(
+        runtime.solverOf(DIM).uflsController().register(
                 new UflsController.UflsBay(nodePos, bay));
 
-        runtime.tick(0L, List.of());
+        runtime.tickDimension(DIM, 0L, List.of());
 
         // At 47.5 Hz, UFLS must shed the bay.
         assertEquals(BreakerPosition.TRIPPED, bay.breakerPosition(), "Bay must be tripped at 47.5 Hz");
@@ -117,12 +121,12 @@ class FrequencyProviderFallbackTest {
         CabinetBayState bay = new CabinetBayState(1);
         bay.setWattTripLimit(50_000L);
         bay.setUflsPriority(UflsPriority.P4);
-        runtime.solver().breakerMiddleware().monitor(
+        runtime.solverOf(DIM).breakerMiddleware().monitor(
                 new BreakerMiddleware.MonitoredBay(nodePos, bay, 100_000L));
-        runtime.solver().uflsController().register(
+        runtime.solverOf(DIM).uflsController().register(
                 new UflsController.UflsBay(nodePos, bay));
 
-        runtime.tick(0L, List.of());
+        runtime.tickDimension(DIM, 0L, List.of());
 
         // At 50.0 Hz, no shedding.
         assertEquals(BreakerPosition.OPEN, bay.breakerPosition(), "Bay must remain open at 50.0 Hz");
@@ -141,17 +145,17 @@ class FrequencyProviderFallbackTest {
         CabinetBayState bay = new CabinetBayState(1);
         bay.setWattTripLimit(50_000L);
         bay.setUflsPriority(UflsPriority.P4);
-        runtime.solver().breakerMiddleware().monitor(
+        runtime.solverOf(DIM).breakerMiddleware().monitor(
                 new BreakerMiddleware.MonitoredBay(nodePos, bay, 100_000L));
-        runtime.solver().uflsController().register(
+        runtime.solverOf(DIM).uflsController().register(
                 new UflsController.UflsBay(nodePos, bay));
 
-        runtime.tick(0L, List.of());
+        runtime.tickDimension(DIM, 0L, List.of());
         assertEquals(BreakerPosition.OPEN, bay.breakerPosition(), "First tick at 50.0 Hz: no shedding");
 
         // Switch provider to 47.5 Hz.
         runtime.setFrequencyProvider(fixedProvider(47.5));
-        runtime.tick(1L, List.of());
+        runtime.tickDimension(DIM, 1L, List.of());
 
         assertEquals(BreakerPosition.TRIPPED, bay.breakerPosition(), "Second tick at 47.5 Hz: bay tripped");
         assertEquals(PowerGridLockouts.UFLS_SHED, bay.lockoutReason());
@@ -162,7 +166,7 @@ class FrequencyProviderFallbackTest {
         EventScheduler<Object> scheduler = new EventScheduler<>();
         PowerProtectionRuntime runtime = new PowerProtectionRuntime(scheduler);
 
-        assertSame(runtime.solver(), runtime.solver(), "solver() must return the same instance");
+        assertSame(runtime.solverOf(DIM), runtime.solverOf(DIM), "solverOf(dim) must return the same instance");
     }
 
     @Test
@@ -170,18 +174,18 @@ class FrequencyProviderFallbackTest {
         EventScheduler<Object> scheduler = new EventScheduler<>();
         PowerProtectionRuntime runtime = new PowerProtectionRuntime(scheduler);
 
-        // Set provider and verify it affects tick() behavior.
+        // Set provider and verify it affects tick behavior.
         runtime.setFrequencyProvider(fixedProvider(47.5));
         long nodePos = 1L;
         CabinetBayState bay = new CabinetBayState(1);
         bay.setWattTripLimit(50_000L);
         bay.setUflsPriority(UflsPriority.P4);
-        runtime.solver().breakerMiddleware().monitor(
+        runtime.solverOf(DIM).breakerMiddleware().monitor(
                 new BreakerMiddleware.MonitoredBay(nodePos, bay, 100_000L));
-        runtime.solver().uflsController().register(
+        runtime.solverOf(DIM).uflsController().register(
                 new UflsController.UflsBay(nodePos, bay));
 
-        runtime.tick(0L, List.of());
+        runtime.tickDimension(DIM, 0L, List.of());
         assertEquals(BreakerPosition.TRIPPED, bay.breakerPosition(), "Provider 47.5 Hz must trigger shedding");
     }
 }

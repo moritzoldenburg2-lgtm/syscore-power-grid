@@ -125,11 +125,20 @@ public final class PowerSwitchboardNetwork {
                 }
                 case TOGGLE_LOTO -> be.setLotoLocked(!be.isLotoLocked(), player.getUUID());
                 case REMOVE_MODULE -> {
-                    // Remove module from slot (value = slot index)
+                    // Remove module from slot (value = slot index) and return the
+                    // matching clamp item to the player — no item loss on removal.
                     int slotIndex = payload.value();
                     List<TerminalModuleKind> mods = be.installedModules();
                     if (slotIndex >= 0 && slotIndex < mods.size()) {
-                        be.removeModule(mods.get(slotIndex));
+                        TerminalModuleKind removedKind = mods.get(slotIndex);
+                        if (be.removeModule(removedKind)) {
+                            net.minecraft.world.item.Item clampItem =
+                                    de.mts.syscore.power.registry.PowerItems.CLAMP_ITEMS.get(removedKind);
+                            if (clampItem != null) {
+                                net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(clampItem);
+                                player.getInventory().placeItemBackInInventory(stack);
+                            }
+                        }
                     }
                 }
                 case SET_DOOR -> { /* door toggling is tool-driven; no-op here */ }
