@@ -1509,6 +1509,32 @@ def main():
     lang_en[f"block.{NS}.switchboard.hv_shock"] = "Electric shock! Use insulated tools on live HV cells."
     lang_de[f"block.{NS}.switchboard.hv_shock"] = "Elektrischer Schlag! Nutze isoliertes Werkzeug an spannungsführenden HS-Zellen."
 
+    # ---- phase 2: clamp install feedback keys (SwitchboardBlock.useItemOn / InstallResult)
+    lang_en[f"block.{NS}.switchboard.module_installed"] = "Module installed: %s (%d/%d)"
+    lang_de[f"block.{NS}.switchboard.module_installed"] = "Klemme installiert: %s (%d/%d)"
+    lang_en[f"block.{NS}.switchboard.module_full"] = "Switchboard full (%d/4) - remove a module first"
+    lang_de[f"block.{NS}.switchboard.module_full"] = "Schaltschrank voll (%d/4) - zuerst ein Modul entfernen"
+    lang_en[f"block.{NS}.switchboard.module_wrong_class"] = "Wrong cabinet class: this module does not fit this switchboard"
+    lang_de[f"block.{NS}.switchboard.module_wrong_class"] = "Falsche Schrankklasse: dieses Modul passt nicht in diesen Schaltschrank"
+    lang_en[f"block.{NS}.switchboard.module_wrong_voltage"] = "Wrong voltage tier: this module is restricted to 230 V / 48 V systems"
+    lang_de[f"block.{NS}.switchboard.module_wrong_voltage"] = "Falsche Spannungsebene: dieses Modul ist nur fuer 230-V-/48-V-Systeme"
+
+    # ---- phase 2: HMI keys used by SwitchboardScreen (M4)
+    lang_en[f"hmi.{NS}.switchboard.open"] = "OPEN"
+    lang_de[f"hmi.{NS}.switchboard.open"] = "OFFEN"
+    lang_en[f"hmi.{NS}.switchboard.close"] = "CLOSE"
+    lang_de[f"hmi.{NS}.switchboard.close"] = "SCHLIESSEN"
+    lang_en[f"hmi.{NS}.switchboard.reset"] = "RST"
+    lang_de[f"hmi.{NS}.switchboard.reset"] = "RÜCKSETZEN"
+    lang_en[f"hmi.{NS}.switchboard.watt_limit"] = "WATT LIMIT"
+    lang_de[f"hmi.{NS}.switchboard.watt_limit"] = "WATT-GRENZE"
+    lang_en[f"hmi.{NS}.switchboard.apply"] = "APPLY"
+    lang_de[f"hmi.{NS}.switchboard.apply"] = "ÜBERNEHMEN"
+    lang_en[f"hmi.{NS}.switchboard.n1_ok"] = "N-1: OK"
+    lang_de[f"hmi.{NS}.switchboard.n1_ok"] = "N-1: OK"
+    lang_en[f"hmi.{NS}.switchboard.n1_radial"] = "N-1: RADIAL"
+    lang_de[f"hmi.{NS}.switchboard.n1_radial"] = "N-1: STRANG"
+
     # ---- phase 2: static translation keys used by SwitchboardBlock / ClampItem
     lang_en[f"item.{NS}.clamp.compatible"] = "Fits: %s"
     lang_de[f"item.{NS}.clamp.compatible"] = "Passt auf: %s"
