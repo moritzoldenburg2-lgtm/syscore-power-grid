@@ -1,0 +1,73 @@
+{
+  "textures": {},
+  "elements": [
+    {
+      "from": [
+        5,
+        0,
+        5
+      ],
+      "to": [
+        11,
+        16,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/e_stop_pillar_pressed"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/e_stop_pillar_pressed"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/e_stop_pillar_pressed"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/e_stop_pillar_pressed"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/e_stop_pillar_pressed"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/e_stop_pillar_pressed"
+        }
+      }
+    }
+  ]
+}

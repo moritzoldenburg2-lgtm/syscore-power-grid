@@ -1,6 +1,76 @@
 {
-  "parent": "syscore_power:block/e_stop_pillar",
+  "parent": "minecraft:block/block",
   "textures": {
-    "all": "syscore_power:block/e_stop_pillar"
-  }
+    "particle": "syscore_power:block/e_stop_pillar_closed"
+  },
+  "elements": [
+    {
+      "from": [
+        5,
+        0,
+        5
+      ],
+      "to": [
+        11,
+        16,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/e_stop_pillar_closed"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/e_stop_pillar_closed"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/e_stop_pillar_closed"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/e_stop_pillar_closed"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/e_stop_pillar_closed"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/e_stop_pillar_closed"
+        }
+      }
+    }
+  ]
 }

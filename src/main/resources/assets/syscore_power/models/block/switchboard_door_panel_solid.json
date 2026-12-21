@@ -1,0 +1,73 @@
+{
+  "textures": {},
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        14
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/switchboard_door_panel_solid"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/switchboard_door_panel_solid"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/switchboard_door_panel_solid"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/switchboard_door_panel_solid"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/switchboard_door_panel_solid"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/switchboard_door_panel_solid"
+        }
+      }
+    }
+  ]
+}

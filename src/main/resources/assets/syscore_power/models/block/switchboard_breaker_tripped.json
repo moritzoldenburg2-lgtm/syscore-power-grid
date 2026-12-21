@@ -1,0 +1,73 @@
+{
+  "textures": {},
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        15
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/switchboard_breaker_tripped"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/switchboard_breaker_tripped"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/switchboard_breaker_tripped"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/switchboard_breaker_tripped"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/switchboard_breaker_tripped"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "syscore_power:block/switchboard_breaker_tripped"
+        }
+      }
+    }
+  ]
+}

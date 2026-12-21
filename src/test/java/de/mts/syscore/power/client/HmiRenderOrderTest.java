@@ -61,22 +61,27 @@ class HmiRenderOrderTest {
     }
 
     @Test
-    void extractRenderStateDrawsChromeBeforeSuper() throws IOException {
-        String source = readSource(BASE_SCREEN);
-        // Strip comments first: explanatory comments legitimately mention both
-        // "drawHmiChrome(" and "super.extractRenderState(" in prose.
-        String body = stripComments(
-                extractMethodBody(source, "public void extractRenderState(GuiGraphicsExtractor"));
+    void chromeIsDrawnExactlyOnceBeforeSuperContentPass() throws IOException {
+        String source = stripComments(readSource(BASE_SCREEN));
 
-        int superIdx = body.indexOf("super.extractRenderState(");
-        int chromeIdx = body.indexOf("drawHmiChrome(");
+        // The chrome (panel background + header) must be drawn EXACTLY ONCE per
+        // frame, in the extractContents(...) override BEFORE super.extractContents(...).
+        // It must NOT be drawn again in extractRenderState(...) — a second call
+        // would double-paint the chrome (the old in-game bug this test guards).
+        String ersBody = extractMethodBody(source, "public void extractRenderState(GuiGraphicsExtractor");
+        assertTrue(!ersBody.contains("drawHmiChrome("),
+                "extractRenderState must NOT draw the HMI chrome: it is drawn exactly once "
+                        + "in extractContents(...) — a second call double-paints the chrome");
 
-        assertTrue(superIdx >= 0,
-                "extractRenderState MUST call super.extractRenderState(...) (root-prompt requirement)");
+        String ecBody = extractMethodBody(source, "public void extractContents(GuiGraphicsExtractor");
+        int chromeIdx = ecBody.indexOf("drawHmiChrome(");
+        int superIdx = ecBody.indexOf("super.extractContents(");
         assertTrue(chromeIdx >= 0,
-                "extractRenderState must draw the HMI chrome in the background pass");
+                "extractContents override must draw the HMI chrome (drawHmiChrome) exactly once");
+        assertTrue(superIdx >= 0,
+                "extractContents override must call super.extractContents(...)");
         assertTrue(chromeIdx < superIdx,
-                "drawHmiChrome(...) must run BEFORE super.extractRenderState(...): super already "
+                "drawHmiChrome(...) must run BEFORE super.extractContents(...): super already "
                         + "renders the registered widgets, so a later panel background would "
                         + "overpaint them (in-game bug: HMI content invisible after resize)");
     }

@@ -362,7 +362,7 @@ def t_cable(c, col, acc):
 def t_cable_heavy(c, col, acc):
     t_cable(c, col, acc)
     for p in ((4, 4), (5, 3), (11, 4), (12, 5)):
-        c.fixed[p] = rgba(0xF0F5FA)[2]
+        c.fixed[p] = rgba(0xF0F5FA)
 
 
 # ------------------------------------------------------------- phase 2 templates
@@ -380,7 +380,7 @@ def t_door(c, col, acc, windowed):
     if windowed:
         c.rect(5, 3, 10, 7, 0xA9D4E6)
         for p in ((6, 4), (7, 5), (8, 6)):
-            c.fixed[p] = rgba(0xE6F3FA)[3]
+            c.fixed[p] = rgba(0xE6F3FA)
     else:
         c.rect(5, 4, 10, 11, col)
     c.px(11, 8, GOLD, 3)
@@ -772,10 +772,10 @@ def _draw_loto(canvas):
         c.fixed[p] = ramp(STEEL)[3]
     # Lock body 3x4 px: yellow top row, red bottom rows.
     for x in range(6, 10):
-        c.fixed[(x, 5)] = rgba(GOLD)[2]          # #E0A82E
-        c.fixed[(x, 6)] = rgba(GOLD)[1]
-        c.fixed[(x, 7)] = rgba(0xE54845)[2]      # #E54845
-        c.fixed[(x, 8)] = rgba(0xE54845)[1]
+        c.fixed[(x, 5)] = rgba(GOLD)          # #E0A82E
+        c.fixed[(x, 6)] = rgba(GOLD)
+        c.fixed[(x, 7)] = rgba(0xE54845)      # #E54845
+        c.fixed[(x, 8)] = rgba(0xE54845)
     # Keyhole.
     c.fixed[(7, 6)] = ramp(SLATE)[0]
     _save_block_png("switchboard_loto_locked", c)
@@ -812,9 +812,9 @@ def _draw_door(canvas, variant, open_, panel_only=False):
         # Safety glass #191F28 with fine diagonal reflection edge.
         for x in range(5, 11):
             for y in range(4, 9):
-                c.fixed[(x, y)] = rgba(0x191F28)[2]
+                c.fixed[(x, y)] = rgba(0x191F28)
         for i in range(4):
-            c.fixed[(6 + i, 7 - i)] = rgba(0xA9D4E6)[3]
+            c.fixed[(6 + i, 7 - i)] = rgba(0xA9D4E6)
     if open_:
         # Door swung open: show the hinge-side edge strip only.
         for y in range(1, 15):
@@ -822,10 +822,10 @@ def _draw_door(canvas, variant, open_, panel_only=False):
             c.fixed[(3, y)] = ramp(STEEL)[3]
     else:
         # Rotary latch handle (gold) + 2x2 px LED light-pipe.
-        c.fixed[(11, 8)] = rgba(GOLD)[2]
-        c.fixed[(11, 9)] = rgba(GOLD)[3]
-        c.fixed[(4, 3)] = rgba(GREEN)[2]
-        c.fixed[(5, 3)] = rgba(GREEN)[3]
+        c.fixed[(11, 8)] = rgba(GOLD)
+        c.fixed[(11, 9)] = rgba(GOLD)
+        c.fixed[(4, 3)] = rgba(GREEN)
+        c.fixed[(5, 3)] = rgba(GREEN)
     _save_block_png(f"switchboard_door_{variant}" + ("_open" if open_ else ""), c)
 
 
@@ -839,11 +839,11 @@ def _draw_hv_door(variant, open_, hinge_left):
     if variant == "windowed":
         for x in range(4, 12):
             for y in range(3, 9):
-                c.fixed[(x, y)] = rgba(0x191F28)[2]
+                c.fixed[(x, y)] = rgba(0x191F28)
         for i in range(5):
-            c.fixed[(5 + i, 7 - i)] = rgba(0xA9D4E6)[3] if 5 + i < 12 and 7 - i >= 3 else rgba(0x191F28)[2]
+            c.fixed[(5 + i, 7 - i)] = rgba(0xA9D4E6) if 5 + i < 12 and 7 - i >= 3 else rgba(0x191F28)
     hx = 1 if hinge_left else 14
-    c.fixed[(hx, 8)] = rgba(GOLD)[2]
+    c.fixed[(hx, 8)] = rgba(GOLD)
     _save_block_png(f"switchboard_door_panel_{variant}" + ("_open" if open_ else ""), c)
 
 
@@ -855,12 +855,12 @@ def _draw_estop(canvas, pressed):
         # Mushroom button pressed down (2px lower)
         c.add(disc(7.5, 7.0, 3.4, 0), 0xC93B3B)
         for p in ((6, 6), (7, 6), (8, 6), (9, 6)):
-            c.fixed[p] = rgba(0xE07070)[2]
+            c.fixed[p] = rgba(0xE07070)
     else:
         # Mushroom button up
         c.add(disc(7.5, 5.0, 3.4, 0), 0xC93B3B)
         for p in ((6, 4), (7, 4), (8, 4), (9, 4)):
-            c.fixed[p] = rgba(0xE07070)[2]
+            c.fixed[p] = rgba(0xE07070)
     c.rect(5, 12, 10, 13, SLATE)
     _save_block_png(f"e_stop_pillar_{'pressed' if pressed else 'closed'}", c)
 
@@ -901,23 +901,25 @@ def _draw_pt_base(bid):
     tier = PT_TIER[bid]
     frame, alloy = TIER_FRAME[tier]
     c = Canvas()
+    # Vorab-Inhalt markieren, damit render() die Outline-Kontur setzt.
+    c.layers.append((set(), ramp(0x333D4D)))
     # Grundkörper: Industrial Slate PANEL_BASE #333D4D (80-85 %).
     for x in range(16):
         for y in range(16):
-            c.fixed[(x, y)] = rgba(0x333D4D)[2]
+            c.fixed[(x, y)] = rgba(0x333D4D)
     # Achse 1: Rahmenlegierung (Außenkante + Eckbeschläge).
     for x in range(16):
-        c.fixed[(x, 0)] = rgba(frame)[3]
-        c.fixed[(x, 15)] = rgba(frame)[1]
+        c.fixed[(x, 0)] = rgba(frame)
+        c.fixed[(x, 15)] = rgba(frame)
     for y in range(16):
-        c.fixed[(0, y)] = rgba(frame)[3]
-        c.fixed[(15, y)] = rgba(frame)[1]
+        c.fixed[(0, y)] = rgba(frame)
+        c.fixed[(15, y)] = rgba(frame)
     for (ex, ey) in ((1, 1), (14, 1), (1, 14), (14, 14)):
-        c.fixed[(ex, ey)] = rgba(alloy)[2]
+        c.fixed[(ex, ey)] = rgba(alloy)
     # Innentürfläche SURFACE_ELEVATED #414D61.
     for x in range(3, 13):
         for y in range(5, 13):
-            c.fixed[(x, y)] = rgba(0x414D61)[2]
+            c.fixed[(x, y)] = rgba(0x414D61)
     # Spannungsbanderole (2px diagonal oben).
     bands = PT_BAND[bid]
     for i, col in enumerate(bands[:2]):
@@ -926,21 +928,21 @@ def _draw_pt_base(bid):
             c.fixed[(x, yy)] = rgba(col)[3 if (x + i) % 2 == 0 else 2]
     # Achse 2: Typenschild 8x3 mit Tier-Strichen #CBD9EB.
     for x in range(4, 12):
-        c.fixed[(x, 6)] = rgba(0x27303E)[2]
+        c.fixed[(x, 6)] = rgba(0x27303E)
     for i in range(tier):
-        c.fixed[(5 + i, 7)] = rgba(0xCBD9EB)[2]
+        c.fixed[(5 + i, 7)] = rgba(0xCBD9EB)
     if bid in PT_HEAVY:
         # Doppelte Unterstreichung + Akzentpunkt.
         for x in range(5, 9):
-            c.fixed[(x, 8)] = rgba(0xCBD9EB)[1]
-        c.fixed[(10, 7)] = rgba(GOLD)[2]
+            c.fixed[(x, 8)] = rgba(0xCBD9EB)
+        c.fixed[(10, 7)] = rgba(GOLD)
     # HV-Warnkante (PT4..PT8): 2px diagonal gestreift #191F28/#E0A82E unten.
     if tier >= 2 and bid in ("switchboard_pt4", "switchboard_pt5",
                              "switchboard_pt6", "switchboard_pt7", "switchboard_pt8"):
         for x in range(1, 15):
             col = 0xE0A82E if (x // 2) % 2 == 0 else 0x191F28
-            c.fixed[(x, 13)] = rgba(col)[2]
-            c.fixed[(x, 14)] = rgba(0x191F28 if col == 0xE0A82E else 0xE0A82E)[2]
+            c.fixed[(x, 13)] = rgba(col)
+            c.fixed[(x, 14)] = rgba(0x191F28 if col == 0xE0A82E else 0xE0A82E)
     _save_block_png(bid + "_base", c)
 
 

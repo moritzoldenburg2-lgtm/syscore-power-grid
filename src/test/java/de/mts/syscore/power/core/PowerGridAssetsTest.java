@@ -134,25 +134,30 @@ class PowerGridAssetsTest {
 
     // ---- blockstate → model mapping ----
 
+    /**
+     * Every blockstate must be a valid vanilla multipart/variants definition whose
+     * model references resolve to real model files. There is intentionally NO
+     * requirement for a same-named models/block/&lt;name&gt;.json: modern
+     * multipart blockstates (switchboard_pt*, switchboard_door, e_stop_pillar)
+     * reference dedicated part models (e.g. switchboard_pt5_base). The actual
+     * model-existence check lives in {@link #everyBlockstateModelReferenceExists}.
+     */
     @Test
-    void everyBlockstateHasModel() throws IOException {
+    void everyBlockstateHasValidStructure() throws IOException {
         Path blockstatesDir = Path.of(ASSETS, "blockstates");
         assertTrue(Files.exists(blockstatesDir), "blockstates/ directory must exist");
-
-        Set<String> modelNames = new HashSet<>();
-        try (Stream<Path> modelStream = Files.walk(Path.of(ASSETS, "models", "block"))) {
-            modelStream.filter(p -> p.toString().endsWith(".json"))
-                    .forEach(p -> modelNames.add(
-                            p.getFileName().toString().replace(".json", "")));
-        }
 
         try (Stream<Path> bsStream = Files.list(blockstatesDir)) {
             bsStream.filter(p -> p.toString().endsWith(".json"))
                     .forEach(bs -> {
-                        String bsName = bs.getFileName().toString().replace(".json", "");
-                        // modelNames enthaelt nur Dateinamen (ohne 'block/'-Praefix) -> direkt vergleichen.
-                        assertTrue(modelNames.contains(bsName),
-                                "blockstate '" + bsName + ".json' has no matching model 'block/" + bsName + ".json'");
+                        String name = bs.getFileName().toString();
+                        try {
+                            JsonObject root = JsonParser.parseString(Files.readString(bs)).getAsJsonObject();
+                            assertTrue(root.has("multipart") || root.has("variants"),
+                                    "blockstate '" + name + "' must define 'multipart' or 'variants'");
+                        } catch (Exception e) {
+                            fail("blockstate '" + name + "' is not valid JSON: " + e.getMessage());
+                        }
                     });
         }
     }

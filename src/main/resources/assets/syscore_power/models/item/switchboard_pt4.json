@@ -1,6 +1,6 @@
 {
-  "parent": "syscore_power:block/switchboard_pt4",
+  "parent": "syscore_power:block/switchboard_pt4_base",
   "textures": {
-    "all": "syscore_power:block/switchboard_pt4"
+    "particle": "syscore_power:block/switchboard_pt4_base"
   }
 }
