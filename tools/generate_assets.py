@@ -724,6 +724,58 @@ def save_png(name, canvas):
     canvas.render().save(path)
 
 
+def _jappa_shade(base_rgb, factor):
+    """JAPPA shading: darken towards cool slate (never pure black), lighten towards white."""
+    r, g, b = base_rgb
+    if factor < 1.0:
+        # shadow: scale down but shift slightly cooler (blue channel kept higher)
+        return (max(0, int(r * factor)), max(0, int(g * factor)), min(255, int(b * factor + 8)))
+    f = min(factor, 1.6)
+    return (min(255, int(r * f)), min(255, int(g * f)), min(255, int(b * f)))
+
+
+def save_fluid_png(name, base_rgb):
+    """Render a 16x16 fluid still texture: full-alpha liquid surface with soft JAPPA waves.
+
+    Used as the 'particle' texture of the fluid block models (LiquidBlock renders via this
+    particle texture; without real geometry/textures the block shows missing-texture lila-schwarz).
+    """
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    px = img.load()
+    for y in range(16):
+        for x in range(16):
+            # soft horizontal wave bands (2-3px coherent structure, max ~18% contrast)
+            wave = 1.0 + 0.09 * ((x + y * 3) % 7 - 3) / 3.0
+            if (x * 5 + y * 2) % 11 == 0:
+                wave *= 0.94  # subtle speckle, coherent with neighbours
+            r, g, b = _jappa_shade(base_rgb, wave)
+            px[x, y] = (r, g, b, 255)
+    path = os.path.join(ASSETS, "textures", "block", name + ".png")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    img.save(path)
+
+
+def fluid_block_model(fid):
+    """Fluid particle model: real 'elements' cube (fluid-particle exception) whose faces use the
+    #particle variable only, plus a non-blank 'particle' texture key. This renders correctly for
+    LiquidBlock and satisfies REQ-02/REQ-03/REQ-04 (no direct syscore_power:block/... face paths)."""
+    return {
+        "textures": {"particle": f"{NS}:block/{fid}_still"},
+        "elements": [{
+            "from": [0, 0, 0],
+            "to": [16, 16, 16],
+            "faces": {
+                "north": {"uv": [0, 0, 16, 16], "texture": "#particle"},
+                "east": {"uv": [0, 0, 16, 16], "texture": "#particle"},
+                "south": {"uv": [0, 0, 16, 16], "texture": "#particle"},
+                "west": {"uv": [0, 0, 16, 16], "texture": "#particle"},
+                "up": {"uv": [0, 0, 16, 16], "texture": "#particle"},
+                "down": {"uv": [0, 0, 16, 16], "texture": "#particle"}
+            }
+        }]
+    }
+
+
 def save_core_parity_png(name, canvas, mask):
     """Render a canvas and force its alpha silhouette to EXACTLY the given core mask (IoU 1.0).
 
@@ -1397,8 +1449,8 @@ def main():
         lang_de[f"fluid.{NS}.{fid}"] = de
         lang_en[f"block.{NS}.{fid}_block"] = en
         lang_de[f"block.{NS}.{fid}_block"] = de
-        write_json(os.path.join(ASSETS, "models", "block", fid + "_block.json"),
-                   {"textures": {"particle": "syscore:block/molten_still"}})
+        save_fluid_png(fid + "_still", ((col >> 16) & 0xFF, (col >> 8) & 0xFF, col & 0xFF))
+        write_json(os.path.join(ASSETS, "models", "block", fid + "_block.json"), fluid_block_model(fid))
         write_json(os.path.join(ASSETS, "blockstates", fid + "_block.json"),
                    {"variants": {"": {"model": f"{NS}:block/{fid}_block"}}})
 
