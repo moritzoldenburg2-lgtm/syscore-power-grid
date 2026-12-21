@@ -874,14 +874,14 @@ TIER_FRAME = {
 }
 # Achse-3 Power-&-Grid-Spannungsbanderole pro Schrank (2px).
 PT_BAND = {
-    "switchboard_pt1": [(0xC87A42,)],
-    "switchboard_pt2": [(0x3B9E9C,)],
-    "switchboard_pt3": [(0xD6A832,)],
-    "switchboard_pt4": [(0xD96B27,)],
-    "switchboard_pt5": [(0xD96B27,), (0xF0A050,)],   # Doppelstreifen
-    "switchboard_pt6": [(0xC93B3B,)],
-    "switchboard_pt7": [(0xDDE5EE,), (0xB82E2E,)],
-    "switchboard_pt8": [(0x3B8DF8,), (0x79BAFF,)],   # Doppel-Ring
+    "switchboard_pt1": [0xC87A42],
+    "switchboard_pt2": [0x3B9E9C],
+    "switchboard_pt3": [0xD6A832],
+    "switchboard_pt4": [0xD96B27],
+    "switchboard_pt5": [0xD96B27, 0xF0A050],   # Doppelstreifen
+    "switchboard_pt6": [0xC93B3B],
+    "switchboard_pt7": [0xDDE5EE, 0xB82E2E],
+    "switchboard_pt8": [0x3B8DF8, 0x79BAFF],   # Doppel-Ring
 }
 # Tech-Tier-Index je Schrank (für Achse-1/Achse-2).
 PT_TIER = {
