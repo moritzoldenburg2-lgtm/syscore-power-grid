@@ -54,7 +54,6 @@ public class SwitchboardDoorBlock extends Block implements net.minecraft.world.l
      * side is selected per {@code HINGE_LEFT} — the open slab always stays anchored at
      * the hinge edge (left = counter-clockwise neighbour of FACING, right = clockwise).
      */
-    private static final Map<Direction, Boolean, VoxelShape> OPEN_SHAPES = new EnumMap<>(Direction.class);
 
     static {
         // NORTH: panel front faces north; left edge = x=0 (west), right edge = x=16.
