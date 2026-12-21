@@ -292,59 +292,34 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable,
         if (be != null) {
             // Held item is a terminal module: install it directly into the cabinet.
             if (stack.getItem() instanceof de.mts.syscore.power.core.cabinet.ITerminalModule module) {
-                // TODO(M3a): installModuleWithResult — fallback to manual result check.
-                de.mts.syscore.power.core.cabinet.TerminalModuleKind kind = module.kind();
-                de.mts.syscore.api.tier.IPowerTier tier = be.bay().tier();
-                de.mts.syscore.api.power.VoltageTier voltage = tier.defaultVoltage();
-                de.mts.syscore.power.core.cabinet.CabinetClass targetClass = de.mts.syscore.power.core.cabinet.CabinetClass.of(voltage);
-                boolean ok = true;
-                String failKey = null;
-
-                if (be.installedModules().size() >= de.mts.syscore.power.platform.cabinet.SwitchboardBlockEntity.SLOT_COUNT) {
-                    ok = false;
-                    failKey = "module_full";
-                } else if (!kind.canInstallIn(targetClass, voltage)) {
-                    // Determine WHY canInstallIn failed: WRONG_CLASS vs WRONG_VOLTAGE.
-                    if (kind.cabinetClass() != targetClass) {
-                        ok = false;
-                        failKey = "module_wrong_class";
-                    } else if (kind.isLv230Only() && voltage != de.mts.syscore.api.power.VoltageTier.AC_230V
-                            && voltage != de.mts.syscore.api.power.VoltageTier.EXOTIC_48V) {
-                        ok = false;
-                        failKey = "module_wrong_voltage";
-                    } else {
-                        return net.minecraft.world.InteractionResult.FAIL; // unknown rejection
-                    }
-                }
-
-                if (ok) {
+                de.mts.syscore.power.core.cabinet.InstallResult result = be.installModuleWithResult(module.kind());
+                if (result.isSuccess()) {
                     if (!player.isCreative()) {
                         stack.shrink(1);
                     }
-                    String itemPath = kind.getItemId();
+                    String itemPath = net.minecraft.core.registries.BuiltInRegistries.ITEM
+                            .getKey(stack.getItem()).getPath();
                     net.minecraft.network.chat.Component msg = net.minecraft.network.chat.Component.translatable(
                             "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".switchboard.module_installed",
                             Component.translatable("item.syscore_power." + itemPath),
                             be.installedModules().size(),
-                            de.mts.syscore.power.platform.cabinet.SwitchboardBlockEntity.SLOT_COUNT);
-                    if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
-                        sp.sendOverlayMessage(msg, true);
-                    } else {
-                        player.sendSystemMessage(msg);
-                    }
+                            SwitchboardBlockEntity.SLOT_COUNT);
+                    sendFeedback(player, msg);
                     level.playSound(null, pos, net.minecraft.sounds.SoundEvents.ANVIL_PLACE,
                             net.minecraft.sounds.SoundSource.BLOCKS, 1.0f, 1.0f);
                     return net.minecraft.world.InteractionResult.SUCCESS_SERVER;
                 }
 
-                String fullKey = "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".switchboard." + failKey;
-                net.minecraft.network.chat.Component failMsg = net.minecraft.network.chat.Component.translatable(
-                        fullKey, be.installedModules().size());
-                if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
-                    sp.sendOverlayMessage(failMsg, true);
-                } else {
-                    player.sendSystemMessage(failMsg);
-                }
+                String failKey = switch (result) {
+                    case MODULE_FULL -> "module_full";
+                    case WRONG_CLASS -> "module_wrong_class";
+                    case WRONG_VOLTAGE -> "module_wrong_voltage";
+                    case OK -> throw new IllegalStateException("unreachable");
+                };
+                net.minecraft.network.chat.Component failMsg = Component.translatable(
+                        "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".switchboard." + failKey,
+                        be.installedModules().size(), SwitchboardBlockEntity.SLOT_COUNT);
+                sendFeedback(player, failMsg);
                 level.playSound(null, pos, net.minecraft.sounds.SoundEvents.VILLAGER_NO,
                         net.minecraft.sounds.SoundSource.BLOCKS, 1.0f, 1.0f);
                 return net.minecraft.world.InteractionResult.FAIL;
@@ -374,6 +349,18 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable,
             }
         }
         return net.minecraft.world.InteractionResult.PASS;
+    }
+
+    /** Sends localized feedback to the player: actionbar overlay for server players, chat otherwise. */
+    private static void sendFeedback(net.minecraft.world.entity.player.Player player,
+                                     net.minecraft.network.chat.Component message) {
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            // MC 26.1.2: Player has no displayClientMessage; the actionbar overlay is
+            // ServerPlayer.sendOverlayMessage(Component) (single argument).
+            serverPlayer.sendOverlayMessage(message);
+        } else {
+            player.sendSystemMessage(message);
+        }
     }
 
     /** True when the held item is an insulated tool (SysCore rubber/insulation family). */

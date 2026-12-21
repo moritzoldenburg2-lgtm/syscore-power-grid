@@ -123,15 +123,24 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
      * @return true if installed
      */
     public boolean installModule(TerminalModuleKind kind) {
+        return installModuleWithResult(kind).isSuccess();
+    }
+
+    /**
+     * Installs a terminal module and reports the exact rejection reason.
+     * On success the block entity is marked dirty and a fresh sync payload is sent.
+     */
+    public de.mts.syscore.power.core.cabinet.InstallResult installModuleWithResult(TerminalModuleKind kind) {
         if (installedModules.size() >= SLOT_COUNT) {
-            return false;
+            return de.mts.syscore.power.core.cabinet.InstallResult.MODULE_FULL;
         }
-        if (!bay.installModule(kind)) {
-            return false;
+        de.mts.syscore.power.core.cabinet.InstallResult result = bay.installModuleWithResult(kind);
+        if (!result.isSuccess()) {
+            return result;
         }
         installedModules.add(kind);
         markDirtyAndSync();
-        return true;
+        return de.mts.syscore.power.core.cabinet.InstallResult.OK;
     }
 
     /** Removes a terminal module. */

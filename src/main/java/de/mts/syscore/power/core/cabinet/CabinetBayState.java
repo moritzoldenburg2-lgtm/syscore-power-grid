@@ -83,15 +83,33 @@ public final class CabinetBayState {
      * @return true if the module was installed
      */
     public boolean installModule(TerminalModuleKind kind) {
+        return installModuleWithResult(kind).isSuccess();
+    }
+
+    /**
+     * Installs a terminal module and reports the exact rejection reason.
+     *
+     * <p>Check order: slot limit first, then cabinet class mismatch (LV vs. HV),
+     * then voltage-tier restriction for 230 V / 48 V only modules.
+     */
+    public InstallResult installModuleWithResult(TerminalModuleKind kind) {
         Objects.requireNonNull(kind, "kind");
         if (modules.size() >= SLOT_LIMIT) {
-            return false;
+            return InstallResult.MODULE_FULL;
         }
-        if (!kind.canInstallIn(CabinetClass.of(tier.defaultVoltage()), tier.defaultVoltage())) {
-            return false;
+        CabinetClass targetClass = CabinetClass.of(tier.defaultVoltage());
+        if (kind.cabinetClass() != targetClass) {
+            return InstallResult.WRONG_CLASS;
+        }
+        if (kind.isLv230Only() && tier.defaultVoltage() != de.mts.syscore.api.power.VoltageTier.AC_230V
+                && tier.defaultVoltage() != de.mts.syscore.api.power.VoltageTier.EXOTIC_48V) {
+            return InstallResult.WRONG_VOLTAGE;
+        }
+        if (!kind.canInstallIn(targetClass, tier.defaultVoltage())) {
+            return InstallResult.WRONG_CLASS;
         }
         modules.add(kind);
-        return true;
+        return InstallResult.OK;
     }
 
     /** Removes the first occurrence of a terminal module; returns true when it was present. */
