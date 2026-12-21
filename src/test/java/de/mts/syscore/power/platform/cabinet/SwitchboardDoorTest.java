@@ -24,14 +24,14 @@ class SwitchboardDoorTest {
     /** Helper to read the private static OPEN_SHAPES maps via reflection. */
     @SuppressWarnings("unchecked")
     private static EnumMap<Direction, VoxelShape> getOpenShapesLeft() throws Exception {
-        Field f = SwitchboardDoorBlock.class.getDeclaredField("OPEN_SHAPES_LEFT");
+        Field f = SwitchboardDoorBlock.class.getDeclaredField("OPEN_SHAPES_HINGE_LEFT");
         f.setAccessible(true);
         return (EnumMap<Direction, VoxelShape>) f.get(null);
     }
 
     @SuppressWarnings("unchecked")
     private static EnumMap<Direction, VoxelShape> getOpenShapesRight() throws Exception {
-        Field f = SwitchboardDoorBlock.class.getDeclaredField("OPEN_SHAPES_RIGHT");
+        Field f = SwitchboardDoorBlock.class.getDeclaredField("OPEN_SHAPES_HINGE_RIGHT");
         f.setAccessible(true);
         return (EnumMap<Direction, VoxelShape>) f.get(null);
     }
@@ -40,8 +40,8 @@ class SwitchboardDoorTest {
      * For every FACING direction and HINGE_LEFT value the OPEN shape must:
      *  - be non-null
      *  - have exactly 2 px thickness in the axis perpendicular to the door plane
-     *  - sit at the correct hinge edge (left = counter-clockwise neighbour of FACING,
-     *    right = clockwise).
+     *    (the swung-open panel is a thin slab anchored at its hinge edge)
+     *  - span the full 16 px height and the full swing depth on the other axes.
      */
     @Test
     void openShapesHaveExactlyTwoPxThicknessAndCorrectHingeEdge() throws Exception {
@@ -54,63 +54,70 @@ class SwitchboardDoorTest {
             VoxelShape leftShape  = leftShapes.get(facing);
             VoxelShape rightShape = rightShapes.get(facing);
 
-            assertNotNull(leftShape, "OPEN shape for hinge_left=false must not be null");
-            assertNotNull(rightShape, "OPEN shape for hinge_left=true must not be null");
+            assertNotNull(leftShape, "OPEN shape for hinge_left=true must not be null");
+            assertNotNull(rightShape, "OPEN shape for hinge_left=false must not be null");
 
-            // --- thickness check (exactly 2 px in the axis perpendicular to door plane) ---
-            double leftThickness = computeThickness(leftShape, facing);
-            double rightThickness = computeThickness(rightShape, facing);
+            // --- thickness check: the swung-open panel is a slab that is 2 px thick
+            //     on the axis PARALLEL to FACING (the door plane normal). ---
+            double leftThickness = computeSlabThickness(leftShape, facing);
+            double rightThickness = computeSlabThickness(rightShape, facing);
 
             assertEquals(2.0, leftThickness, 1e-6,
-                    "OPEN shape hinge_left=false must have exactly 2 px thickness for " + facing);
+                    "OPEN shape hinge_left=true must have exactly 2 px slab thickness for " + facing);
             assertEquals(2.0, rightThickness, 1e-6,
-                    "OPEN shape hinge_left=true must have exactly 2 px thickness for " + facing);
+                    "OPEN shape hinge_left=false must have exactly 2 px slab thickness for " + facing);
 
-            // --- hinge-edge check ---
-            Direction leftEdge = facing.getCounterClockWise();
-            Direction rightEdge = facing.getClockWise();
+            // --- swing depth: the open panel spans 8 px along FACING's axis into the
+            //     cabinet interior (half-open position). ---
+            double leftSwing = computeSwingDepth(leftShape, facing);
+            double rightSwing = computeSwingDepth(rightShape, facing);
+            assertEquals(8.0, leftSwing, 1e-6, "OPEN swing depth (hinge_left=true) for " + facing);
+            assertEquals(8.0, rightSwing, 1e-6, "OPEN swing depth (hinge_left=false) for " + facing);
 
-            if (leftEdge == Direction.NORTH || leftEdge == Direction.SOUTH) {
-                // Hinge is on the Z-axis side
-                assertHingeAtZ(leftShape, 14.0, 16.0, "hinge_left=false at " + facing);
-                assertHingeAtZ(rightShape, 0.0, 2.0, "hinge_left=true at " + facing);
+            // --- hinge-edge check: the slab is anchored at the outer edge of the
+            //     hinge side (left = counter-clockwise neighbour of FACING). The
+            //     offset axis is perpendicular to both FACING and the thickness axis. ---
+            if (facing == Direction.NORTH || facing == Direction.SOUTH) {
+                // Slab offset on X; swing on Z. Hinge-left anchored at x=0..2.
+                assertHingeAtX(leftShape, 0.0, 2.0, "hinge_left=true at " + facing);
+                assertHingeAtX(rightShape, 14.0, 16.0, "hinge_left=false at " + facing);
             } else {
-                // Hinge is on the X-axis side
-                assertHingeAtX(leftShape, 14.0, 16.0, "hinge_left=false at " + facing);
-                assertHingeAtX(rightShape, 0.0, 2.0, "hinge_left=true at " + facing);
+                // Slab offset on Z; swing on X. Hinge-left anchored at z=0..2.
+                assertHingeAtZ(leftShape, 0.0, 2.0, "hinge_left=true at " + facing);
+                assertHingeAtZ(rightShape, 14.0, 16.0, "hinge_left=false at " + facing);
             }
         }
     }
 
-    /** Compute the thickness of a VoxelShape along the axis perpendicular to FACING. */
-    private double computeThickness(VoxelShape shape, Direction facing) {
-        // The door plane is perpendicular to FACING. Thickness = max - min on that axis.
-        double min, max;
-        switch (facing.getAxis()) {
-            case X:
-                min = shape.minX();
-                max = shape.maxX();
-                break;
-            case Z:
-                min = shape.minZ();
-                max = shape.maxZ();
-                break;
-            default:
-                return 0.0; // UP/DOWN not used for doors
-        }
-        return max - min;
+    /**
+     * Compute the slab thickness of an OPEN shape: 2 px on the axis PERPENDICULAR to
+     * FACING (the panel plane normal). For NORTH/SOUTH that is the X axis, for EAST/WEST
+     * the Z axis. NOTE: {@code shape.min/max(Axis)} returns BLOCK-RELATIVE coordinates
+     * (a 2 px slab = 0.125 blocks), so the result is scaled by 16 into pixel units.
+     */
+    private double computeSlabThickness(VoxelShape shape, Direction facing) {
+        net.minecraft.core.Direction.Axis axis =
+                (facing == Direction.NORTH || facing == Direction.SOUTH)
+                        ? net.minecraft.core.Direction.Axis.X
+                        : net.minecraft.core.Direction.Axis.Z;
+        return (shape.max(axis) - shape.min(axis)) * 16.0; // blocks -> pixels
     }
 
-    /** Assert that the shape spans exactly [expectedMin, expectedMax] on the X axis. */
-    private void assertHingeAtX(VoxelShape shape, double expectedMin, double expectedMax, String label) {
-        assertEquals(expectedMin, shape.minX(), 1e-6, label + " minX");
-        assertEquals(expectedMax, shape.maxX(), 1e-6, label + " maxX");
+    /** Compute the swing depth of an OPEN shape along FACING's own axis, in pixels. */
+    private double computeSwingDepth(VoxelShape shape, Direction facing) {
+        net.minecraft.core.Direction.Axis axis = facing.getAxis();
+        if (axis == net.minecraft.core.Direction.Axis.Y) return 0.0; // UP/DOWN not used
+        return (shape.max(axis) - shape.min(axis)) * 16.0;
+    }
+    private void assertHingeAtX(VoxelShape shape, double expectedMinPx, double expectedMaxPx, String label) {
+        assertEquals(expectedMinPx / 16.0, shape.min(net.minecraft.core.Direction.Axis.X), 1e-6, label + " minX");
+        assertEquals(expectedMaxPx / 16.0, shape.max(net.minecraft.core.Direction.Axis.X), 1e-6, label + " maxX");
     }
 
-    /** Assert that the shape spans exactly [expectedMin, expectedMax] on the Z axis. */
-    private void assertHingeAtZ(VoxelShape shape, double expectedMin, double expectedMax, String label) {
-        assertEquals(expectedMin, shape.minZ(), 1e-6, label + " minZ");
-        assertEquals(expectedMax, shape.maxZ(), 1e-6, label + " maxZ");
+    /** Assert that the shape spans exactly [expectedMin, expectedMax] PIXELS on the Z axis. */
+    private void assertHingeAtZ(VoxelShape shape, double expectedMinPx, double expectedMaxPx, String label) {
+        assertEquals(expectedMinPx / 16.0, shape.min(net.minecraft.core.Direction.Axis.Z), 1e-6, label + " minZ");
+        assertEquals(expectedMaxPx / 16.0, shape.max(net.minecraft.core.Direction.Axis.Z), 1e-6, label + " maxZ");
     }
 
     // ──────────────────────────────────────────────
@@ -167,14 +174,14 @@ class SwitchboardDoorTest {
             VoxelShape shape = shapes.get(facing);
             assertNotNull(shape, "Closed shape must not be null for " + facing);
 
-            double thickness = computeThickness(shape, facing);
+            double thickness = computeSwingDepth(shape, facing); // closed panel: 2 px along FACING axis
             assertEquals(2.0, thickness, 1e-6,
                     "Closed shape must have exactly 2 px thickness for " + facing);
         }
     }
 
     // ──────────────────────────────────────────────
-    // 4. OPEN property presence in BlockState def
+    // 4. Property presence in BlockState definition
     // ──────────────────────────────────────────────
 
     /**
