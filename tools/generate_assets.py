@@ -781,27 +781,70 @@ def _draw_loto(canvas):
     _save_block_png("switchboard_loto_locked", c)
 
 
-def _draw_door(canvas, variant, open_):
-    """Draw switchboard door."""
+def _draw_door(canvas, variant, open_, panel_only=False):
+    """Switchboard door overlay (transparent background outside the panel).
+
+    panel_only=True renders just the 2px-thin door panel edge (open-door side view).
+    """
     c = Canvas()
-    c.rect(1, 1, 14, 14, 0x65768F)
+    if panel_only:
+        # Open door seen from the side: thin slate panel with hinge highlight.
+        for y in range(0, 16):
+            c.fixed[(0, y)] = ramp(SLATE)[3]
+            c.fixed[(1, y)] = ramp(SLATE)[2]
+            c.fixed[(2, y)] = ramp(SLATE)[1]
+        _save_block_png(f"switchboard_door_panel_open", c)
+        return
+    # Panel body with 1px micro-bevel (light top/left, dark bottom/right).
+    for x in range(1, 15):
+        c.fixed[(x, 1)] = ramp(STEEL)[3]
+        c.fixed[(x, 14)] = ramp(SLATE)[0]
+    for y in range(1, 15):
+        c.fixed[(1, y)] = ramp(STEEL)[3]
+        c.fixed[(14, y)] = ramp(SLATE)[0]
+    c.rect(2, 2, 13, 13, STEEL)
     if variant == "solid":
-        c.rect(3, 3, 12, 12, 0x5B6B85)
+        # Recessed inner panel.
+        for x in range(4, 12):
+            c.fixed[(x, 4)] = ramp(SLATE)[0]
+            c.fixed[(x, 11)] = ramp(STEEL)[3]
     elif variant == "windowed":
-        c.rect(3, 3, 12, 12, 0x5B6B85)
-        c.rect(5, 5, 10, 9, 0xA9D4E6)
-        for p in ((6, 6), (7, 6), (6, 7), (7, 7)):
-            c.fixed[p] = rgba(0xE6F3FA)[3]
+        # Safety glass #191F28 with fine diagonal reflection edge.
+        for x in range(5, 11):
+            for y in range(4, 9):
+                c.fixed[(x, y)] = rgba(0x191F28)[2]
+        for i in range(4):
+            c.fixed[(6 + i, 7 - i)] = rgba(0xA9D4E6)[3]
     if open_:
-        # Door swung open - show edge
-        c.rect(1, 1, 3, 14, 0x414D61)
+        # Door swung open: show the hinge-side edge strip only.
+        for y in range(1, 15):
+            c.fixed[(2, y)] = ramp(SLATE)[1]
+            c.fixed[(3, y)] = ramp(STEEL)[3]
     else:
-        # Handle (rotary latch, gold) + 2x2 px LED light-pipe (green when idle-ready)
+        # Rotary latch handle (gold) + 2x2 px LED light-pipe.
         c.fixed[(11, 8)] = rgba(GOLD)[2]
         c.fixed[(11, 9)] = rgba(GOLD)[3]
         c.fixed[(4, 3)] = rgba(GREEN)[2]
         c.fixed[(5, 3)] = rgba(GREEN)[3]
     _save_block_png(f"switchboard_door_{variant}" + ("_open" if open_ else ""), c)
+
+
+def _draw_hv_door(variant, open_, hinge_left):
+    """HV door panel model texture (full slate face, variant-specific window)."""
+    c = Canvas()
+    c.rect(0, 0, 15, 15, STEEL)
+    for x in range(0, 16):
+        c.fixed[(x, 0)] = ramp(STEEL)[3]
+        c.fixed[(x, 15)] = ramp(SLATE)[0]
+    if variant == "windowed":
+        for x in range(4, 12):
+            for y in range(3, 9):
+                c.fixed[(x, y)] = rgba(0x191F28)[2]
+        for i in range(5):
+            c.fixed[(5 + i, 7 - i)] = rgba(0xA9D4E6)[3] if 5 + i < 12 and 7 - i >= 3 else rgba(0x191F28)[2]
+    hx = 1 if hinge_left else 14
+    c.fixed[(hx, 8)] = rgba(GOLD)[2]
+    _save_block_png(f"switchboard_door_panel_{variant}" + ("_open" if open_ else ""), c)
 
 
 def _draw_estop(canvas, pressed):
@@ -822,109 +865,162 @@ def _draw_estop(canvas, pressed):
     _save_block_png(f"e_stop_pillar_{'pressed' if pressed else 'closed'}", c)
 
 
-def _draw_base_cabinet(canvas, col):
-    """Draw the base cabinet body."""
+# ── Design-CI: Achse-1 Rahmenlegierung pro Tech-Tier (T1..T4) ────────────
+TIER_FRAME = {
+    1: (0x536073, 0xB87D44),
+    2: (0x7B8EA6, 0x4E6E9E),
+    3: (0x28303D, 0x9CA8B8),
+    4: (0x1B2230, 0x3B8DF8),
+}
+# Achse-3 Power-&-Grid-Spannungsbanderole pro Schrank (2px).
+PT_BAND = {
+    "switchboard_pt1": [(0xC87A42,)],
+    "switchboard_pt2": [(0x3B9E9C,)],
+    "switchboard_pt3": [(0xD6A832,)],
+    "switchboard_pt4": [(0xD96B27,)],
+    "switchboard_pt5": [(0xD96B27,), (0xF0A050,)],   # Doppelstreifen
+    "switchboard_pt6": [(0xC93B3B,)],
+    "switchboard_pt7": [(0xDDE5EE,), (0xB82E2E,)],
+    "switchboard_pt8": [(0x3B8DF8,), (0x79BAFF,)],   # Doppel-Ring
+}
+# Tech-Tier-Index je Schrank (für Achse-1/Achse-2).
+PT_TIER = {
+    "switchboard_pt1": 1, "switchboard_pt2": 1,
+    "switchboard_pt3": 2, "switchboard_pt4": 2,
+    "switchboard_pt5": 3, "switchboard_pt6": 3,
+    "switchboard_pt7": 4, "switchboard_pt8": 4,
+}
+PT_HEAVY = {"switchboard_pt2", "switchboard_pt5", "switchboard_pt8"}
+
+
+def _draw_pt_base(bid):
+    """16x16 base cabinet texture per Design-CI (Industrial Slate + 3-Achsen).
+
+    Pixel-verschieden pro PT durch individuelle Band-/Rahmenfarben.
+    """
+    tier = PT_TIER[bid]
+    frame, alloy = TIER_FRAME[tier]
     c = Canvas()
-    c.rect(1, 1, 14, 14, col)
-    c.rect(3, 3, 12, 12, 0x414D61)
-    for p in (4, 4), (5, 4), (4, 5), (5, 5):
-        c.fixed[p] = ramp(GOLD)[2]
-    for p in (10, 4), (11, 4), (10, 5), (11, 5):
-        c.fixed[p] = ramp(GOLD)[2]
-    _save_block_png("switchboard_base", c)
+    # Grundkörper: Industrial Slate PANEL_BASE #333D4D (80-85 %).
+    for x in range(16):
+        for y in range(16):
+            c.fixed[(x, y)] = rgba(0x333D4D)[2]
+    # Achse 1: Rahmenlegierung (Außenkante + Eckbeschläge).
+    for x in range(16):
+        c.fixed[(x, 0)] = rgba(frame)[3]
+        c.fixed[(x, 15)] = rgba(frame)[1]
+    for y in range(16):
+        c.fixed[(0, y)] = rgba(frame)[3]
+        c.fixed[(15, y)] = rgba(frame)[1]
+    for (ex, ey) in ((1, 1), (14, 1), (1, 14), (14, 14)):
+        c.fixed[(ex, ey)] = rgba(alloy)[2]
+    # Innentürfläche SURFACE_ELEVATED #414D61.
+    for x in range(3, 13):
+        for y in range(5, 13):
+            c.fixed[(x, y)] = rgba(0x414D61)[2]
+    # Spannungsbanderole (2px diagonal oben).
+    bands = PT_BAND[bid]
+    for i, col in enumerate(bands[:2]):
+        yy = 2 + i * 2
+        for x in range(2, 14):
+            c.fixed[(x, yy)] = rgba(col)[3 if (x + i) % 2 == 0 else 2]
+    # Achse 2: Typenschild 8x3 mit Tier-Strichen #CBD9EB.
+    for x in range(4, 12):
+        c.fixed[(x, 6)] = rgba(0x27303E)[2]
+    for i in range(tier):
+        c.fixed[(5 + i, 7)] = rgba(0xCBD9EB)[2]
+    if bid in PT_HEAVY:
+        # Doppelte Unterstreichung + Akzentpunkt.
+        for x in range(5, 9):
+            c.fixed[(x, 8)] = rgba(0xCBD9EB)[1]
+        c.fixed[(10, 7)] = rgba(GOLD)[2]
+    # HV-Warnkante (PT4..PT8): 2px diagonal gestreift #191F28/#E0A82E unten.
+    if tier >= 2 and bid in ("switchboard_pt4", "switchboard_pt5",
+                             "switchboard_pt6", "switchboard_pt7", "switchboard_pt8"):
+        for x in range(1, 15):
+            col = 0xE0A82E if (x // 2) % 2 == 0 else 0x191F28
+            c.fixed[(x, 13)] = rgba(col)[2]
+            c.fixed[(x, 14)] = rgba(0x191F28 if col == 0xE0A82E else 0xE0A82E)[2]
+    _save_block_png(bid + "_base", c)
 
 
-def switchboard_multipart_models(bid, col):
-    """Generate all multipart block models and textures for a switchboard."""
-    # Base cabinet
-    _draw_base_cabinet(None, col)
-    # Bus segments
-    for seg in ["single", "left", "center", "right"]:
+def switchboard_base_model(bid):
+    """Real quad-geometry base model: LV half-block (z=8..16) or HV full block."""
+    tex = f"{NS}:block/{bid}_base"
+    half = bid in ("switchboard_pt1", "switchboard_pt2", "switchboard_pt3")
+    z0 = 8 if half else 0
+    _quad_model(bid + "_base", [((0, 0, z0), (16, 16, 16), tex)])
+
+
+def switchboard_item_model(bid):
+    """Item model pointing at the real base block model."""
+    write_json(os.path.join(ASSETS, "items", bid + ".json"),
+               {"model": {"type": "minecraft:model", "model": f"{NS}:item/{bid}"}})
+    write_json(os.path.join(ASSETS, "models", "item", bid + ".json"),
+               {"parent": f"{NS}:block/{bid}_base",
+                "textures": {"particle": f"{NS}:block/{bid}_base"}})
+
+
+def shared_overlay_models():
+    """Generate all shared overlay textures + real quad models (once)."""
+    # Bus segments (durchlaufendes 2px-Spannungsband, Kupfer).
+    for seg in ("single", "left", "center", "right"):
         _draw_bus_segment(None, COPPER, seg)
-    # LEDs
+        _half_overlay_model(f"switchboard_bus_{seg}", f"switchboard_bus_{seg}")
+    # Status-LEDs.
     led_colors = {
-        "off": (0x27303E, 255),
-        "idle": (0x36B34E, 255),
-        "online": (0x3B8DF8, 255),
-        "overload": (0xD6A832, 255),
-        "lockout": (0xC93B3B, 255),
+        "off": 0x5B6B85,
+        "idle": 0x36B34E,
+        "online": 0x3B8DF8,
+        "overload": 0xE0A82E,
+        "lockout": 0xE54845,
     }
-    for state, (color, _) in led_colors.items():
+    for state, color in led_colors.items():
         _draw_led(None, color, state)
-    # Breakers
-    for state in ["open", "closed", "tripped"]:
+        _thin_overlay_model(f"switchboard_led_{state}", f"switchboard_led_{state}")
+    # Breaker.
+    for state in ("open", "closed", "tripped"):
         _draw_breaker(None, state)
-    # LOTO
+        _thin_overlay_model(f"switchboard_breaker_{state}", f"switchboard_breaker_{state}")
+    # LOTO.
     _draw_loto(None)
-    # Doors
-    for variant in ["solid", "windowed"]:
-        _draw_door(None, variant, False)
-        _draw_door(None, variant, True)
-    # Multipart model
-    parts = [
-        {"when": {"key": "connected_bus", "op": "eq", "value": "single"},
-         "apply": {"model": f"{NS}:block/switchboard_bus_single", "y": 0}},
-        {"when": {"key": "connected_bus", "op": "eq", "value": "left"},
-         "apply": {"model": f"{NS}:block/switchboard_bus_left", "y": 0}},
-        {"when": {"key": "connected_bus", "op": "eq", "value": "center"},
-         "apply": {"model": f"{NS}:block/switchboard_bus_center", "y": 0}},
-        {"when": {"key": "connected_bus", "op": "eq", "value": "right"},
-         "apply": {"model": f"{NS}:block/switchboard_bus_right", "y": 0}},
-        {"when": {"key": "power_visual_state", "op": "eq", "value": "off"},
-         "apply": {"model": f"{NS}:block/switchboard_led_off"}},
-        {"when": {"key": "power_visual_state", "op": "eq", "value": "idle"},
-         "apply": {"model": f"{NS}:block/switchboard_led_idle"}},
-        {"when": {"key": "power_visual_state", "op": "eq", "value": "online"},
-         "apply": {"model": f"{NS}:block/switchboard_led_online"}},
-        {"when": {"key": "power_visual_state", "op": "eq", "value": "overload"},
-         "apply": {"model": f"{NS}:block/switchboard_led_overload"}},
-        {"when": {"key": "power_visual_state", "op": "eq", "value": "lockout"},
-         "apply": {"model": f"{NS}:block/switchboard_led_lockout"}},
-        {"when": {"key": "breaker_position", "op": "eq", "value": "open"},
-         "apply": {"model": f"{NS}:block/switchboard_breaker_open"}},
-        {"when": {"key": "breaker_position", "op": "eq", "value": "closed"},
-         "apply": {"model": f"{NS}:block/switchboard_breaker_closed"}},
-        {"when": {"key": "breaker_position", "op": "eq", "value": "tripped"},
-         "apply": {"model": f"{NS}:block/switchboard_breaker_tripped"}},
-        {"when": {"key": "loto_locked", "op": "eq", "value": "true"},
-         "apply": {"model": f"{NS}:block/switchboard_loto_locked"}},
-        {"when": {"key": "door_variant", "op": "eq", "value": "solid"},
-         "apply": {"model": f"{NS}:block/switchboard_door_solid"}},
-        {"when": {"key": "door_variant", "op": "eq", "value": "windowed"},
-         "apply": {"model": f"{NS}:block/switchboard_door_windowed"}},
-        {"when": {"key": "door_open", "op": "eq", "value": "true"},
-         "apply": {"model": f"{NS}:block/switchboard_door_open"}},
-    ]
-    _multipart_block_model(bid, parts)
-
-
-def door_multipart_models():
-    """Generate multipart models for switchboard door block."""
-    for variant in ["solid", "windowed"]:
-        _draw_door(None, variant, False)
-        _draw_door(None, variant, True)
-    parts = [
-        {"when": {"key": "door_variant", "op": "eq", "value": "solid"},
-         "apply": {"model": f"{NS}:block/switchboard_door_solid"}},
-        {"when": {"key": "door_variant", "op": "eq", "value": "windowed"},
-         "apply": {"model": f"{NS}:block/switchboard_door_windowed"}},
-        {"when": {"key": "open", "op": "eq", "value": "true"},
-         "apply": {"model": f"{NS}:block/switchboard_door_open"}},
-    ]
-    _multipart_block_model("switchboard_door", parts)
-
-
-def estop_multipart_models():
-    """Generate multipart models for E-Stop pillar."""
+    _thin_overlay_model("switchboard_loto_locked", "switchboard_loto_locked")
+    # LV-Tür-Overlays (solid/windowed, closed/open).
+    for variant in ("solid", "windowed"):
+        for open_ in (False, True):
+            _draw_door(None, variant, open_)
+            name = f"switchboard_door_{variant}" + ("_open" if open_ else "")
+            _overlay_model(name, name)
+    # HV-Tür-Panel-Modelle inkl. Anschlag hinge_left.
+    for variant in ("solid", "windowed"):
+        for open_ in (False, True):
+            for hinge in (False, True):
+                _draw_hv_door(variant, open_, hinge)
+                name = f"switchboard_door_panel_{variant}" + ("_open" if open_ else "")
+                if not hinge:
+                    _overlay_model(name, name)
+    # E-Stop-Säule.
     _draw_estop(None, False)
     _draw_estop(None, True)
-    parts = [
-        {"when": {"key": "estop_pressed", "op": "eq", "value": "false"},
-         "apply": {"model": f"{NS}:block/e_stop_pillar_closed"}},
-        {"when": {"key": "estop_pressed", "op": "eq", "value": "true"},
-         "apply": {"model": f"{NS}:block/e_stop_pillar_pressed"}},
-    ]
-    _multipart_block_model("e_stop_pillar", parts)
+    for state in ("closed", "pressed"):
+        tex = f"{NS}:block/e_stop_pillar_{state}"
+        _quad_model(f"e_stop_pillar_{state}", [((5, 0, 5), (11, 16, 11), tex)])
+
+
+def estop_item_model():
+    """E-Stop item model: standalone quads referencing the real pillar texture."""
+    write_json(os.path.join(ASSETS, "items", "e_stop_pillar.json"),
+               {"model": {"type": "minecraft:model", "model": f"{NS}:item/e_stop_pillar"}})
+    tex = f"{NS}:block/e_stop_pillar_closed"
+    write_json(os.path.join(ASSETS, "models", "item", "e_stop_pillar.json"), {
+        "parent": "minecraft:block/block",
+        "textures": {"particle": tex},
+        "elements": [{
+            "from": [5, 0, 5], "to": [11, 16, 11],
+            "faces": {f: {"uv": [0, 0, 16, 16], "texture": tex}
+                      for f in ("north", "east", "south", "west", "up", "down")},
+        }],
+    })
 
 
 def loot_self(block_id):
@@ -945,84 +1041,88 @@ def loot_self(block_id):
 _FACING_Y = {"north": 0, "east": 90, "south": 180, "west": 270}
 
 
-def _eq(prop, value):
-    return {"type": "minecraft:blockstate_condition", "property": prop, "value": value}
+def _flat(when):
+    """Wrap extra conditions into a flat vanilla 'when' map (AND-merge)."""
+    if not when:
+        return {}
+    if len(when) == 1:
+        return dict(when)
+    return {"AND": [dict(when)]}
 
 
-def _bool(prop, value):
-    return {"type": "minecraft:bool", "property": prop, "value": value}
+def _facing_parts(model, when=None):
+    """One part per horizontal facing with the correct 'y' rotation.
 
-
-def _facing_parts(model, overlay=None):
-    """One part per horizontal facing with the correct 'y' rotation."""
+    Vanilla multipart schema: 'when' is a FLAT property->string map only
+    (no match_all / type / minecraft:blockstate_condition / all_of / bool).
+    """
+    base = dict(when or {})
     parts = []
     for facing, y in _FACING_Y.items():
-        when = _eq("facing", facing)
-        if overlay is not None:
-            when = {"type": "minecraft:all_of", "terms": [when, overlay]}
-        parts.append({"when": when, "apply": {"model": model, "y": y}})
+        w = dict(base)
+        w["facing"] = facing
+        parts.append({"when": w, "apply": {"model": model, "y": y}})
     return parts
 
 
 def switchboard_blockstate(block_id):
-    """Multipart blockstate for a switchboard cabinet (real vanilla format)."""
+    """Vanilla multipart blockstate for a switchboard cabinet (flat property maps)."""
+    half = block_id in ("switchboard_pt1", "switchboard_pt2", "switchboard_pt3")
     parts = []
     # ── base cabinet body, rotated per facing ──
     parts += _facing_parts(f"{NS}:block/{block_id}_base")
     # ── connected bus (rotates with facing) ──
     for seg in ("single", "left", "center", "right"):
         parts += _facing_parts(f"{NS}:block/switchboard_bus_{seg}",
-                               _eq("connected_bus", seg))
+                               {"connected_bus": seg})
     # ── power visual LEDs ──
     for led in ("off", "idle", "online", "overload", "lockout"):
         parts += _facing_parts(f"{NS}:block/switchboard_led_{led}",
-                               _eq("power_visual_state", led))
+                               {"power_visual_state": led})
     # ── breaker position (tripped = 45-degree lever texture) ──
     for brk in ("open", "closed", "tripped"):
         parts += _facing_parts(f"{NS}:block/switchboard_breaker_{brk}",
-                               _eq("breaker_position", brk))
-    # ── LOTO lock overlay ──
+                               {"breaker_position": brk})
+    # ── LOTO lock overlay (bool as string) ──
     parts += _facing_parts(f"{NS}:block/switchboard_loto_locked",
-                           _bool("loto_locked", True))
-    # ── doors (solid/windowed, closed/open) ──
+                           {"loto_locked": "true"})
+    # ── doors: LV cabinets use door overlays; HV cabinets use panel models ──
     for variant in ("solid", "windowed"):
-        parts += _facing_parts(f"{NS}:block/switchboard_door_{variant}",
-                               {"type": "minecraft:all_of", "terms": [
-                                   _eq("door_variant", variant),
-                                   _bool("door_open", False)]})
-        parts += _facing_parts(f"{NS}:block/switchboard_door_{variant}_open",
-                               {"type": "minecraft:all_of", "terms": [
-                                   _eq("door_variant", variant),
-                                   _bool("door_open", True)]})
-    bs = {"multipart": [{"when": {"match_all": {}}, "apply": {"model": f"{NS}:block/{block_id}_base"}}] + parts}
-    write_json(os.path.join(ASSETS, "blockstates", block_id + ".json"), bs)
+        if half:
+            parts += _facing_parts(f"{NS}:block/switchboard_door_{variant}",
+                                   {"door_variant": variant, "door_open": "false"})
+            parts += _facing_parts(f"{NS}:block/switchboard_door_{variant}_open",
+                                   {"door_variant": variant, "door_open": "true"})
+        else:
+            parts += _facing_parts(f"{NS}:block/switchboard_door_panel_{variant}",
+                                   {"door_variant": variant, "door_open": "false"})
+            parts += _facing_parts(f"{NS}:block/switchboard_door_panel_{variant}_open",
+                                   {"door_variant": variant, "door_open": "true"})
+    write_json(os.path.join(ASSETS, "blockstates", block_id + ".json"),
+               {"multipart": parts})
 
 
 def door_blockstate():
-    """Multipart blockstate for the thin switchboard door block."""
+    """Vanilla multipart blockstate for the thin switchboard door block."""
     parts = []
     for variant in ("solid", "windowed"):
-        parts += _facing_parts(f"{NS}:block/switchboard_door_{variant}",
-                               {"type": "minecraft:all_of", "terms": [
-                                   _eq("door_variant", variant),
-                                   _bool("open", False)]})
-        parts += _facing_parts(f"{NS}:block/switchboard_door_{variant}_open",
-                               {"type": "minecraft:all_of", "terms": [
-                                   _eq("door_variant", variant),
-                                   _bool("open", True)]})
-    bs = {"multipart": parts}
-    write_json(os.path.join(ASSETS, "blockstates", "switchboard_door.json"), bs)
+        for open_ in ("false", "true"):
+            suffix = "_open" if open_ == "true" else ""
+            parts += _facing_parts(f"{NS}:block/switchboard_door_{variant}{suffix}",
+                                   {"door_variant": variant, "open": open_})
+    write_json(os.path.join(ASSETS, "blockstates", "switchboard_door.json"),
+               {"multipart": parts})
 
 
 def estop_blockstate():
-    """Multipart blockstate for the E-Stop pillar."""
+    """Vanilla multipart blockstate for the E-Stop pillar."""
     parts = []
     parts += _facing_parts(f"{NS}:block/e_stop_pillar_closed",
-                           _bool("estop_pressed", False))
+                           {"estop_pressed": "false"})
     parts += _facing_parts(f"{NS}:block/e_stop_pillar_pressed",
-                           _bool("estop_pressed", True))
-    bs = {"multipart": parts}
-    write_json(os.path.join(ASSETS, "blockstates", "e_stop_pillar.json"), bs)
+                           {"estop_pressed": "true"})
+    write_json(os.path.join(ASSETS, "blockstates", "e_stop_pillar.json"),
+               {"multipart": parts})
 
 
 def main():
@@ -1061,14 +1161,14 @@ def main():
         write_json(os.path.join(ASSETS, "blockstates", fid + "_block.json"),
                    {"variants": {"": {"model": f"{NS}:block/{fid}_block"}}})
 
-    # ---- phase 2: switchboards PT1..PT8 (block + block item + textures + loot)
+    # ---- phase 2: shared overlay textures + real quad models (once)
+    shared_overlay_models()
+
+    # ---- phase 2: switchboards PT1..PT8 (base texture per tier + item + loot)
     for bid, (en, de, col) in SWITCHBOARDS.items():
-        c = Canvas()
-        t_rack(c, col, GOLD)
-        save_png(bid, c)
-        save_png(bid + "_block", c)
-        switchboard_multipart_models(bid, col)
-        block_item_files(bid)
+        _draw_pt_base(bid)
+        switchboard_base_model(bid)
+        switchboard_item_model(bid)
         switchboard_blockstate(bid)
         loot_self(bid)
         lang_en[f"block.{NS}.{bid}"] = en
@@ -1099,21 +1199,12 @@ def main():
         lang_de[f"item.{NS}.{did}"] = de
 
     # ---- phase 2: thin switchboard door block (no block item registered)
-    c = Canvas()
-    t_door_small_solid(c, 0x65768F, STEEL)
-    save_png("switchboard_door", c)
-    door_multipart_models()
     door_blockstate()
     loot_self("switchboard_door")
 
-    # ---- phase 2: E-Stop pillar (block + block item)
+    # ---- phase 2: E-Stop pillar (block + block item, real quad models)
     for bid, (en, de, col) in E_STOP_PILLAR.items():
-        c = Canvas()
-        t_estop_pillar(c, col, SLATE)
-        save_png(bid, c)
-        save_png(bid + "_block", c)
-        estop_multipart_models()
-        block_item_files(bid)
+        estop_item_model()
         estop_blockstate()
         loot_self(bid)
         lang_en[f"block.{NS}.{bid}"] = en
