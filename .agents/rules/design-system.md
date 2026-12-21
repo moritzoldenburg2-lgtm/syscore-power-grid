@@ -145,25 +145,44 @@ Standardgrößen: `16x16px` für Icon-Buttons, `22x22px` für seitliche Tabs (Au
 2. **Material-Echtheit bei Blöcken:** Werkbänke und Hybrid-Blöcke behalten erkennbare Materialflächen (z. B. Holz mit Raster) statt reiner Grau-Einfärbung.
 3. **Strikte GUI-Einheitlichkeit:** Kein Vanilla-Grau (`#C6C6C6`) in Mod-GUIs, strikte 1px-Micro-Fase an allen Fenster- und Tab-Ecken.
 4. **Saubere Pixel-Art:** Keine `#000000`-Outlines, kein Anti-Aliasing, konsistente Lichtquelle von oben links.
-5. **Farbdisziplin im UI:** Maximal eine primäre Akzentfarbe (`#3B8DF8`) pro Screen; Grün, Gelb und Rot nur für echte Status- oder IO-Signale.
+5. **Farbdisziplin im UI:** Maximal eine primäre Interaktions-Akzentfarbe (`#3B8DF8`) pro Screen. Grün (`#36B34E`), Amber (`#E0A82E`) und Rot (`#E54845`) dienen nur für echte Status-/IO-Signale. Ein `1px`-Add-on-Signaturstreifen sowie kompakte semantische Header-Badges (z. B. `[PT5 | 20 kV]`) sind ausdrücklich zulässig.
+6. **Zero-Emoji-Typografie:** In GUIs, Tooltips, HUDs und Sprachdateien sind Unicode-Emojis und unzuverlässige Piktogramm-Symbole (`⚠`, `☢`, `⚡`) verboten. Kennzeichnungen erfolgen über klare, eckige ASCII-Badges (`[RAD]`, `[LOTO]`, `[TRIP]`, `[H2O]`) in Semantikfarben.
+---
+
+## 6. 3-Achsen-CI-System (Tier & Add-on-Skalierung)
+
+80–85 % jeder Maschinen- und Multiblock-Textur bleiben im Industrial Slate (`#333D4D` / `#414D61`). Visuelle Differenzierung erfolgt ausschließlich über diese drei Achsen:
+
+### Achse 1 – Rahmen-Legierung pro Tech-Tier (`2px` Strukturrahmen / Flansche)
+Alle Hex-Werte bilden jeweils Stufe 3 (Basis) einer 5-Stufen-JAPPA-Rampe ohne `#000000`:
+
+| Tech-Tier | Power-Tiers | Material-Optik | Rahmen-Basis (Hex) | Detail-Akzent (Nieten / Kanten) |
+| :--- | :---: | :--- | :---: | :--- |
+| **T1** | `PT1–PT2` | Geschweißter Stahl & Bronze | `#536073` | `#B87D44` (Bronze-Bolzen) |
+| **T2** | `PT3–PT4` | Gebürstetes Aluminium & Kobalt | `#7B8EA6` | `#4E6E9E` (Kobalt-Flansche) |
+| **T3** | `PT5–PT6` | Dunkles Titan-Gunmetal | `#28303D` | `#9CA8B8` (Heller Titanschliff) |
+| **T4** | `PT7–PT8` | Schweres Osmiridium & Kryo | `#1B2230` | `#4E74BA` / `#3B8DF8` (Supraleiter-Ader) |
+
+### Achse 2 – Standardisiertes Tier-Typenschild (`8x3 px`)
+- **Position:** Fest im unteren linken oder oberen rechten `1px`-Rahmeneck jedes Controllers, Kerns oder Tier-Blocks.
+- **Kodierung:** `1` bis `4` präzise `1x2 px`-Striche in `#CBD9EB` für `T1–T4`.
+- **Sub-Tier-Kennzeichnung:** Standard-Stufe trägt einen einfachen `1px`-Unterstrich; Heavy-/Ultra-Stufen (`PT2`, `PT5`, `PT8` etc.) tragen einen doppelten Unterstrich plus `1px`-Akzentpunkt in der Add-on-Signaturfarbe.
+
+### Achse 3 – Add-on-Signaturfarben (nur für Logos, `1px`-Header-Linien & Controller-Zierleisten)
+
+| Add-on | Signaturfarbe (Hex) | Spezifisches Akzentmerkmal |
+| :--- | :---: | :--- |
+| **SysCore Core** | `#5B6B85` / `#3B8DF8` | Neutrale Industrial-Slate-Basis |
+| **SysCore Power & Grid** | `#E0A82E` | `2px`-Warnkante aus `BORDER_DEEP` (`#191F28`) + `#E0A82E` an HV-Sockeln (`>= 20 kV`, niemals `#000000`) |
+| **SysCore IT** | `#3B8DF8` / `#54C7EC` | Daten-Cyan für Aktivitäts-LEDs & Bus-Leitungen |
+| **SysCore Industry** | `#C86D3B` | Oxid-Orange für Prozess- & Flansch-Kennungen |
 
 ---
 
-## 6. 3-Achsen-CI-System (Tier / Add-on)
+## 7. Multiblocks, 3D-Modelle, Effekte & Add-on-Vererbung
 
-80–85 % jeder Textur bleiben Industrial Slate; nur die folgenden drei Achsen dürfen abweichen.
+- **Zero-BER-Standard:** Status-LEDs (`2x2 px`), Ladebalken (`SoC`), Schalterstellungen, Türen und LOTO-Schlösser werden zwingend über `BlockState`-Modelle gelöst (0-FPS-Overhead). Dynamische `BlockEntityRenderer` sind nur für echte Kinetik (rotierende Wellen, Windräder, kurze Tür-Schwenks) mit striktem Distance-Culling zulässig.
+- **Multiblock-Flächenruhe:** Großflächige Hüllenblöcke (Kessel, BESS-Container, Schrank-Rückwände) nutzen kontrastarme Flächen ohne laute 16x16-Kachelränder; visuelle Details konzentrieren sich auf Controller, Ports, Radiatoren und Durchführungen.
+- **Industrie-Effekte & Partikel:** Gedämpfte, physikalisch plausible Effekte (Dampf, Hitzeflimmern, Kältenebel, kurze blaue Lichtbogen-Funken `#79BAFF`). Keine bunten Magie- oder Dauer-Partikelwolken.
+- **Add-on-Erweiterungen:** Jedes Add-on pflegt eine eigene, knappe `.agents/rules/design-addon-<name>.md` für domänenspezifische Silhouetten, Farbcodes (z. B. Spannungsebenen) und Spezial-Widgets. Diese Datei darf die Master-Tokens (Abschnitt 3–6) ausschließlich ergänzen, niemals überschreiben.
 
-### Achse 1 – Rahmen-/Legierungsfarbe pro Tier (T1..T4)
-Der Gehäuserahmen (Außenkante, Eckbeschläge) übernimmt die Legierungsfarbe der Tier-Stufe T1..T4 aus der Stahl-/Legierungs-Rampe (5 Stufen, JAPPA, kein `#000000`).
-
-### Achse 2 – Tier-Namensschild
-`8x3px` Namensschild am Gehäuse in `#CBD9EB`-Strichen (Tier-Kennung). Schwere Klassen erhalten zusätzlich eine doppelte Unterstreichung und einen 1px-Akzentpunkt.
-
-### Achse 3 – Add-on-Signaturfarben
-
-| Add-on | Signatur |
-| :--- | :--- |
-| Core | `#5B6B85` / `#3B8DF8` |
-| Power & Grid | `#E0A82E`; schwarz-gelbe 2px-Warnkante an HV-Buchsen ab 20 kV |
-| IT | `#3B8DF8` / `#54C7EC` |
-| Industry | `#C86D3B` |
