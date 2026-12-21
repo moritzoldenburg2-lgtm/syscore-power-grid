@@ -1,7 +1,10 @@
 package de.mts.syscore.power.platform.cabinet;
 
 import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -28,6 +31,22 @@ public class EStopPillarBlock extends Block implements net.neoforged.neoforge.co
     private static final VoxelShape PILLAR_SHAPE = Block.box(5, 0, 5, 11, 16, 11);
 
     private static final Map<Direction, VoxelShape> SHAPES = new EnumMap<>(Direction.class);
+
+    /** Returns the interaction result for an empty hand — always TRY_WITH_EMPTY_HAND. */
+    static InteractionResult emptyHandResult() {
+        return InteractionResult.TRY_WITH_EMPTY_HAND;
+    }
+
+    /** Returns true if the given block entity can be reset with an empty hand. */
+    static boolean canResetWithEmptyHand(BlockEntity be, ItemStack stack) {
+        if (!stack.isEmpty()) {
+            return false;
+        }
+        if (be instanceof EStopPillarBlockEntity pillar && pillar.isPressed()) {
+            return true;
+        }
+        return false;
+    }
 
     static {
         for (Direction dir : Direction.Plane.HORIZONTAL) {
@@ -81,7 +100,7 @@ public class EStopPillarBlock extends Block implements net.neoforged.neoforge.co
         // Empty hand: NEVER consume here — always fall through to useWithoutItem so a
         // latched pillar can really be reset by right-clicking with an empty hand.
         if (stack.isEmpty()) {
-            return net.minecraft.world.InteractionResult.TRY_WITH_EMPTY_HAND;
+            return emptyHandResult();
         }
         // Shift-click with an item in hand: couple the pillar with the switchboard
         // BEHIND the pillar (the facing direction points away from the player, so the
