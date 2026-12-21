@@ -156,10 +156,9 @@ class SwitchboardSyncPayloadTest {
                 "syscore_power:battery_storage");
 
         SwitchboardSyncPayload original = new SwitchboardSyncPayload(
-                2, 5, true, 999L, 3, 1, true, 4, "e_stop",
+                2, 5, true, 999L, 3, 1, true, 4, "syscore_power:e_stop",
                 230.0, 10.0, 2300.0, 5000.0, 50.0, 46.0,
                 true, modules, 2, pos);
-
         SwitchboardSyncPayload decoded = roundTrip(original);
 
         // BlockPos

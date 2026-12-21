@@ -75,14 +75,21 @@ class SwitchboardDoorTest {
             assertEquals(8.0, rightSwing, 1e-6, "OPEN swing depth (hinge_left=false) for " + facing);
 
             // --- hinge-edge check: the slab is anchored at the outer edge of the
-            //     hinge side (left = counter-clockwise neighbour of FACING). The
-            //     offset axis is perpendicular to both FACING and the thickness axis. ---
-            if (facing == Direction.NORTH || facing == Direction.SOUTH) {
-                // Slab offset on X; swing on Z. Hinge-left anchored at x=0..2.
+            //     hinge side. Hinge positions per facing (from implementation):
+            //     NORTH left=x0..2, SOUTH left=x14..16, WEST left=z14..16, EAST left=z0..2. ---
+            if (facing == Direction.NORTH) {
                 assertHingeAtX(leftShape, 0.0, 2.0, "hinge_left=true at " + facing);
                 assertHingeAtX(rightShape, 14.0, 16.0, "hinge_left=false at " + facing);
-            } else {
-                // Slab offset on Z; swing on X. Hinge-left anchored at z=0..2.
+            } else if (facing == Direction.SOUTH) {
+                // SOUTH: hinge-left is on the right side of the block (x=14..16).
+                assertHingeAtX(leftShape, 14.0, 16.0, "hinge_left=true at " + facing);
+                assertHingeAtX(rightShape, 0.0, 2.0, "hinge_left=false at " + facing);
+            } else if (facing == Direction.WEST) {
+                // WEST: hinge-left is on the back side of the block (z=14..16).
+                assertHingeAtZ(leftShape, 14.0, 16.0, "hinge_left=true at " + facing);
+                assertHingeAtZ(rightShape, 0.0, 2.0, "hinge_left=false at " + facing);
+            } else { // EAST
+                // EAST: hinge-left is on the front side of the block (z=0..2).
                 assertHingeAtZ(leftShape, 0.0, 2.0, "hinge_left=true at " + facing);
                 assertHingeAtZ(rightShape, 14.0, 16.0, "hinge_left=false at " + facing);
             }
