@@ -1,179 +1,208 @@
 package de.mts.syscore.power.platform.network;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import de.mts.syscore.api.LockoutReason;
-import io.netty.buffer.Unpooled;
+import de.mts.syscore.power.core.lockout.PowerGridLockouts;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 /**
- * Round-trip tests for {@link SwitchboardSyncPayload}.
- *
- * <p>Tests cover: 64-bit wattTripLimit, double telemetry, lockoutKey resolution
- * (known and unknown keys), and full encode/decode fidelity.
+ * Round-Trip-Tests für {@link SwitchboardSyncPayload}:
+ * <ul>
+ *   <li>Alle 11 PowerGridLockouts-Konstanten via encode/decode</li>
+ *   <li>64-bit wattTripLimit > Integer.MAX_VALUE verlustfrei</li>
+ *   <li>double-Telemetrie exakt (Double.doubleToLongBits-Gleichheit)</li>
+ *   <li>BlockPos und Modul-Listen-Roundtrip</li>
+ * </ul>
  */
 class SwitchboardSyncPayloadTest {
 
-    private FriendlyByteBuf buf() {
-        return new FriendlyByteBuf(Unpooled.buffer());
+    /** FriendlyByteBuf für Tests — wird einmalig initialisiert. */
+    private static FriendlyByteBuf buf;
+
+    @BeforeAll
+    static void setUp() {
+        // PowerGridLockouts bootstrap: registriert alle 11 syscore_power-* Keys
+        PowerGridLockouts.bootstrap();
+
+        // Netty-Buffer ohne ThreadLocal-Pooling (sicher für JUnit)
+        buf = new FriendlyByteBuf(
+                io.netty.buffer.ByteBufAllocator.DEFAULT.buffer(256));
     }
 
-    // ---- round-trip: full payload ----
+    /** Helper: Payload encoden, Buffer zurücksetzen und decodieren. */
+    private static SwitchboardSyncPayload roundTrip(SwitchboardSyncPayload payload) {
+        buf.clear();
+        SwitchboardSyncPayload.encode(buf, payload);
+        return SwitchboardSyncPayload.decode(buf);
+    }
+
+    // ──────────────────────────────────────────────
+    // 1. Roundtrip über ALLE 11 PowerGridLockouts-Konstanten
+    // ──────────────────────────────────────────────
 
     @Test
-    void fullRoundTrip() {
+    void roundTrip_allLockoutReasons() {
+        for (LockoutReason reason : PowerGridLockouts.all()) {
+            String lockoutKey = reason.key().toString();
+
+            SwitchboardSyncPayload original = new SwitchboardSyncPayload(
+                    0, 0, false, 0L, 0, 0, false, 0, lockoutKey,
+                    0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, List.of(), 0, BlockPos.ZERO);
+
+            SwitchboardSyncPayload decoded = roundTrip(original);
+
+            // Identität: lockoutReason() muss dieselbe Singleton-Instanz liefern
+            assertSame(reason, decoded.lockoutReason(),
+                    "lockoutReason() für key=" + lockoutKey + " sollte identisch sein");
+        }
+    }
+
+    /** Auch NONE (Core) und ein unbekannter Key müssen korrekt behandelt werden. */
+    @Test
+    void roundTrip_noneAndUnknownLockoutKey() {
+        // NONE
+        SwitchboardSyncPayload nonePayload = new SwitchboardSyncPayload(
+                0, 0, false, 0L, 0, 0, false, 0,
+                LockoutReason.NONE.key().toString(),
+                0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, List.of(), 0, BlockPos.ZERO);
+
+        SwitchboardSyncPayload decodedNone = roundTrip(nonePayload);
+        assertSame(LockoutReason.NONE, decodedNone.lockoutReason());
+
+        // Unbekannter Key → sollte auf NONE fallbacken
+        SwitchboardSyncPayload unknownPayload = new SwitchboardSyncPayload(
+                0, 0, false, 0L, 0, 0, false, 0,
+                "syscore_power:unknown_reason_xyz",
+                0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, List.of(), 0, BlockPos.ZERO);
+
+        SwitchboardSyncPayload decodedUnknown = roundTrip(unknownPayload);
+        assertSame(LockoutReason.NONE, decodedUnknown.lockoutReason());
+    }
+
+    // ──────────────────────────────────────────────
+    // 2. wattTripLimit > Integer.MAX_VALUE (64-bit)
+    // ──────────────────────────────────────────────
+
+    @Test
+    void roundTrip_wattTripLimitExceedsIntMax() {
+        long bigValue = 5_000_000_000L; // > Integer.MAX_VALUE (2.147.483.647)
+
         SwitchboardSyncPayload original = new SwitchboardSyncPayload(
-                2,           // roleOrdinal
-                1,           // breakerOrdinal
-                true,        // lotoLocked
-                5_000_000_000L, // wattTripLimit > Integer.MAX_VALUE
-                3,           // uflsOrdinal
-                2,           // doorOrdinal
-                true,        // doorOpen
-                0,           // visualOrdinal
-                "THERMAL_OVERLOAD", // lockoutKey
-                239.975,     // volts
-                61.7,        // amps
-                14625.0,     // watts
-                20000.0,     // maxWatts
-                61.7,        // frequencyHz
-                73.125,      // loadPercent
-                true,        // n1Redundant
-                List.of("FEED_THROUGH_CLAMP", "BREAKER_CLAMP"), // modules
-                1,           // tierLevel
-                new BlockPos(10, 20, 30) // pos
-        );
+                0, 0, false, bigValue, 0, 0, false, 0, "none",
+                0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, List.of(), 0, BlockPos.ZERO);
 
-        FriendlyByteBuf buf = buf();
-        SwitchboardSyncPayload.encode(buf, original);
-
-        SwitchboardSyncPayload decoded = SwitchboardSyncPayload.decode(buf);
-
-        assertEquals(original.roleOrdinal(), decoded.roleOrdinal());
-        assertEquals(original.breakerOrdinal(), decoded.breakerOrdinal());
-        assertEquals(original.lotoLocked(), decoded.lotoLocked());
-        assertEquals(original.wattTripLimit(), decoded.wattTripLimit());
-        assertEquals(original.uflsOrdinal(), decoded.uflsOrdinal());
-        assertEquals(original.doorOrdinal(), decoded.doorOrdinal());
-        assertEquals(original.doorOpen(), decoded.doorOpen());
-        assertEquals(original.visualOrdinal(), decoded.visualOrdinal());
-        assertEquals(original.lockoutKey(), decoded.lockoutKey());
-        assertEquals(original.volts(), decoded.volts(), 1e-9);
-        assertEquals(original.amps(), decoded.amps(), 1e-9);
-        assertEquals(original.watts(), decoded.watts(), 1e-9);
-        assertEquals(original.maxWatts(), decoded.maxWatts(), 1e-9);
-        assertEquals(original.frequencyHz(), decoded.frequencyHz(), 1e-9);
-        assertEquals(original.loadPercent(), decoded.loadPercent(), 1e-9);
-        assertEquals(original.n1Redundant(), decoded.n1Redundant());
-        assertEquals(original.modules(), decoded.modules());
-        assertEquals(original.tierLevel(), decoded.tierLevel());
-        assertEquals(original.pos(), decoded.pos());
+        SwitchboardSyncPayload decoded = roundTrip(original);
+        assertEquals(bigValue, decoded.wattTripLimit(),
+                "wattTripLimit muss verlustfrei durch encode/decode kommen");
     }
 
-    // ---- 64-bit wattTripLimit ----
+    // ──────────────────────────────────────────────
+    // 3. double-Telemetrie: exakte Bitgleichheit
+    // ──────────────────────────────────────────────
 
     @Test
-    void wattTripLimitLongRoundTrip() {
-        long bigLimit = 5_000_000_000L; // > Integer.MAX_VALUE
-        SwitchboardSyncPayload payload = new SwitchboardSyncPayload(
-                0, 0, false, bigLimit, 0, 0, false, 0, "NONE",
-                0, 0, 0, 0, 0, 0, false, List.of(), 0, BlockPos.ZERO
-        );
+    void roundTrip_doubleTelemetryExactBits() {
+        double volts = 400.25;
+        double amps = 123.456;
+        double watts = 98765.4321;
+        double maxWatts = 1e9;
+        double frequencyHz = 50.0123456789;
+        double loadPercent = 87.654;
 
-        FriendlyByteBuf buf = buf();
-        SwitchboardSyncPayload.encode(buf, payload);
-        SwitchboardSyncPayload decoded = SwitchboardSyncPayload.decode(buf);
+        SwitchboardSyncPayload original = new SwitchboardSyncPayload(
+                0, 0, false, 0L, 0, 0, false, 0, "none",
+                volts, amps, watts, maxWatts, frequencyHz, loadPercent,
+                false, List.of(), 0, BlockPos.ZERO);
 
-        assertEquals(bigLimit, decoded.wattTripLimit());
+        SwitchboardSyncPayload decoded = roundTrip(original);
+
+        // Exakte Double.bitToLong-Gleichheit (kein floating-point-Vergleich)
+        assertEquals(Double.doubleToLongBits(volts),
+                Double.doubleToLongBits(decoded.volts()),
+                "volts bits must match exactly");
+        assertEquals(Double.doubleToLongBits(amps),
+                Double.doubleToLongBits(decoded.amps()),
+                "amps bits must match exactly");
+        assertEquals(Double.doubleToLongBits(watts),
+                Double.doubleToLongBits(decoded.watts()),
+                "watts bits must match exactly");
+        assertEquals(Double.doubleToLongBits(maxWatts),
+                Double.doubleToLongBits(decoded.maxWatts()),
+                "maxWatts bits must match exactly");
+        assertEquals(Double.doubleToLongBits(frequencyHz),
+                Double.doubleToLongBits(decoded.frequencyHz()),
+                "frequencyHz bits must match exactly");
+        assertEquals(Double.doubleToLongBits(loadPercent),
+                Double.doubleToLongBits(decoded.loadPercent()),
+                "loadPercent bits must match exactly");
     }
 
-    // ---- double telemetry round-trip ----
+    // ──────────────────────────────────────────────
+    // 4. BlockPos und Modul-Listen-Roundtrip
+    // ──────────────────────────────────────────────
 
     @Test
-    void doubleTelemetryRoundTrip() {
-        SwitchboardSyncPayload payload = new SwitchboardSyncPayload(
-                0, 0, false, 0, 0, 0, false, 0, "NONE",
-                239.975, 61.7, 14625.0, 20000.0, 61.7, 73.125,
-                false, List.of(), 0, BlockPos.ZERO
-        );
+    void roundTrip_blockPosAndModules() {
+        BlockPos pos = new BlockPos(123, -45, 678);
+        List<String> modules = List.of(
+                "syscore_power:cabinet_lv_01",
+                "syscore_power:breaker_main",
+                "syscore_power:battery_storage");
 
-        FriendlyByteBuf buf = buf();
-        SwitchboardSyncPayload.encode(buf, payload);
-        SwitchboardSyncPayload decoded = SwitchboardSyncPayload.decode(buf);
+        SwitchboardSyncPayload original = new SwitchboardSyncPayload(
+                2, 5, true, 999L, 3, 1, true, 4, "e_stop",
+                230.0, 10.0, 2300.0, 5000.0, 50.0, 46.0,
+                true, modules, 2, pos);
 
-        assertEquals(239.975, decoded.volts(), 1e-9);
-        assertEquals(61.7, decoded.amps(), 1e-9);
-        assertEquals(14625.0, decoded.watts(), 1e-9);
-        assertEquals(20000.0, decoded.maxWatts(), 1e-9);
-        assertEquals(61.7, decoded.frequencyHz(), 1e-9);
-        assertEquals(73.125, decoded.loadPercent(), 1e-9);
-    }
+        SwitchboardSyncPayload decoded = roundTrip(original);
 
-    // ---- lockoutKey resolution ----
+        // BlockPos
+        assertEquals(pos.getX(), decoded.pos().getX());
+        assertEquals(pos.getY(), decoded.pos().getY());
+        assertEquals(pos.getZ(), decoded.pos().getZ());
 
-    @Test
-    void knownLockoutKeyResolves() {
-        SwitchboardSyncPayload payload = new SwitchboardSyncPayload(
-                0, 0, false, 0, 0, 0, false, 0, "THERMAL_OVERLOAD",
-                0, 0, 0, 0, 0, 0, false, List.of(), 0, BlockPos.ZERO
-        );
+        // Module-Liste (Größe und Inhalt)
+        List<String> decodedModules = decoded.modules();
+        assertNotNull(decodedModules);
+        assertEquals(modules.size(), decodedModules.size(), "Module count must match");
+        for (int i = 0; i < modules.size(); i++) {
+            assertEquals(modules.get(i), decodedModules.get(i),
+                    "Module at index " + i + " must match");
+        }
 
-        assertEquals(LockoutReason.THERMAL_OVERLOAD, payload.lockoutReason());
-    }
-
-    @Test
-    void unknownLockoutKeyFallsBackToNone() {
-        SwitchboardSyncPayload payload = new SwitchboardSyncPayload(
-                0, 0, false, 0, 0, 0, false, 0, "myaddon:custom_lockout",
-                0, 0, 0, 0, 0, 0, false, List.of(), 0, BlockPos.ZERO
-        );
-
-        assertEquals(LockoutReason.NONE, payload.lockoutReason());
+        // Alle anderen Felder auch prüfen
+        assertEquals(2, decoded.roleOrdinal());
+        assertEquals(5, decoded.breakerOrdinal());
+        assertTrue(decoded.lotoLocked());
+        assertEquals(999L, decoded.wattTripLimit());
+        assertEquals(3, decoded.uflsOrdinal());
+        assertEquals(1, decoded.doorOrdinal());
+        assertTrue(decoded.doorOpen());
+        assertEquals(4, decoded.visualOrdinal());
+        assertEquals("e_stop", decoded.lockoutKey());
+        assertSame(PowerGridLockouts.E_STOP, decoded.lockoutReason());
+        assertTrue(decoded.n1Redundant());
+        assertEquals(2, decoded.tierLevel());
     }
 
     @Test
-    void nullLockoutKeyResolvesToNone() {
-        SwitchboardSyncPayload payload = new SwitchboardSyncPayload(
-                0, 0, false, 0, 0, 0, false, 0, null,
-                0, 0, 0, 0, 0, 0, false, List.of(), 0, BlockPos.ZERO
-        );
+    void roundTrip_nullPosAndNullModules() {
+        SwitchboardSyncPayload original = new SwitchboardSyncPayload(
+                0, 0, false, 0L, 0, 0, false, 0, "none",
+                0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false, null, 0, null);
 
-        assertEquals(LockoutReason.NONE, payload.lockoutReason());
-    }
+        SwitchboardSyncPayload decoded = roundTrip(original);
 
-    // ---- empty modules list ----
-
-    @Test
-    void emptyModulesRoundTrip() {
-        SwitchboardSyncPayload payload = new SwitchboardSyncPayload(
-                0, 0, false, 0, 0, 0, false, 0, "NONE",
-                0, 0, 0, 0, 0, 0, false, List.of(), 0, BlockPos.ZERO
-        );
-
-        FriendlyByteBuf buf = buf();
-        SwitchboardSyncPayload.encode(buf, payload);
-        SwitchboardSyncPayload decoded = SwitchboardSyncPayload.decode(buf);
-
-        assertTrue(decoded.modules().isEmpty());
-    }
-
-    // ---- null pos handling ----
-
-    @Test
-    void nullPosHandled() {
-        SwitchboardSyncPayload payload = new SwitchboardSyncPayload(
-                0, 0, false, 0, 0, 0, false, 0, "NONE",
-                0, 0, 0, 0, 0, 0, false, List.of(), 0, null
-        );
-
-        FriendlyByteBuf buf = buf();
-        SwitchboardSyncPayload.encode(buf, payload);
-        SwitchboardSyncPayload decoded = SwitchboardSyncPayload.decode(buf);
-
+        // Null-Pos wird zu BlockPos.ZERO codiert
         assertEquals(BlockPos.ZERO, decoded.pos());
+
+        // Null-Modules wird zu leerer Liste codiert
+        assertTrue(decoded.modules().isEmpty());
     }
 }
