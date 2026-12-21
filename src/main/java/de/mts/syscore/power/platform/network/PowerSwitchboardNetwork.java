@@ -132,8 +132,8 @@ public final class PowerSwitchboardNetwork {
                     if (slotIndex >= 0 && slotIndex < mods.size()) {
                         TerminalModuleKind removedKind = mods.get(slotIndex);
                         if (be.removeModule(removedKind)) {
-                            net.minecraft.world.item.Item clampItem =
-                                    de.mts.syscore.power.registry.PowerItems.CLAMP_ITEMS.get(removedKind);
+                            var clampHolder = de.mts.syscore.power.registry.PowerItems.CLAMP_ITEMS.get(removedKind);
+                            net.minecraft.world.item.Item clampItem = clampHolder == null ? null : clampHolder.value();
                             if (clampItem != null) {
                                 net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(clampItem);
                                 player.getInventory().placeItemBackInInventory(stack);

@@ -51,42 +51,48 @@ class EStopPillarInteractionTest {
     }
 
     @Test
-    void testEmptyHandResultAlwaysTryWithEmptyHand() throws Exception {
-        // Verify via reflection that emptyHandResult() returns the exact enum constant.
-        var method = EStopPillarBlock.class.getDeclaredMethod("emptyHandResult");
-        assertEquals(InteractionResult.TRY_WITH_EMPTY_HAND, method.invoke(null),
-            "emptyHandResult() must return InteractionResult.TRY_WITH_EMPTY_HAND");
-
-        // Verify it is NEVER any other result
-        assertNotEquals(InteractionResult.FAIL, method.invoke(null));
-        assertNotEquals(InteractionResult.PASS, method.invoke(null));
-        assertNotEquals(InteractionResult.SUCCESS_SERVER, method.invoke(null));
-        assertNotEquals(InteractionResult.SUCCESS, method.invoke(null));
-    }
-
-    @Test
-    void testCanResetWithEmptyHand_PressedAndEmpty() throws Exception {
-        // Create a mock BlockEntity via reflection — we can't instantiate without registry.
-        // Instead, verify the contract: pressed=true + empty stack → true.
-        var method = EStopPillarBlock.class.getDeclaredMethod("canResetWithEmptyHand",
-            net.minecraft.world.level.block.entity.BlockEntity.class,
-            net.minecraft.world.item.ItemStack.class);
-
-        // We can't easily create a real BlockEntity without registry, so test via source inspection.
+    void testEmptyHandContractInUseItemOnSource() throws Exception {
+        // The useItemOn(...) contract: an empty stack must ALWAYS yield
+        // TRY_WITH_EMPTY_HAND (never FAIL/PASS/SUCCESS_SERVER) so that the
+        // latched pillar can be reset via useWithoutItem. Verified against the
+        // real source because a full Level mock is not available in unit tests.
         String source = new String(java.nio.file.Files.readAllBytes(
             java.nio.file.Paths.get("src/main/java/de/mts/syscore/power/platform/cabinet/EStopPillarBlock.java")));
 
-        // Must check stack.isEmpty() first
-        assertTrue(source.contains("!stack.isEmpty()"),
-            "canResetWithEmptyHand must check !stack.isEmpty()");
+        int emptyHandBranch = source.indexOf("if (stack.isEmpty())");
+        assertTrue(emptyHandBranch >= 0, "useItemOn must branch on stack.isEmpty() first");
+        String afterEmptyHand = source.substring(emptyHandBranch,
+                Math.min(source.length(), emptyHandBranch + 200));
+        assertTrue(afterEmptyHand.contains("InteractionResult.TRY_WITH_EMPTY_HAND"),
+            "The empty-hand branch of useItemOn MUST return TRY_WITH_EMPTY_HAND (never FAIL)");
 
-        // Must check EStopPillarBlockEntity.isPressed()
-        assertTrue(source.contains("EStopPillarBlockEntity") && source.contains("isPressed()"),
-            "canResetWithEmptyHand must check isPressed() on EStopPillarBlockEntity");
+        // The latched-state branch must also hand over to useWithoutItem.
+        int latchedBranch = source.indexOf("if (state.getValue(ESTOP_PRESSED))");
+        assertTrue(latchedBranch >= 0, "useItemOn must branch on ESTOP_PRESSED");
+        String afterLatched = source.substring(latchedBranch,
+                Math.min(source.length(), latchedBranch + 300));
+        assertTrue(afterLatched.contains("TRY_WITH_EMPTY_HAND"),
+            "The latched branch of useItemOn MUST return TRY_WITH_EMPTY_HAND (never FAIL)");
 
-        // Must return true for pressed + empty, false otherwise
-        assertTrue(source.contains("return true") || source.contains("return false"),
-            "canResetWithEmptyHand must have explicit return values");
+        // No bare FAIL before the press handling: FAIL must not appear in useItemOn at all.
+        int useItemOnStart = source.indexOf("public net.minecraft.world.InteractionResult useItemOn");
+        int useWithoutItemStart = source.indexOf("useWithoutItem", useItemOnStart);
+        String useItemOnBody = source.substring(useItemOnStart, useWithoutItemStart);
+        assertFalse(useItemOnBody.contains("InteractionResult.FAIL"),
+            "useItemOn must NEVER return FAIL — it would block the empty-hand reset path");
+    }
+
+    @Test
+    void testCouplingSearchesBehindPillar() throws Exception {
+        // Shift-coupling must search BEHIND the pillar (FACING.getOpposite()) and
+        // adjacent positions, not only in front of the mushroom button.
+        String source = new String(java.nio.file.Files.readAllBytes(
+            java.nio.file.Paths.get("src/main/java/de/mts/syscore/power/platform/cabinet/EStopPillarBlock.java")));
+
+        assertTrue(source.contains("state.getValue(FACING).getOpposite()"),
+            "Shift-coupling must search the cabinet BEHIND the pillar (FACING.getOpposite())");
+        assertTrue(source.contains("PowerEStopBridge.couple(level, pos, candidate)"),
+            "Found cabinets must be coupled via PowerEStopBridge.couple(...)");
     }
 
     @Test

@@ -100,7 +100,7 @@ public class EStopPillarBlock extends Block implements net.neoforged.neoforge.co
         // Empty hand: NEVER consume here — always fall through to useWithoutItem so a
         // latched pillar can really be reset by right-clicking with an empty hand.
         if (stack.isEmpty()) {
-            return emptyHandResult();
+            return net.minecraft.world.InteractionResult.TRY_WITH_EMPTY_HAND;
         }
         // Shift-click with an item in hand: couple the pillar with the switchboard
         // BEHIND the pillar (the facing direction points away from the player, so the

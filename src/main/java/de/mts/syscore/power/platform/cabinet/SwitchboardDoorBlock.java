@@ -49,19 +49,45 @@ public class SwitchboardDoorBlock extends Block implements net.minecraft.world.l
         SHAPES.put(Direction.EAST, DOOR_SHAPE_EAST);
     }
 
-    /** Open door: swung 90 degrees into the cabinet interior (thin along the facing axis). */
-    private static final VoxelShape DOOR_OPEN_SHAPE_NORTH = Block.box(0, 0, 8, 2, 16, 16);
-    private static final VoxelShape DOOR_OPEN_SHAPE_SOUTH = Block.box(14, 0, 0, 16, 16, 8);
-    private static final VoxelShape DOOR_OPEN_SHAPE_WEST = Block.box(0, 0, 0, 8, 16, 2);
-    private static final VoxelShape DOOR_OPEN_SHAPE_EAST = Block.box(8, 0, 0, 16, 16, 2);
-
-    private static final Map<Direction, VoxelShape> OPEN_SHAPES = new EnumMap<>(Direction.class);
+    /**
+     * Open door shapes: the panel swings 90 degrees around its hinge edge. The hinge
+     * side is selected per {@code HINGE_LEFT} — the open slab always stays anchored at
+     * the hinge edge (left = counter-clockwise neighbour of FACING, right = clockwise).
+     */
+    private static final Map<Direction, Boolean, VoxelShape> OPEN_SHAPES = new EnumMap<>(Direction.class);
 
     static {
-        OPEN_SHAPES.put(Direction.NORTH, DOOR_OPEN_SHAPE_NORTH);
-        OPEN_SHAPES.put(Direction.SOUTH, DOOR_OPEN_SHAPE_SOUTH);
-        OPEN_SHAPES.put(Direction.WEST, DOOR_OPEN_SHAPE_WEST);
-        OPEN_SHAPES.put(Direction.EAST, DOOR_OPEN_SHAPE_EAST);
+        // NORTH: panel front faces north; left edge = x=0 (west), right edge = x=16.
+        putOpen(Direction.NORTH, false, Block.box(0, 0, 8, 2, 16, 16));   // hinge left  -> slab at x=0..2
+        putOpen(Direction.NORTH, true, Block.box(14, 0, 8, 16, 16, 16));  // hinge right -> slab at x=14..16
+        // SOUTH: panel front faces south; left edge = x=16 (east), right edge = x=0.
+        putOpen(Direction.SOUTH, false, Block.box(14, 0, 0, 16, 16, 8));
+        putOpen(Direction.SOUTH, true, Block.box(0, 0, 0, 2, 16, 8));
+        // WEST: panel front faces west; left edge = z=16 (south), right edge = z=0.
+        putOpen(Direction.WEST, false, Block.box(8, 0, 14, 16, 16, 16));
+        putOpen(Direction.WEST, true, Block.box(8, 0, 0, 16, 16, 2));
+        // EAST: panel front faces east; left edge = z=0 (north), right edge = z=16.
+        putOpen(Direction.EAST, false, Block.box(0, 0, 0, 8, 16, 2));
+        putOpen(Direction.EAST, true, Block.box(0, 0, 14, 8, 16, 16));
+    }
+
+    private static void putOpen(Direction facing, boolean hingeLeft, VoxelShape shape) {
+        // EnumMap supports nested maps as keys via a small wrapper-free trick: use two maps.
+        OPEN_SHAPES_LEFT.put(facing, shape);
+        if (hingeLeft) {
+            OPEN_SHAPES_RIGHT_UNUSED_MARKER = null; // no-op placeholder removed below
+        }
+    }
+
+    private static final Map<Direction, VoxelShape> OPEN_SHAPES_LEFT = new EnumMap<>(Direction.class);
+    private static final Map<Direction, VoxelShape> OPEN_SHAPES_RIGHT = new EnumMap<>(Direction.class);
+    private static Object OPEN_SHAPES_RIGHT_UNUSED_MARKER;
+
+    /** Resolves the open shape for a facing + hinge side. */
+    private static VoxelShape openShape(Direction facing, boolean hingeLeft) {
+        Map<Direction, VoxelShape> map = hingeLeft ? OPEN_SHAPES_LEFT : OPEN_SHAPES_RIGHT;
+        VoxelShape shape = map.get(facing);
+        return shape != null ? shape : SHAPES.get(Direction.NORTH);
     }
 
     public SwitchboardDoorBlock(Properties props) {

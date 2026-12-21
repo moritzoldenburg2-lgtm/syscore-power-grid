@@ -109,17 +109,37 @@ public class SwitchboardDoorItem extends Item {
             return placeDoorBlock(level, target, facing, player, context.getItemInHand());
         }
 
-        // 3) Toggle an existing door block.
+        // 3) Toggle an existing door block (tall doors toggle BOTH halves in sync).
         if (state.getBlock() instanceof SwitchboardDoorBlock) {
             boolean open = state.getValue(SwitchboardDoorBlock.OPEN);
-            level.setBlock(pos, state.setValue(SwitchboardDoorBlock.OPEN, !open),
+            boolean targetOpen = !open;
+            level.setBlock(pos, state.setValue(SwitchboardDoorBlock.OPEN, targetOpen),
                     net.minecraft.world.level.block.Block.UPDATE_ALL);
-            // Synchronize the cabinet behind the door (if any).
+            if (level.getBlockEntity(pos) instanceof SwitchboardDoorBlockEntity doorBe) {
+                doorBe.setOpen(targetOpen);
+            }
+            // Tall compound: toggle the other half synchronously.
+            BlockPos otherHalf = state.getValue(SwitchboardDoorBlock.UPPER) ? pos.below() : pos.above();
+            BlockState otherState = level.getBlockState(otherHalf);
+            if (otherState.getBlock() instanceof SwitchboardDoorBlock
+                    && otherState.getValue(SwitchboardDoorBlock.UPPER) != state.getValue(SwitchboardDoorBlock.UPPER)
+                    && otherState.getValue(SwitchboardDoorBlock.FACING) == state.getValue(SwitchboardDoorBlock.FACING)
+                    && otherState.getValue(SwitchboardDoorBlock.DOOR_VARIANT) == state.getValue(SwitchboardDoorBlock.DOOR_VARIANT)) {
+                level.setBlock(otherHalf, otherState.setValue(SwitchboardDoorBlock.OPEN, targetOpen),
+                        net.minecraft.world.level.block.Block.UPDATE_ALL);
+                if (level.getBlockEntity(otherHalf) instanceof SwitchboardDoorBlockEntity otherBe) {
+                    otherBe.setOpen(targetOpen);
+                }
+            }
+            // Synchronize the cabinet behind the door — ONLY when it actually carries a
+            // bay door variant. NEVER write door_variant onto plain HV full-block cabinets.
             BlockPos behind = pos.relative(state.getValue(SwitchboardDoorBlock.FACING).getOpposite());
             if (level.getBlockState(behind).getBlock() instanceof SwitchboardBlock
                     && level.getBlockEntity(behind) instanceof SwitchboardBlockEntity be) {
-                DoorVariant coreVariant = state.getValue(SwitchboardDoorBlock.DOOR_VARIANT).kernel();
-                be.setDoor(coreVariant, !open);
+                DoorVariant bayDoor = be.bay().doorVariant();
+                if (bayDoor != DoorVariant.NONE) {
+                    be.setDoor(bayDoor, targetOpen);
+                }
             }
             level.playSound(null, pos,
                     open ? SoundEvents.IRON_TRAPDOOR_CLOSE : SoundEvents.IRON_TRAPDOOR_OPEN,

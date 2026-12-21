@@ -172,8 +172,22 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable,
     protected void affectNeighborsAfterRemoval(BlockState state, net.minecraft.server.level.ServerLevel level,
                                                net.minecraft.core.BlockPos pos, boolean movedByPiston) {
         super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
-        updateConnectedBus(level, pos);
-        updateNeighbourBus(level, pos);
+        // The block at pos is already AIR here — NEVER re-read it from the level.
+        // Use the FACING carried by the removal parameter for neighbour lookup.
+        updateNeighbourBus(level, pos, state.getValue(FACING));
+    }
+
+    /**
+     * Updates the connected-bus shape of same-tier cabinet neighbours using an
+     * explicit facing (required after removal, when {@code pos} is already AIR).
+     */
+    private void updateNeighbourBus(Level level, net.minecraft.core.BlockPos pos, Direction facing) {
+        for (Direction side : new Direction[] {facing.getClockWise(), facing.getCounterClockWise()}) {
+            net.minecraft.core.BlockPos neighbourPos = pos.relative(side);
+            if (level.getBlockState(neighbourPos).getBlock() instanceof SwitchboardBlock other) {
+                other.updateConnectedBus(level, neighbourPos);
+            }
+        }
     }
 
     /** Recomputes CONNECTED_BUS for the cabinet at {@code pos} from its side neighbours. */
