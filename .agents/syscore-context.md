@@ -27,3 +27,11 @@
 ## 5. Pflicht-Tests vor Abschluss
 - Jede Netzwerk-/Snapshot-Klasse braucht einen **echten Round-Trip-Unit-Test** (`encode -> decode -> apply`) inkl. 64-Bit-Werten (`wattTripLimit > Integer.MAX_VALUE`, `double`-Telemetrie) und Add-on-`PowerGridLockouts`.
 - Asset-Tests pruefen neben 16x16 & `#000000` auch echte `multipart`/BlockState-Vollstaendigkeit und `y`-Rotationen.
+
+## 6. Verbindliche Asset-, Interaction- & Multi-Dim-Regeln (Phase 2+ Hardened)
+- **Vanilla Multipart BlockStates:** `blockstates/*.json` nutzen AUSSCHLIESSLICH flache Property-Maps in `"when"` (z.B. `{"facing": "north", "loto_locked": "true"}` oder `"AND"`/`"OR"`, kein `"when"` fuer unbedingte Teile) — NIEMALS `"match_all"`, `"type"`, `"minecraft:blockstate_condition"`, `"minecraft:all_of"` oder `"minecraft:bool"`.
+- **Block-/Item-Modelle:** `models/block/*.json` duerfen NIEMALS `"multipart"` oder `"elements": []` (ausser Fluid-Particle-Models) enthalten; jede in BlockStates referenzierte Model-JSON und jede Textur-PNG muss real existieren.
+- **Pillow RGBA:** In `tools/generate_assets.py` muessen ALLE Pixelwerte 4-Tupel `(r, g, b, 255)` sein — niemals nackte 24-Bit-Integers (`0xRRGGBB` -> Alpha 0!).
+- **MC 26.1.2 `useItemOn` vs `useWithoutItem`:** Wenn ein Block beide ueberschreibt, MUSS `useItemOn` fuer leere Hand / nicht-zutreffende Items `InteractionResult.TRY_WITH_EMPTY_HAND` zurueckgeben (nicht `FAIL` oder `PASS`), sonst wird `useWithoutItem` nie aufgerufen.
+- **Industrial Slate HMI Master-Palette (`DESIGN_RULES.md`):** Buttons Default `0xFF414D61`, Hover `0xFF4C5A70` + Rahmen `0xFF3B8DF8`, Active `0xFF234B82` + Text/Akzent `0xFF79BAFF`, Bevel `0xFF191F28` / `0xFF5B6B85`. Keine eigenen Sonderfarben.
+- **Singleplayer/Multi-Dim-Sicherheit:** Statische Server-Registries (wie `PowerProtectionRuntime`) muessen strikt nach `ResourceKey<Level>` (Dimension) + `BlockPos` getrennt sein und duerfen NIEMALS clientseitig mutiert werden (`!level.isClientSide()`).
