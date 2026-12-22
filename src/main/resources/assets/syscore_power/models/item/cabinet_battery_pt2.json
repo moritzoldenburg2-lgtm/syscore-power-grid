@@ -1,0 +1,6 @@
+{
+  "parent": "syscore_power:block/cabinet_battery_pt2_base",
+  "textures": {
+    "particle": "syscore_power:block/cabinet_battery_pt2_base"
+  }
+}

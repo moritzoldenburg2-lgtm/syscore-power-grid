@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "syscore_power:block/smes_cryo_casing"
+    }
+  }
+}

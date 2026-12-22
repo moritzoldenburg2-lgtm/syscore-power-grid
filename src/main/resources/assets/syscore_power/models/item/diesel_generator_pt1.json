@@ -1,0 +1,6 @@
+{
+  "parent": "syscore_power:block/diesel_generator_pt1_base",
+  "textures": {
+    "particle": "syscore_power:block/diesel_generator_pt1_base"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "syscore_power:block/turbine_rotor_housing",
+  "textures": {
+    "particle": "syscore_power:block/turbine_rotor_housing"
+  }
+}

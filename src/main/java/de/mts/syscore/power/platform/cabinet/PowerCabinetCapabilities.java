@@ -50,5 +50,28 @@ public final class PowerCabinetCapabilities {
         event.registerBlockEntity(SysCoreCapabilities.TOOL_INTERACTABLE, cvBe, (be, side) -> be);
         event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, cvBe,
                 (be, side) -> be.fluidHandler(side));
+
+        // Phase 4: Generators, synchronous condenser, and energy storage.
+        var genBe = de.mts.syscore.power.registry.PowerBlockEntities.GENERATOR_BE.get();
+        event.registerBlockEntity(SysCoreCapabilities.POWER_ENDPOINT, genBe,
+                (be, side) -> be.state().spec().family().isMultiblock() ? null : be);
+        event.registerBlockEntity(SysCoreCapabilities.POWER_SOURCE, genBe,
+                (be, side) -> be.state().spec().family().isMultiblock() ? null : be.asPowerSource());
+        event.registerBlockEntity(SysCoreCapabilities.LOTO_LOCKABLE, genBe, (be, side) -> be);
+        event.registerBlockEntity(SysCoreCapabilities.TELEMETRY_PROVIDER, genBe, (be, side) -> be);
+        event.registerBlockEntity(SysCoreCapabilities.TOOL_INTERACTABLE, genBe, (be, side) -> be);
+        event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, genBe,
+                (be, side) -> be.fluidHandler(side));
+
+        var stBe = de.mts.syscore.power.registry.PowerBlockEntities.ENERGY_STORAGE_BE.get();
+        event.registerBlockEntity(SysCoreCapabilities.POWER_ENDPOINT, stBe,
+                (be, side) -> be.asCableEndpoint());
+        event.registerBlockEntity(SysCoreCapabilities.POWER_SOURCE, stBe,
+                (be, side) -> be.state().spec().family().isMultiblock() ? null : be.asPowerSource());
+        event.registerBlockEntity(SysCoreCapabilities.LOTO_LOCKABLE, stBe, (be, side) -> be);
+        event.registerBlockEntity(SysCoreCapabilities.TELEMETRY_PROVIDER, stBe, (be, side) -> be);
+        event.registerBlockEntity(SysCoreCapabilities.TOOL_INTERACTABLE, stBe, (be, side) -> be);
+        event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, stBe,
+                (be, side) -> be.fluidHandler(side));
     }
 }

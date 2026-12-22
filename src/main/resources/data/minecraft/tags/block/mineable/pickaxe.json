@@ -40,6 +40,27 @@
     "syscore_power:fe_converter_controller_pt5",
     "syscore_power:fe_converter_controller_pt6",
     "syscore_power:fe_converter_controller_pt7",
-    "syscore_power:fe_converter_controller_pt8"
+    "syscore_power:fe_converter_controller_pt8",
+    "syscore_power:turbine_casing",
+    "syscore_power:turbine_rotor_housing",
+    "syscore_power:bess_casing",
+    "syscore_power:bess_rack_block",
+    "syscore_power:smes_cryo_casing",
+    "syscore_power:diesel_generator_pt1",
+    "syscore_power:diesel_generator_pt2",
+    "syscore_power:synchronous_condenser_pt4",
+    "syscore_power:sync_turbine_controller_pt3",
+    "syscore_power:sync_turbine_controller_pt4",
+    "syscore_power:sync_turbine_controller_pt5",
+    "syscore_power:sync_turbine_controller_pt6",
+    "syscore_power:online_ups_230v",
+    "syscore_power:exotic_ups_48v",
+    "syscore_power:cabinet_battery_pt2",
+    "syscore_power:cabinet_battery_pt3",
+    "syscore_power:bess_controller_pt4",
+    "syscore_power:bess_controller_pt5",
+    "syscore_power:bess_controller_pt6",
+    "syscore_power:smes_controller_pt7",
+    "syscore_power:smes_controller_pt8"
   ]
 }

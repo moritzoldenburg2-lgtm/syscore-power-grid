@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "syscore_power:diesel_generator_pt1",
+    "syscore_power:diesel_generator_pt2",
+    "syscore_power:synchronous_condenser_pt4",
+    "syscore_power:sync_turbine_controller_pt3",
+    "syscore_power:sync_turbine_controller_pt4",
+    "syscore_power:sync_turbine_controller_pt5",
+    "syscore_power:sync_turbine_controller_pt6"
+  ]
+}

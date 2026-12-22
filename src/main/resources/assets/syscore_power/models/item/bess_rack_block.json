@@ -1,0 +1,6 @@
+{
+  "parent": "syscore_power:block/bess_rack_block",
+  "textures": {
+    "particle": "syscore_power:block/bess_rack_block"
+  }
+}

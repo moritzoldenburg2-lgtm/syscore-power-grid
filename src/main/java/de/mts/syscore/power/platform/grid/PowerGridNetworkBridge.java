@@ -170,20 +170,48 @@ public final class PowerGridNetworkBridge {
             Collection<FeConverterControllerBlockEntity> converters,
             Collection<TransformerBushingBlockEntity> bushings
     ) {
+        tickDimension(level, bays, transformers, converters, bushings,
+                java.util.List.of(), java.util.List.of(), null);
+    }
+
+    /**
+     * Executes one solve + frequency-dynamics + active FE push pass for a loaded {@link ServerLevel}.
+     * Rebuilds the cached cable topology only when {@link GridTopologyService} version
+     * or the registered endpoint set changes.
+     */
+    public static void tickDimension(
+            @Nullable ServerLevel level,
+            Collection<SwitchboardBlockEntity> bays,
+            Collection<TransformerControllerBlockEntity> transformers,
+            Collection<FeConverterControllerBlockEntity> converters,
+            Collection<TransformerBushingBlockEntity> bushings,
+            Collection<de.mts.syscore.power.platform.generation.GeneratorBlockEntity> generators,
+            Collection<de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity> storages,
+            @Nullable de.mts.syscore.power.core.generation.GridFrequencyDynamics frequencyDynamics
+    ) {
         if (level == null) {
             return;
         }
-        if (bays.isEmpty() && transformers.isEmpty() && converters.isEmpty() && bushings.isEmpty()) {
+        if (bays.isEmpty() && transformers.isEmpty() && converters.isEmpty()
+                && bushings.isEmpty() && generators.isEmpty() && storages.isEmpty()) {
             return;
+        }
+
+        // Refresh local clamp coupling on 48V exotic UPS / 230V online UPS before signature check.
+        for (var st : storages) {
+            if (st != null && !st.isRemoved()) {
+                st.refreshLocalClampCoupling();
+                st.state().clearLiveWatts();
+            }
         }
 
         String dimId = level.dimension().identifier().toString();
         long version = GridTopologyService.instance().version(dimId, MediumType.POWER);
-        int signature = computeEndpointSignature(bays, transformers, converters, bushings);
+        int signature = computeEndpointSignature(bays, transformers, converters, bushings, generators, storages);
 
         CachedTopology cached = CACHES.get(level.dimension());
         if (cached == null || cached.topologyVersion() != version || cached.endpointSignature() != signature) {
-            cached = rebuildTopology(level, version, signature, bays, bushings);
+            cached = rebuildTopology(level, version, signature, bays, bushings, generators, storages);
             CACHES.put(level.dimension(), cached);
         }
 
@@ -241,6 +269,12 @@ public final class PowerGridNetworkBridge {
                     }));
         }
 
+        boolean hasActiveStorageOrFeInfeed = false;
+        double totalDemandWatts = 0.0;
+        double totalAvailableSyncSupplyWatts = 0.0;
+        List<de.mts.syscore.power.core.generation.GeneratorState> genStates = new ArrayList<>();
+        Map<NodePos, de.mts.syscore.power.core.generation.GeneratorState> gensByNode = new HashMap<>();
+
         for (FeConverterControllerBlockEntity cv : converters) {
             if (cv == null || cv.isRemoved()) {
                 continue;
@@ -256,6 +290,9 @@ public final class PowerGridNetworkBridge {
             String id = "fe_conv_" + cv.getBlockPos().getX() + "_" + cv.getBlockPos().getY() + "_" + cv.getBlockPos().getZ();
             ConverterDirection dir = cv.state().direction();
             if (dir == ConverterDirection.FE_TO_GRID) {
+                if (cv.state().availableGridOutputWatts() > 0.0) {
+                    hasActiveStorageOrFeInfeed = true;
+                }
                 builder.addSource(GridPowerSource.ofFeConverter(id, node, cv.state(), v -> {
                     cv.setLiveGridVolts(v);
                     if (bBe != null) {
@@ -263,6 +300,7 @@ public final class PowerGridNetworkBridge {
                     }
                 }));
             } else if (dir == ConverterDirection.GRID_TO_FE) {
+                totalDemandWatts += cv.state().demandedGridInputWatts();
                 builder.addSink(GridPowerSink.ofFeConverter(id, node, cv.state(), v -> {
                     cv.setLiveGridVolts(v);
                     if (bBe != null) {
@@ -272,6 +310,84 @@ public final class PowerGridNetworkBridge {
             } else {
                 cv.setLiveGridVolts(0.0);
                 cv.state().clearLiveMetrics();
+            }
+        }
+
+        double currentHz = frequencyDynamics != null ? frequencyDynamics.getGridFrequencyHz() : 50.0;
+        for (var gen : generators) {
+            if (gen == null || gen.isRemoved()) {
+                continue;
+            }
+            boolean isMb = gen.state().spec().family().isMultiblock();
+            BlockPos attachPos = isMb ? gen.boundGridBushingPos() : gen.getBlockPos();
+            if ((isMb && (!gen.state().isFormed() || attachPos == null))) {
+                gen.setLiveBusTelemetry(0.0, currentHz);
+                gen.state().clearLiveWatts();
+                continue;
+            }
+            TransformerBushingBlockEntity bBe = isMb ? bushingByPos.get(attachPos) : null;
+            NodePos node = PowerMultiblockManager.toNodePos(attachPos);
+            genStates.add(gen.state());
+            gensByNode.put(node, gen.state());
+            if (gen.state().spec().family().producesActivePower()) {
+                totalAvailableSyncSupplyWatts += gen.state().availableOutputWatts();
+                String id = "gen_" + gen.getBlockPos().asLong();
+                builder.addSource(GridPowerSource.ofGenerator(id, node, gen.state(), v -> {
+                    gen.setLiveBusTelemetry(v, currentHz);
+                    if (bBe != null) {
+                        bBe.setLiveVolts(v);
+                    }
+                }));
+            } else {
+                totalDemandWatts += gen.state().condenserDemandedWatts();
+                String id = "cond_" + gen.getBlockPos().asLong();
+                builder.addSink(GridPowerSink.ofCondenser(id, node, gen.state(), v -> {
+                    gen.setLiveBusTelemetry(v, currentHz);
+                    if (bBe != null) {
+                        bBe.setLiveVolts(v);
+                    }
+                }));
+            }
+        }
+
+        for (var st : storages) {
+            if (st == null || st.isRemoved()) {
+                continue;
+            }
+            var fam = st.state().spec().family();
+            BlockPos attachPos;
+            if (fam.isMultiblock()) {
+                attachPos = st.boundGridBushingPos();
+                if (!st.state().isFormed() || attachPos == null) {
+                    st.state().setLiveBusVolts(0.0);
+                    continue;
+                }
+            } else if (fam.isLocalClampOnly()) {
+                attachPos = st.coupledLocalSwitchboardPos();
+                if (attachPos == null || !st.state().isLocalClampCoupled()) {
+                    st.state().setLiveBusVolts(0.0);
+                    continue;
+                }
+            } else {
+                attachPos = st.getBlockPos();
+            }
+            TransformerBushingBlockEntity bBe = fam.isMultiblock() ? bushingByPos.get(attachPos) : null;
+            NodePos node = PowerMultiblockManager.toNodePos(attachPos);
+            String id = "storage_" + st.getBlockPos().asLong();
+            if (st.state().canDischarge()) {
+                hasActiveStorageOrFeInfeed = true;
+                builder.addSource(GridPowerSource.ofStorage(id + "_src", node, st.state(), v -> {
+                    if (bBe != null) {
+                        bBe.setLiveVolts(v);
+                    }
+                }));
+            }
+            if (st.state().canCharge()) {
+                builder.addSink(GridPowerSink.ofStorage(id + "_sink", node, st.state(), v -> {
+                    if (bBe != null) {
+                        bBe.setLiveVolts(v);
+                    }
+                }));
             }
         }
 
@@ -377,6 +493,16 @@ public final class PowerGridNetworkBridge {
 
         SOLVER.solve(builder.build());
 
+        // Detect dual ISOCHRONOUS masters per connected component and step frequency/inertia dynamics.
+        if (frequencyDynamics != null) {
+            if (!gensByNode.isEmpty()) {
+                List<Set<NodePos>> comps = buildConnectedComponents(cached.cables(), transformers);
+                frequencyDynamics.detectAndTripDualIsochronousMasters(comps, gensByNode);
+            }
+            frequencyDynamics.stepFrequency(
+                    genStates, totalDemandWatts, totalAvailableSyncSupplyWatts, hasActiveStorageOrFeInfeed);
+        }
+
         // Actively push buffered FE out of every GRID_TO_FE converter port.
         for (FeConverterControllerBlockEntity cv : converters) {
             if (cv != null && !cv.isRemoved() && cv.state().direction() == ConverterDirection.GRID_TO_FE) {
@@ -385,11 +511,55 @@ public final class PowerGridNetworkBridge {
         }
     }
 
+    private static List<Set<NodePos>> buildConnectedComponents(
+            List<GridCableSegment> cables,
+            Collection<TransformerControllerBlockEntity> transformers
+    ) {
+        Map<NodePos, NodePos> parent = new HashMap<>();
+        java.util.function.Function<NodePos, NodePos> find = new java.util.function.Function<>() {
+            @Override
+            public NodePos apply(NodePos x) {
+                NodePos p = parent.getOrDefault(x, x);
+                if (!p.equals(x)) {
+                    p = apply(p);
+                    parent.put(x, p);
+                } else {
+                    parent.putIfAbsent(x, x);
+                }
+                return p;
+            }
+        };
+        for (GridCableSegment seg : cables) {
+            NodePos ra = find.apply(seg.from());
+            NodePos rb = find.apply(seg.to());
+            if (!ra.equals(rb)) {
+                parent.put(ra, rb);
+            }
+        }
+        for (TransformerControllerBlockEntity tr : transformers) {
+            if (tr != null && !tr.isRemoved() && tr.state().canOperate()
+                    && tr.boundPrimaryBushingPos() != null && tr.boundSecondaryBushingPos() != null) {
+                NodePos ra = find.apply(PowerMultiblockManager.toNodePos(tr.boundPrimaryBushingPos()));
+                NodePos rb = find.apply(PowerMultiblockManager.toNodePos(tr.boundSecondaryBushingPos()));
+                if (!ra.equals(rb)) {
+                    parent.put(ra, rb);
+                }
+            }
+        }
+        Map<NodePos, Set<NodePos>> groups = new LinkedHashMap<>();
+        for (NodePos node : new ArrayList<>(parent.keySet())) {
+            groups.computeIfAbsent(find.apply(node), k -> new LinkedHashSet<>()).add(node);
+        }
+        return new ArrayList<>(groups.values());
+    }
+
     private static int computeEndpointSignature(
             Collection<SwitchboardBlockEntity> bays,
             Collection<TransformerControllerBlockEntity> transformers,
             Collection<FeConverterControllerBlockEntity> converters,
-            Collection<TransformerBushingBlockEntity> bushings
+            Collection<TransformerBushingBlockEntity> bushings,
+            Collection<de.mts.syscore.power.platform.generation.GeneratorBlockEntity> generators,
+            Collection<de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity> storages
     ) {
         int hash = 17;
         for (SwitchboardBlockEntity b : bays) {
@@ -425,6 +595,26 @@ public final class PowerGridNetworkBridge {
                 hash = 31 * hash + Long.hashCode(b.getBlockPos().asLong());
             }
         }
+        for (var g : generators) {
+            if (g != null && !g.isRemoved()) {
+                hash = 31 * hash + Long.hashCode(g.getBlockPos().asLong());
+                hash = 31 * hash + (g.state().isFormed() ? 1 : 0);
+                hash = 31 * hash + (g.state().isCoupled() ? 2 : 0);
+                if (g.boundGridBushingPos() != null) {
+                    hash = 31 * hash + Long.hashCode(g.boundGridBushingPos().asLong());
+                }
+            }
+        }
+        for (var s : storages) {
+            if (s != null && !s.isRemoved()) {
+                hash = 31 * hash + Long.hashCode(s.getBlockPos().asLong());
+                hash = 31 * hash + (s.state().isFormed() ? 1 : 0);
+                hash = 31 * hash + (s.state().isLocalClampCoupled() ? 2 : 0);
+                if (s.boundGridBushingPos() != null) {
+                    hash = 31 * hash + Long.hashCode(s.boundGridBushingPos().asLong());
+                }
+            }
+        }
         return hash;
     }
 
@@ -433,7 +623,9 @@ public final class PowerGridNetworkBridge {
             long version,
             int signature,
             Collection<SwitchboardBlockEntity> bays,
-            Collection<TransformerBushingBlockEntity> bushings
+            Collection<TransformerBushingBlockEntity> bushings,
+            Collection<de.mts.syscore.power.platform.generation.GeneratorBlockEntity> generators,
+            Collection<de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity> storages
     ) {
         Map<BlockPos, IPowerEndpoint> seedEndpoints = new LinkedHashMap<>();
         for (SwitchboardBlockEntity bay : bays) {
@@ -446,6 +638,21 @@ public final class PowerGridNetworkBridge {
                     && bushing.boundControllerPos() != null
                     && level.isLoaded(bushing.getBlockPos())) {
                 seedEndpoints.put(bushing.getBlockPos().immutable(), bushing);
+            }
+        }
+        for (var gen : generators) {
+            if (gen != null && !gen.isRemoved()
+                    && !gen.state().spec().family().isMultiblock()
+                    && level.isLoaded(gen.getBlockPos())) {
+                seedEndpoints.put(gen.getBlockPos().immutable(), gen);
+            }
+        }
+        for (var st : storages) {
+            if (st != null && !st.isRemoved()
+                    && !st.state().spec().family().isMultiblock()
+                    && !st.state().spec().family().isLocalClampOnly()
+                    && level.isLoaded(st.getBlockPos())) {
+                seedEndpoints.put(st.getBlockPos().immutable(), st);
             }
         }
 

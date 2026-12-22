@@ -20,14 +20,14 @@ import static org.junit.jupiter.api.Assertions.*;
 class MultiblockBlueprintRegistrationTest {
 
     @Test
-    void allSixteenBlueprintsHaveUniqueIdsValidDimensionsAndControllerAtOrigin() {
-        assertEquals(16, PowerMultiblockBlueprints.all().size());
+    void allTwentyFiveBlueprintsHaveUniqueIdsValidDimensionsAndControllerAtOrigin() {
+        assertEquals(25, PowerMultiblockBlueprints.all().size());
 
         MultiblockBlueprintRegistry reg = new MultiblockBlueprintRegistry();
         PowerMultiblockBlueprints.registerAll(reg);
         // Second call must be idempotent
         PowerMultiblockBlueprints.registerAll(reg);
-        assertEquals(16, reg.all().size());
+        assertEquals(25, reg.all().size());
 
         Set<Key> seen = new HashSet<>();
         for (IMultiblockBlueprint bp : PowerMultiblockBlueprints.all()) {
@@ -93,5 +93,25 @@ class MultiblockBlueprintRegistrationTest {
         }
         assertTrue(bp.validator().validate(bp.pattern(), origin, DirectionAxis.EAST,
                 p -> world.getOrDefault(p, "minecraft:air")).valid());
+    }
+
+    @Test
+    void phase4TurbineBessAndSmesPatternsValidateCleanly() {
+        for (IMultiblockBlueprint bp : java.util.List.of(
+                PowerMultiblockBlueprints.syncTurbine(3),
+                PowerMultiblockBlueprints.syncTurbine(6),
+                PowerMultiblockBlueprints.bess(4),
+                PowerMultiblockBlueprints.bess(6),
+                PowerMultiblockBlueprints.smes(7),
+                PowerMultiblockBlueprints.smes(8))) {
+            NodePos origin = new NodePos(4, 65, -4);
+            Map<NodePos, String> world = new HashMap<>();
+            for (var e : bp.pattern().resolveWorldPositions(origin, DirectionAxis.SOUTH).entrySet()) {
+                world.put(e.getKey(), e.getValue().displayBlockId());
+            }
+            assertTrue(bp.validator().validate(bp.pattern(), origin, DirectionAxis.SOUTH,
+                    p -> world.getOrDefault(p, "minecraft:air")).valid(),
+                    "Pattern failed validation: " + bp.id());
+        }
     }
 }

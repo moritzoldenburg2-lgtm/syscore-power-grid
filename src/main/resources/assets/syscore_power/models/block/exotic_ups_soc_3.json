@@ -1,0 +1,32 @@
+{
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "syscore_power:block/exotic_ups_soc_3",
+    "tex": "syscore_power:block/exotic_ups_soc_3"
+  },
+  "elements": [
+    {
+      "from": [
+        2,
+        1,
+        5.95
+      ],
+      "to": [
+        14,
+        15,
+        5.96
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#tex"
+        }
+      }
+    }
+  ]
+}

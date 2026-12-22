@@ -28,7 +28,9 @@ public class TransformerBushingBlockEntity extends BlockEntity implements IPower
         NONE,
         TRANSFORMER_PRIMARY,
         TRANSFORMER_SECONDARY,
-        CONVERTER_GRID
+        CONVERTER_GRID,
+        GENERATOR_GRID,
+        STORAGE_GRID
     }
 
     @Nullable
@@ -96,6 +98,12 @@ public class TransformerBushingBlockEntity extends BlockEntity implements IPower
         if (be instanceof FeConverterControllerBlockEntity cv) {
             return cv.isLotoLocked();
         }
+        if (be instanceof de.mts.syscore.power.platform.generation.GeneratorBlockEntity gen) {
+            return gen.isLotoLocked();
+        }
+        if (be instanceof de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity st) {
+            return st.isLotoLocked();
+        }
         return false;
     }
 
@@ -117,12 +125,30 @@ public class TransformerBushingBlockEntity extends BlockEntity implements IPower
         if (be instanceof FeConverterControllerBlockEntity cv) {
             return cv.isEnergized();
         }
+        if (be instanceof de.mts.syscore.power.platform.generation.GeneratorBlockEntity gen) {
+            return gen.isEnergized();
+        }
+        if (be instanceof de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity st) {
+            return st.isEnergized();
+        }
         return false;
     }
 
-    /** Exposes {@link IPowerSource} when bound to a converter configured for {@code FE_TO_GRID}. */
+    /** Exposes {@link IPowerSource} when bound to an FE_TO_GRID converter, generator, or storage controller. */
     public @Nullable IPowerSource asPowerSource() {
-        if (role != BushingRole.CONVERTER_GRID || level == null || boundControllerPos == null) {
+        if (level == null || boundControllerPos == null) {
+            return null;
+        }
+        if (role == BushingRole.GENERATOR_GRID
+                && level.getBlockEntity(boundControllerPos) instanceof de.mts.syscore.power.platform.generation.GeneratorBlockEntity gen
+                && gen.state().spec().family().producesActivePower()) {
+            return gen.asPowerSource();
+        }
+        if (role == BushingRole.STORAGE_GRID
+                && level.getBlockEntity(boundControllerPos) instanceof de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity st) {
+            return st.asPowerSource();
+        }
+        if (role != BushingRole.CONVERTER_GRID) {
             return null;
         }
         if (!(level.getBlockEntity(boundControllerPos) instanceof FeConverterControllerBlockEntity cv)) {
@@ -199,6 +225,12 @@ public class TransformerBushingBlockEntity extends BlockEntity implements IPower
         if (be instanceof FeConverterControllerBlockEntity cv) {
             return cv.state().canOperate();
         }
+        if (be instanceof de.mts.syscore.power.platform.generation.GeneratorBlockEntity gen) {
+            return gen.state().canOperate();
+        }
+        if (be instanceof de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity st) {
+            return st.state().canOperate();
+        }
         return false;
     }
 
@@ -213,6 +245,12 @@ public class TransformerBushingBlockEntity extends BlockEntity implements IPower
         }
         if (be instanceof FeConverterControllerBlockEntity cv) {
             return cv.state().tier().nominalWatts();
+        }
+        if (be instanceof de.mts.syscore.power.platform.generation.GeneratorBlockEntity gen) {
+            return gen.maxRatedWatts();
+        }
+        if (be instanceof de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity st) {
+            return st.maxRatedWatts();
         }
         return voltageTier().maxWatts();
     }
@@ -230,6 +268,12 @@ public class TransformerBushingBlockEntity extends BlockEntity implements IPower
         }
         if (be instanceof FeConverterControllerBlockEntity cv) {
             return Math.round(cv.state().lastWatts());
+        }
+        if (be instanceof de.mts.syscore.power.platform.generation.GeneratorBlockEntity gen) {
+            return gen.currentLoadWatts();
+        }
+        if (be instanceof de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity st) {
+            return st.currentLoadWatts();
         }
         return 0L;
     }

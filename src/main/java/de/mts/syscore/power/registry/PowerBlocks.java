@@ -53,6 +53,23 @@ public final class PowerBlocks {
     public static final DeferredBlock<de.mts.syscore.power.platform.converter.FeConverterPortBlock> FE_CONVERTER_PORT;
     public static final Map<Integer, DeferredBlock<de.mts.syscore.power.platform.converter.FeConverterControllerBlock>> FE_CONVERTER_CONTROLLERS = new LinkedHashMap<>();
 
+    // ---- Phase 4: Generators, synchronous condenser, structures & energy storage ----
+    public static final DeferredBlock<de.mts.syscore.power.platform.generation.GeneratorBlock> DIESEL_GENERATOR_PT1;
+    public static final DeferredBlock<de.mts.syscore.power.platform.generation.GeneratorBlock> DIESEL_GENERATOR_PT2;
+    public static final DeferredBlock<de.mts.syscore.power.platform.generation.GeneratorBlock> SYNCHRONOUS_CONDENSER_PT4;
+    public static final DeferredBlock<de.mts.syscore.power.platform.multiblock.MultiblockPartBlock> TURBINE_CASING;
+    public static final DeferredBlock<de.mts.syscore.power.platform.multiblock.MultiblockPartBlock> TURBINE_ROTOR_HOUSING;
+    public static final DeferredBlock<de.mts.syscore.power.platform.multiblock.MultiblockPartBlock> BESS_CASING;
+    public static final DeferredBlock<de.mts.syscore.power.platform.multiblock.MultiblockPartBlock> BESS_RACK_BLOCK;
+    public static final DeferredBlock<de.mts.syscore.power.platform.multiblock.MultiblockPartBlock> SMES_CRYO_CASING;
+    public static final Map<Integer, DeferredBlock<de.mts.syscore.power.platform.generation.GeneratorBlock>> SYNC_TURBINE_CONTROLLERS = new LinkedHashMap<>();
+    public static final Map<Integer, DeferredBlock<de.mts.syscore.power.platform.storage.EnergyStorageBlock>> BESS_CONTROLLERS = new LinkedHashMap<>();
+    public static final Map<Integer, DeferredBlock<de.mts.syscore.power.platform.storage.EnergyStorageBlock>> SMES_CONTROLLERS = new LinkedHashMap<>();
+    public static final DeferredBlock<de.mts.syscore.power.platform.storage.EnergyStorageBlock> ONLINE_UPS_230V;
+    public static final DeferredBlock<de.mts.syscore.power.platform.storage.EnergyStorageBlock> EXOTIC_UPS_48V;
+    public static final DeferredBlock<de.mts.syscore.power.platform.storage.EnergyStorageBlock> CABINET_BATTERY_PT2;
+    public static final DeferredBlock<de.mts.syscore.power.platform.storage.EnergyStorageBlock> CABINET_BATTERY_PT3;
+
     static {
         for (int lvl = 1; lvl <= 8; lvl++) {
             final int level = lvl;
@@ -122,6 +139,81 @@ public final class PowerBlocks {
                             tierForLevel(level), props),
                     PowerBlocks::solidMetalProps));
         }
+
+        // Phase 4: Generators, synchronous condenser, turbine/BESS/SMES structures & storage blocks
+        DIESEL_GENERATOR_PT1 = BLOCKS.registerBlock("diesel_generator_pt1",
+                props -> new de.mts.syscore.power.platform.generation.GeneratorBlock(
+                        de.mts.syscore.power.core.generation.GeneratorFamily.DIESEL_GENSET, PowerTiers.PT1, props),
+                PowerBlocks::solidMetalProps);
+        DIESEL_GENERATOR_PT2 = BLOCKS.registerBlock("diesel_generator_pt2",
+                props -> new de.mts.syscore.power.platform.generation.GeneratorBlock(
+                        de.mts.syscore.power.core.generation.GeneratorFamily.DIESEL_GENSET, PowerTiers.PT2, props),
+                PowerBlocks::solidMetalProps);
+        SYNCHRONOUS_CONDENSER_PT4 = BLOCKS.registerBlock("synchronous_condenser_pt4",
+                props -> new de.mts.syscore.power.platform.generation.GeneratorBlock(
+                        de.mts.syscore.power.core.generation.GeneratorFamily.SYNCHRONOUS_CONDENSER, PowerTiers.PT4, props),
+                PowerBlocks::solidMetalProps);
+
+        TURBINE_CASING = BLOCKS.registerBlock("turbine_casing",
+                de.mts.syscore.power.platform.multiblock.MultiblockPartBlock::new,
+                PowerBlocks::solidMetalProps);
+        TURBINE_ROTOR_HOUSING = BLOCKS.registerBlock("turbine_rotor_housing",
+                de.mts.syscore.power.platform.multiblock.MultiblockPartBlock::new,
+                PowerBlocks::solidMetalProps);
+        BESS_CASING = BLOCKS.registerBlock("bess_casing",
+                de.mts.syscore.power.platform.multiblock.MultiblockPartBlock::new,
+                PowerBlocks::solidMetalProps);
+        BESS_RACK_BLOCK = BLOCKS.registerBlock("bess_rack_block",
+                de.mts.syscore.power.platform.multiblock.MultiblockPartBlock::new,
+                PowerBlocks::solidMetalProps);
+        SMES_CRYO_CASING = BLOCKS.registerBlock("smes_cryo_casing",
+                de.mts.syscore.power.platform.multiblock.MultiblockPartBlock::new,
+                PowerBlocks::solidMetalProps);
+
+        for (int lvl = 3; lvl <= 6; lvl++) {
+            final int level = lvl;
+            SYNC_TURBINE_CONTROLLERS.put(level, BLOCKS.registerBlock(
+                    "sync_turbine_controller_pt" + level,
+                    props -> new de.mts.syscore.power.platform.generation.GeneratorBlock(
+                            de.mts.syscore.power.core.generation.GeneratorFamily.SYNC_TURBINE,
+                            tierForLevel(level), props),
+                    PowerBlocks::solidMetalProps));
+        }
+        for (int lvl = 4; lvl <= 6; lvl++) {
+            final int level = lvl;
+            BESS_CONTROLLERS.put(level, BLOCKS.registerBlock(
+                    "bess_controller_pt" + level,
+                    props -> new de.mts.syscore.power.platform.storage.EnergyStorageBlock(
+                            de.mts.syscore.power.core.storage.StorageFamily.BESS_MULTIBLOCK,
+                            tierForLevel(level), props),
+                    PowerBlocks::solidMetalProps));
+        }
+        for (int lvl = 7; lvl <= 8; lvl++) {
+            final int level = lvl;
+            SMES_CONTROLLERS.put(level, BLOCKS.registerBlock(
+                    "smes_controller_pt" + level,
+                    props -> new de.mts.syscore.power.platform.storage.EnergyStorageBlock(
+                            de.mts.syscore.power.core.storage.StorageFamily.SMES_MULTIBLOCK,
+                            tierForLevel(level), props),
+                    PowerBlocks::solidMetalProps));
+        }
+
+        ONLINE_UPS_230V = BLOCKS.registerBlock("online_ups_230v",
+                props -> new de.mts.syscore.power.platform.storage.EnergyStorageBlock(
+                        de.mts.syscore.power.core.storage.StorageFamily.ONLINE_UPS_230V, PowerTiers.PT1, props),
+                PowerBlocks::solidMetalProps);
+        EXOTIC_UPS_48V = BLOCKS.registerBlock("exotic_ups_48v",
+                props -> new de.mts.syscore.power.platform.storage.EnergyStorageBlock(
+                        de.mts.syscore.power.core.storage.StorageFamily.EXOTIC_UPS_48V, PowerTiers.PT1, props),
+                PowerBlocks::switchboardProps);
+        CABINET_BATTERY_PT2 = BLOCKS.registerBlock("cabinet_battery_pt2",
+                props -> new de.mts.syscore.power.platform.storage.EnergyStorageBlock(
+                        de.mts.syscore.power.core.storage.StorageFamily.CABINET_BATTERY, PowerTiers.PT2, props),
+                PowerBlocks::solidMetalProps);
+        CABINET_BATTERY_PT3 = BLOCKS.registerBlock("cabinet_battery_pt3",
+                props -> new de.mts.syscore.power.platform.storage.EnergyStorageBlock(
+                        de.mts.syscore.power.core.storage.StorageFamily.CABINET_BATTERY, PowerTiers.PT3, props),
+                PowerBlocks::solidMetalProps);
     }
 
     private static DeferredBlock<de.mts.syscore.power.platform.transformer.TransformerBushingBlock> registerBushing(

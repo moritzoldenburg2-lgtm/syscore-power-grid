@@ -43,6 +43,9 @@ public final class PowerCreativeTabs {
                         for (var holder : PowerItems.PHASE3_BLOCK_ITEMS) {
                             output.accept(holder.get());
                         }
+                        for (var holder : PowerItems.PHASE4_BLOCK_ITEMS) {
+                            output.accept(holder.get());
+                        }
                         for (PowerFluids.Entry e : PowerFluids.entries().values()) {
                             output.accept(e.bucket().get());
                         }

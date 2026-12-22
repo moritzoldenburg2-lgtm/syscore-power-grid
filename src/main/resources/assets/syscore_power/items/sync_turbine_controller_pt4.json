@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "syscore_power:item/sync_turbine_controller_pt4"
+  }
+}

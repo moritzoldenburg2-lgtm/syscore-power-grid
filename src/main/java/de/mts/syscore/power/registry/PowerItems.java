@@ -56,6 +56,9 @@ public final class PowerItems {
     /** Phase-3 block items (transformers, bushings, converters, ports). */
     public static final java.util.List<DeferredItem<BlockItem>> PHASE3_BLOCK_ITEMS = new java.util.ArrayList<>();
 
+    /** Phase-4 block items (generators, condenser, structures, storage single & multiblock controllers). */
+    public static final java.util.List<DeferredItem<BlockItem>> PHASE4_BLOCK_ITEMS = new java.util.ArrayList<>();
+
     static {
         for (String id : PowerGridContent.simpleItems()) {
             SIMPLE.put(id, ITEMS.registerSimpleItem(id));
@@ -159,6 +162,44 @@ public final class PowerItems {
             PHASE3_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("fe_converter_controller_pt" + lvl,
                     PowerBlocks.FE_CONVERTER_CONTROLLERS.get(lvl), Item.Properties::new));
         }
+
+        // Phase 4 block items (generators, condenser, structures, storage single & multiblock controllers).
+        PHASE4_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("diesel_generator_pt1",
+                PowerBlocks.DIESEL_GENERATOR_PT1, Item.Properties::new));
+        PHASE4_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("diesel_generator_pt2",
+                PowerBlocks.DIESEL_GENERATOR_PT2, Item.Properties::new));
+        PHASE4_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("synchronous_condenser_pt4",
+                PowerBlocks.SYNCHRONOUS_CONDENSER_PT4, Item.Properties::new));
+        PHASE4_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("turbine_casing",
+                PowerBlocks.TURBINE_CASING, Item.Properties::new));
+        PHASE4_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("turbine_rotor_housing",
+                PowerBlocks.TURBINE_ROTOR_HOUSING, Item.Properties::new));
+        PHASE4_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("bess_casing",
+                PowerBlocks.BESS_CASING, Item.Properties::new));
+        PHASE4_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("bess_rack_block",
+                PowerBlocks.BESS_RACK_BLOCK, Item.Properties::new));
+        PHASE4_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("smes_cryo_casing",
+                PowerBlocks.SMES_CRYO_CASING, Item.Properties::new));
+        for (int lvl = 3; lvl <= 6; lvl++) {
+            PHASE4_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("sync_turbine_controller_pt" + lvl,
+                    PowerBlocks.SYNC_TURBINE_CONTROLLERS.get(lvl), Item.Properties::new));
+        }
+        for (int lvl = 4; lvl <= 6; lvl++) {
+            PHASE4_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("bess_controller_pt" + lvl,
+                    PowerBlocks.BESS_CONTROLLERS.get(lvl), Item.Properties::new));
+        }
+        for (int lvl = 7; lvl <= 8; lvl++) {
+            PHASE4_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("smes_controller_pt" + lvl,
+                    PowerBlocks.SMES_CONTROLLERS.get(lvl), Item.Properties::new));
+        }
+        PHASE4_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("online_ups_230v",
+                PowerBlocks.ONLINE_UPS_230V, Item.Properties::new));
+        PHASE4_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("exotic_ups_48v",
+                PowerBlocks.EXOTIC_UPS_48V, Item.Properties::new));
+        PHASE4_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("cabinet_battery_pt2",
+                PowerBlocks.CABINET_BATTERY_PT2, Item.Properties::new));
+        PHASE4_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("cabinet_battery_pt3",
+                PowerBlocks.CABINET_BATTERY_PT3, Item.Properties::new));
     }
 
     private PowerItems() {

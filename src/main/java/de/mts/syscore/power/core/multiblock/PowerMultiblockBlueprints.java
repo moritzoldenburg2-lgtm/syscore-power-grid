@@ -57,6 +57,13 @@ public final class PowerMultiblockBlueprints {
     public static final String CONVERTER_HEATSINK = NS + ":converter_heatsink";
     public static final String FE_CONVERTER_PORT = NS + ":fe_converter_port";
 
+    // Phase 4: Synchronous turbine, BESS, and SMES structure block IDs
+    public static final String TURBINE_CASING = NS + ":turbine_casing";
+    public static final String TURBINE_ROTOR_HOUSING = NS + ":turbine_rotor_housing";
+    public static final String BESS_CASING = NS + ":bess_casing";
+    public static final String BESS_RACK_BLOCK = NS + ":bess_rack_block";
+    public static final String SMES_CRYO_CASING = NS + ":smes_cryo_casing";
+
     public static final List<String> ALL_BUSHINGS = List.of(
             BUSHING_230V, BUSHING_600V, BUSHING_1KV, BUSHING_20KV, BUSHING_110KV, BUSHING_380KV);
 
@@ -71,12 +78,18 @@ public final class PowerMultiblockBlueprints {
 
     private static final Map<Integer, IMultiblockBlueprint> TRANSFORMERS;
     private static final Map<Integer, IMultiblockBlueprint> CONVERTERS;
+    private static final Map<Integer, IMultiblockBlueprint> SYNC_TURBINES;
+    private static final Map<Integer, IMultiblockBlueprint> BESS_UNITS;
+    private static final Map<Integer, IMultiblockBlueprint> SMES_UNITS;
     private static final List<IMultiblockBlueprint> ALL;
 
     static {
         Map<Integer, IMultiblockBlueprint> tr = new LinkedHashMap<>();
         Map<Integer, IMultiblockBlueprint> cv = new LinkedHashMap<>();
-        List<IMultiblockBlueprint> all = new ArrayList<>(16);
+        Map<Integer, IMultiblockBlueprint> tb = new LinkedHashMap<>();
+        Map<Integer, IMultiblockBlueprint> bs = new LinkedHashMap<>();
+        Map<Integer, IMultiblockBlueprint> sm = new LinkedHashMap<>();
+        List<IMultiblockBlueprint> all = new ArrayList<>(25);
 
         for (int lvl = 1; lvl <= 8; lvl++) {
             IPowerTier tier = PowerTiers.byLevel(lvl).orElseThrow();
@@ -87,9 +100,30 @@ public final class PowerMultiblockBlueprints {
             all.add(tBp);
             all.add(cBp);
         }
+        for (int lvl = 3; lvl <= 6; lvl++) {
+            IPowerTier tier = PowerTiers.byLevel(lvl).orElseThrow();
+            IMultiblockBlueprint tbBp = buildSyncTurbineBlueprint(tier);
+            tb.put(lvl, tbBp);
+            all.add(tbBp);
+        }
+        for (int lvl = 4; lvl <= 6; lvl++) {
+            IPowerTier tier = PowerTiers.byLevel(lvl).orElseThrow();
+            IMultiblockBlueprint bsBp = buildBessBlueprint(tier);
+            bs.put(lvl, bsBp);
+            all.add(bsBp);
+        }
+        for (int lvl = 7; lvl <= 8; lvl++) {
+            IPowerTier tier = PowerTiers.byLevel(lvl).orElseThrow();
+            IMultiblockBlueprint smBp = buildSmesBlueprint(tier);
+            sm.put(lvl, smBp);
+            all.add(smBp);
+        }
 
         TRANSFORMERS = Collections.unmodifiableMap(tr);
         CONVERTERS = Collections.unmodifiableMap(cv);
+        SYNC_TURBINES = Collections.unmodifiableMap(tb);
+        BESS_UNITS = Collections.unmodifiableMap(bs);
+        SMES_UNITS = Collections.unmodifiableMap(sm);
         ALL = Collections.unmodifiableList(all);
     }
 
@@ -102,6 +136,18 @@ public final class PowerMultiblockBlueprints {
 
     public static String converterControllerId(int tierLevel) {
         return NS + ":fe_converter_controller_pt" + tierLevel;
+    }
+
+    public static String syncTurbineControllerId(int tierLevel) {
+        return NS + ":sync_turbine_controller_pt" + tierLevel;
+    }
+
+    public static String bessControllerId(int tierLevel) {
+        return NS + ":bess_controller_pt" + tierLevel;
+    }
+
+    public static String smesControllerId(int tierLevel) {
+        return NS + ":smes_controller_pt" + tierLevel;
     }
 
     public static String bushingIdFor(VoltageTier voltage) {
@@ -147,6 +193,14 @@ public final class PowerMultiblockBlueprints {
         return new NodePos(0, 0, 2);
     }
 
+    public static NodePos turbineGridBushingOffset() {
+        return new NodePos(0, 2, 0);
+    }
+
+    public static NodePos storageGridBushingOffset() {
+        return new NodePos(0, 2, 0);
+    }
+
     public static IMultiblockBlueprint transformer(int tierLevel) {
         IMultiblockBlueprint bp = TRANSFORMERS.get(tierLevel);
         if (bp == null) {
@@ -163,11 +217,35 @@ public final class PowerMultiblockBlueprints {
         return bp;
     }
 
+    public static IMultiblockBlueprint syncTurbine(int tierLevel) {
+        IMultiblockBlueprint bp = SYNC_TURBINES.get(tierLevel);
+        if (bp == null) {
+            throw new IllegalArgumentException("Unknown sync turbine tier: PT" + tierLevel);
+        }
+        return bp;
+    }
+
+    public static IMultiblockBlueprint bess(int tierLevel) {
+        IMultiblockBlueprint bp = BESS_UNITS.get(tierLevel);
+        if (bp == null) {
+            throw new IllegalArgumentException("Unknown BESS tier: PT" + tierLevel);
+        }
+        return bp;
+    }
+
+    public static IMultiblockBlueprint smes(int tierLevel) {
+        IMultiblockBlueprint bp = SMES_UNITS.get(tierLevel);
+        if (bp == null) {
+            throw new IllegalArgumentException("Unknown SMES tier: PT" + tierLevel);
+        }
+        return bp;
+    }
+
     public static List<IMultiblockBlueprint> all() {
         return ALL;
     }
 
-    /** Idempotently registers all 16 blueprints into the given registry. */
+    /** Idempotently registers all 25 blueprints into the given registry. */
     public static void registerAll(MultiblockBlueprintRegistry registry) {
         for (IMultiblockBlueprint bp : ALL) {
             if (registry.get(bp.id()).isEmpty()) {
@@ -342,6 +420,122 @@ public final class PowerMultiblockBlueprints {
         // y = 2 top casing + single grid bushing
         reqs.add(req(0, 2, 1, CONVERTER_CASING, false, false));
         reqs.add(bushingReq(0, 2, 0, allowedBushings, displayBushing));
+
+        MultiblockPattern pattern = new MultiblockPattern(id.toString(), 3, 3, 3, reqs);
+        return new SimpleBlueprint(id, pattern, MultiblockValidator.PATTERN_ONLY, DefaultArBuildProvider.INSTANCE);
+    }
+
+    private static IMultiblockBlueprint buildSyncTurbineBlueprint(IPowerTier tier) {
+        int lvl = tier.tierLevel();
+        String controllerId = syncTurbineControllerId(lvl);
+        Key id = new Key(NS, "sync_turbine_pt" + lvl);
+        Set<String> allowedBushings = acceptedBushingsUpTo(tier.defaultVoltage().nominalVolts());
+        String displayBushing = bushingIdFor(tier.defaultVoltage());
+
+        List<PatternRequirement> reqs = new ArrayList<>();
+        // 3x3x4: x in -1..1, y in 0..2, z in 0..3; controller at (0,0,0)
+        for (int z = 0; z <= 3; z++) {
+            for (int x = -1; x <= 1; x++) {
+                if (x == 0 && z == 0) {
+                    reqs.add(req(0, 0, 0, controllerId, true, false));
+                } else {
+                    reqs.add(req(x, 0, z, TURBINE_CASING, false, false));
+                }
+            }
+        }
+        // y = 1: rotor shaft at (0,1,1) and (0,1,2)
+        for (int z = 0; z <= 3; z++) {
+            for (int x = -1; x <= 1; x++) {
+                if (x == 0 && (z == 1 || z == 2)) {
+                    reqs.add(req(x, 1, z, TURBINE_ROTOR_HOUSING, false, false));
+                } else {
+                    reqs.add(req(x, 1, z, TURBINE_CASING, false, false));
+                }
+            }
+        }
+        // y = 2: roof bushing at (0,2,0), casing elsewhere
+        for (int z = 0; z <= 3; z++) {
+            for (int x = -1; x <= 1; x++) {
+                if (x == 0 && z == 0) {
+                    reqs.add(bushingReq(0, 2, 0, allowedBushings, displayBushing));
+                } else if (x == 0 || z == 1 || z == 2) {
+                    reqs.add(req(x, 2, z, TURBINE_CASING, false, false));
+                }
+            }
+        }
+        MultiblockPattern pattern = new MultiblockPattern(id.toString(), 3, 3, 4, reqs);
+        return new SimpleBlueprint(id, pattern, MultiblockValidator.PATTERN_ONLY, DefaultArBuildProvider.INSTANCE);
+    }
+
+    private static IMultiblockBlueprint buildBessBlueprint(IPowerTier tier) {
+        int lvl = tier.tierLevel();
+        String controllerId = bessControllerId(lvl);
+        Key id = new Key(NS, "bess_pt" + lvl);
+        Set<String> allowedBushings = acceptedBushingsUpTo(tier.defaultVoltage().nominalVolts());
+        String displayBushing = bushingIdFor(tier.defaultVoltage());
+
+        List<PatternRequirement> reqs = new ArrayList<>();
+        // 3x3x3 container: outer bess_casing, interior bess_rack_block at (0,1,1), bushing at (0,2,0)
+        for (int z = 0; z <= 2; z++) {
+            for (int x = -1; x <= 1; x++) {
+                if (x == 0 && z == 0) {
+                    reqs.add(req(0, 0, 0, controllerId, true, false));
+                } else {
+                    reqs.add(req(x, 0, z, BESS_CASING, false, false));
+                }
+            }
+        }
+        for (int z = 0; z <= 2; z++) {
+            for (int x = -1; x <= 1; x++) {
+                if (x == 0 && z == 1) {
+                    reqs.add(req(x, 1, z, BESS_RACK_BLOCK, false, false));
+                } else {
+                    reqs.add(req(x, 1, z, BESS_CASING, false, false));
+                }
+            }
+        }
+        reqs.add(bushingReq(0, 2, 0, allowedBushings, displayBushing));
+        reqs.add(req(0, 2, 1, BESS_CASING, false, false));
+        reqs.add(req(-1, 2, 1, BESS_CASING, false, false));
+        reqs.add(req(1, 2, 1, BESS_CASING, false, false));
+        reqs.add(req(0, 2, 2, BESS_CASING, false, false));
+
+        MultiblockPattern pattern = new MultiblockPattern(id.toString(), 3, 3, 3, reqs);
+        return new SimpleBlueprint(id, pattern, MultiblockValidator.PATTERN_ONLY, DefaultArBuildProvider.INSTANCE);
+    }
+
+    private static IMultiblockBlueprint buildSmesBlueprint(IPowerTier tier) {
+        int lvl = tier.tierLevel();
+        String controllerId = smesControllerId(lvl);
+        Key id = new Key(NS, "smes_pt" + lvl);
+        Set<String> allowedBushings = acceptedBushingsUpTo(tier.defaultVoltage().nominalVolts());
+        String displayBushing = bushingIdFor(tier.defaultVoltage());
+
+        List<PatternRequirement> reqs = new ArrayList<>();
+        // 3x3x3 cryo container: smes_cryo_casing, interior converter_power_module at (0,1,1), bushing at (0,2,0)
+        for (int z = 0; z <= 2; z++) {
+            for (int x = -1; x <= 1; x++) {
+                if (x == 0 && z == 0) {
+                    reqs.add(req(0, 0, 0, controllerId, true, false));
+                } else {
+                    reqs.add(req(x, 0, z, SMES_CRYO_CASING, false, false));
+                }
+            }
+        }
+        for (int z = 0; z <= 2; z++) {
+            for (int x = -1; x <= 1; x++) {
+                if (x == 0 && z == 1) {
+                    reqs.add(req(x, 1, z, CONVERTER_POWER_MODULE, false, false));
+                } else {
+                    reqs.add(req(x, 1, z, SMES_CRYO_CASING, false, false));
+                }
+            }
+        }
+        reqs.add(bushingReq(0, 2, 0, allowedBushings, displayBushing));
+        reqs.add(req(0, 2, 1, SMES_CRYO_CASING, false, false));
+        reqs.add(req(-1, 2, 1, SMES_CRYO_CASING, false, false));
+        reqs.add(req(1, 2, 1, SMES_CRYO_CASING, false, false));
+        reqs.add(req(0, 2, 2, SMES_CRYO_CASING, false, false));
 
         MultiblockPattern pattern = new MultiblockPattern(id.toString(), 3, 3, 3, reqs);
         return new SimpleBlueprint(id, pattern, MultiblockValidator.PATTERN_ONLY, DefaultArBuildProvider.INSTANCE);

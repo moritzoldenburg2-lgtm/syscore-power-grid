@@ -43,6 +43,12 @@ public final class SysCorePowerClient {
         de.mts.syscore.power.platform.network.PowerPhase3Network.setFeConverterSyncHandler(
                 payload -> de.mts.syscore.power.client.screen.FeConverterClientData.set(
                         de.mts.syscore.power.client.screen.FeConverterClientData.fromPayload(payload)));
+        de.mts.syscore.power.platform.network.PowerPhase4Network.setGeneratorSyncHandler(
+                payload -> de.mts.syscore.power.client.screen.GeneratorClientData.set(
+                        de.mts.syscore.power.client.screen.GeneratorClientData.fromPayload(payload)));
+        de.mts.syscore.power.platform.network.PowerPhase4Network.setStorageSyncHandler(
+                payload -> de.mts.syscore.power.client.screen.EnergyStorageClientData.set(
+                        de.mts.syscore.power.client.screen.EnergyStorageClientData.fromPayload(payload)));
     }
 
     /** Applies an incoming switchboard sync snapshot to the client data bridge. */
@@ -79,6 +85,16 @@ public final class SysCorePowerClient {
                  net.minecraft.world.entity.player.Inventory playerInventory,
                  net.minecraft.network.chat.Component title) ->
                         new de.mts.syscore.power.client.screen.FeConverterScreen(menu, playerInventory, title));
+        event.register(de.mts.syscore.power.platform.menu.GeneratorMenu.MENU_TYPE.get(),
+                (de.mts.syscore.power.platform.menu.GeneratorMenu menu,
+                 net.minecraft.world.entity.player.Inventory playerInventory,
+                 net.minecraft.network.chat.Component title) ->
+                        new de.mts.syscore.power.client.screen.GeneratorScreen(menu, playerInventory, title));
+        event.register(de.mts.syscore.power.platform.menu.EnergyStorageMenu.MENU_TYPE.get(),
+                (de.mts.syscore.power.platform.menu.EnergyStorageMenu menu,
+                 net.minecraft.world.entity.player.Inventory playerInventory,
+                 net.minecraft.network.chat.Component title) ->
+                        new de.mts.syscore.power.client.screen.EnergyStorageScreen(menu, playerInventory, title));
     }
 
     private void onRegisterFluidModels(RegisterFluidModelsEvent event) {

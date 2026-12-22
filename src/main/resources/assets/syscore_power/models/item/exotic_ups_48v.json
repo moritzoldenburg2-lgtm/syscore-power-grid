@@ -1,0 +1,6 @@
+{
+  "parent": "syscore_power:block/exotic_ups_48v_base",
+  "textures": {
+    "particle": "syscore_power:block/exotic_ups_48v_base"
+  }
+}

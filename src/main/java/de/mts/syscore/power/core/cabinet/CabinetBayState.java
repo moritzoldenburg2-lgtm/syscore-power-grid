@@ -264,13 +264,17 @@ public final class CabinetBayState {
 
     /** Computes the visual state from the current bay state without live telemetry. */
     public PowerVisualState visualState() {
-        return visualState(0.0, 0.0);
+        if (lotoLocked || lockoutReason != null || breakerPosition == BreakerPosition.TRIPPED) {
+            return PowerVisualState.LOCKOUT;
+        }
+        return breakerPosition == BreakerPosition.CLOSED ? PowerVisualState.ONLINE : PowerVisualState.OFF;
     }
 
     /**
      * Computes the visual state including live telemetry:
      * LOTO, lockout reason, or TRIPPED -> {@link PowerVisualState#LOCKOUT};
      * CLOSED with {@code currentWatts > wattTripLimit} -> {@link PowerVisualState#OVERLOAD};
+     * CLOSED with {@code currentWatts <= 0 && currentVolts <= 0} -> {@link PowerVisualState#OFF} (blackout);
      * CLOSED with {@code currentWatts <= 0 && currentVolts > 0} -> {@link PowerVisualState#IDLE};
      * CLOSED otherwise -> {@link PowerVisualState#ONLINE};
      * OPEN -> {@link PowerVisualState#OFF}.
@@ -282,6 +286,9 @@ public final class CabinetBayState {
         if (breakerPosition == BreakerPosition.CLOSED) {
             if (currentWatts > wattTripLimit) {
                 return PowerVisualState.OVERLOAD;
+            }
+            if (currentWatts <= 0.0 && currentVolts <= 0.0) {
+                return PowerVisualState.OFF;
             }
             if (currentWatts <= 0.0 && currentVolts > 0.0) {
                 return PowerVisualState.IDLE;

@@ -94,6 +94,16 @@ public final class PowerProtectionRuntime {
                 new ConcurrentHashMap<>();
         final ConcurrentHashMap<Long, TransformerBushingBlockEntity> bushings =
                 new ConcurrentHashMap<>();
+        final de.mts.syscore.power.core.generation.GridFrequencyDynamics frequencyDynamics =
+                new de.mts.syscore.power.core.generation.GridFrequencyDynamics();
+        final de.mts.syscore.power.core.generation.GeneratorProtectionMiddleware generatorProtection =
+                new de.mts.syscore.power.core.generation.GeneratorProtectionMiddleware();
+        final ConcurrentHashMap<Long, de.mts.syscore.power.platform.generation.GeneratorBlockEntity> generators =
+                new ConcurrentHashMap<>();
+        final de.mts.syscore.power.core.storage.StorageProtectionMiddleware storageProtection =
+                new de.mts.syscore.power.core.storage.StorageProtectionMiddleware();
+        final ConcurrentHashMap<Long, de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity> storages =
+                new ConcurrentHashMap<>();
 
         DimensionRuntime() {
             this.solver = new GridProtectionSolver(new EventScheduler<>());
@@ -235,6 +245,71 @@ public final class PowerProtectionRuntime {
         }
     }
 
+    public static void registerGenerator(ResourceKey<Level> dim, long nodePos,
+                                         de.mts.syscore.power.platform.generation.GeneratorBlockEntity be) {
+        if (be == null || dim == null) {
+            return;
+        }
+        DimensionRuntime runtime = dimensionOf(dim);
+        runtime.generators.put(nodePos, be);
+        runtime.generatorProtection.monitor(nodePos, be.state());
+    }
+
+    public static void unregisterGenerator(ResourceKey<Level> dim, long nodePos) {
+        if (dim == null) {
+            return;
+        }
+        DimensionRuntime runtime = DIMENSIONS.get(dim);
+        if (runtime == null) {
+            return;
+        }
+        runtime.generators.remove(nodePos);
+        runtime.generatorProtection.unmonitor(nodePos, runtime.solver.scheduler());
+    }
+
+    public static void registerStorage(ResourceKey<Level> dim, long nodePos,
+                                       de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity be) {
+        if (be == null || dim == null) {
+            return;
+        }
+        DimensionRuntime runtime = dimensionOf(dim);
+        runtime.storages.put(nodePos, be);
+        runtime.storageProtection.monitor(nodePos, be.state());
+    }
+
+    public static void unregisterStorage(ResourceKey<Level> dim, long nodePos) {
+        if (dim == null) {
+            return;
+        }
+        DimensionRuntime runtime = DIMENSIONS.get(dim);
+        if (runtime == null) {
+            return;
+        }
+        runtime.storages.remove(nodePos);
+        runtime.storageProtection.unmonitor(nodePos, runtime.solver.scheduler());
+    }
+
+    /** Returns the per-dimension frequency dynamics model (creates lazily if absent). */
+    public static de.mts.syscore.power.core.generation.GridFrequencyDynamics frequencyDynamicsOf(ResourceKey<Level> dim) {
+        return dimensionOf(dim).frequencyDynamics;
+    }
+
+    /** Returns the live solved frequency for a dimension, or {@code fallbackHz} if no active dynamics exist yet. */
+    public static double gridFrequencyHz(ResourceKey<Level> dim, double fallbackHz) {
+        if (dim == null) {
+            return fallbackHz;
+        }
+        PowerProtectionRuntime rt = instance;
+        if (rt != null && rt.frequencyProvider != null) {
+            return rt.frequencyProvider.getGridFrequencyHz();
+        }
+        DimensionRuntime dr = DIMENSIONS.get(dim);
+        if (dr == null || (dr.generators.isEmpty() && dr.frequencyDynamics.isBlackout())) {
+            return fallbackHz;
+        }
+        return dr.frequencyDynamics.getGridFrequencyHz();
+    }
+
     /** One protection pass driven by the NeoForge server tick loop (test/no-server entry point). */
     public void onServerTick(long nowTick) {
         onServerTick(null, nowTick);
@@ -242,12 +317,16 @@ public final class PowerProtectionRuntime {
 
     /** One power-flow + protection pass with optional live server bridge and open-HMI sync. */
     public void onServerTick(@Nullable MinecraftServer server, long nowTick) {
-        double hz = frequencyProvider != null
+        double fallbackHz = frequencyProvider != null
                 ? frequencyProvider.getGridFrequencyHz()
                 : SwitchboardBlockEntity.currentGridFrequencyHz(NOMINAL_HZ);
         for (Map.Entry<ResourceKey<Level>, DimensionRuntime> entry : DIMENSIONS.entrySet()) {
             ServerLevel level = server != null ? server.getLevel(entry.getKey()) : null;
-            tickDimension(level, entry.getValue(), nowTick, hz);
+            DimensionRuntime dr = entry.getValue();
+            double dimHz = frequencyProvider != null
+                    ? frequencyProvider.getGridFrequencyHz()
+                    : (!dr.generators.isEmpty() ? dr.frequencyDynamics.getGridFrequencyHz() : fallbackHz);
+            tickDimension(level, dr, nowTick, dimHz);
         }
         if (server != null && nowTick % 10L == 0L) {
             syncOpenHmis(server);
@@ -265,6 +344,12 @@ public final class PowerProtectionRuntime {
                 PacketDistributor.sendToPlayer(player, be.buildSyncPayload());
             } else if (player.containerMenu instanceof FeConverterMenu m && m.pos() != null
                     && player.level().getBlockEntity(m.pos()) instanceof FeConverterControllerBlockEntity be) {
+                PacketDistributor.sendToPlayer(player, be.buildSyncPayload());
+            } else if (player.containerMenu instanceof de.mts.syscore.power.platform.menu.GeneratorMenu m && m.pos() != null
+                    && player.level().getBlockEntity(m.pos()) instanceof de.mts.syscore.power.platform.generation.GeneratorBlockEntity be) {
+                PacketDistributor.sendToPlayer(player, be.buildSyncPayload());
+            } else if (player.containerMenu instanceof de.mts.syscore.power.platform.menu.EnergyStorageMenu m && m.pos() != null
+                    && player.level().getBlockEntity(m.pos()) instanceof de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity be) {
                 PacketDistributor.sendToPlayer(player, be.buildSyncPayload());
             }
         }
@@ -306,6 +391,41 @@ public final class PowerProtectionRuntime {
                 beforeCvVisual.put(entry.getKey(), cv.state().visualState());
             }
         }
+        HashMap<Long, LockoutReason> beforeGenLockout = new HashMap<>();
+        HashMap<Long, PowerVisualState> beforeGenVisual = new HashMap<>();
+        HashMap<Long, Boolean> beforeGenCoupled = new HashMap<>();
+        for (var entry : runtime.generators.entrySet()) {
+            var gen = entry.getValue();
+            if (gen != null) {
+                beforeGenLockout.put(entry.getKey(), gen.state().lockoutReason());
+                beforeGenVisual.put(entry.getKey(), gen.state().visualState());
+                beforeGenCoupled.put(entry.getKey(), gen.state().isCoupled());
+            }
+        }
+        HashMap<Long, LockoutReason> beforeStLockout = new HashMap<>();
+        HashMap<Long, PowerVisualState> beforeStVisual = new HashMap<>();
+        HashMap<Long, Integer> beforeStSoc = new HashMap<>();
+        for (var entry : runtime.storages.entrySet()) {
+            var st = entry.getValue();
+            if (st != null) {
+                beforeStLockout.put(entry.getKey(), st.state().lockoutReason());
+                beforeStVisual.put(entry.getKey(), st.state().visualState());
+                beforeStSoc.put(entry.getKey(), st.state().socLevel());
+            }
+        }
+
+        // Phase 4: Step mechanical rotor / fuel / diesel auto-sync before power-flow solve.
+        if (!runtime.generators.isEmpty()) {
+            double busHz = runtime.frequencyDynamics.getGridFrequencyHz();
+            List<Long> genKeys = new ArrayList<>(runtime.generators.keySet());
+            genKeys.sort(Long::compareTo);
+            for (Long key : genKeys) {
+                var gen = runtime.generators.get(key);
+                if (gen != null) {
+                    gen.state().stepMechanicalTick(gen.liveBusVolts(), busHz);
+                }
+            }
+        }
 
         // WP1: Topology-cached multi-voltage power flow & active FE push before protection evaluation.
         if (level != null) {
@@ -314,11 +434,18 @@ public final class PowerProtectionRuntime {
                     runtime.bays.values(),
                     runtime.transformers.values(),
                     runtime.converters.values(),
-                    runtime.bushings.values());
+                    runtime.bushings.values(),
+                    runtime.generators.values(),
+                    runtime.storages.values(),
+                    runtime.frequencyDynamics);
         }
 
+        double effectiveHz = frequencyProvider != null
+                ? frequencyProvider.getGridFrequencyHz()
+                : (!runtime.generators.isEmpty() ? runtime.frequencyDynamics.getGridFrequencyHz() : hz);
+
         List<GridProtectionSolver.LoadSample> samples = collectSamples(runtime);
-        runtime.solver.tick(nowTick, hz, samples);
+        runtime.solver.tick(nowTick, effectiveHz, samples);
 
         // Post-tick diff for switchboards.
         for (ConcurrentHashMap.Entry<Long, SwitchboardBlockEntity> entry : runtime.bays.entrySet()) {
@@ -387,6 +514,53 @@ public final class PowerProtectionRuntime {
                 }
             }
         }
+
+        // Phase 4: Generator protection with diff-sync.
+        if (!runtime.generators.isEmpty()) {
+            List<Long> genKeys = new ArrayList<>(runtime.generators.keySet());
+            genKeys.sort(Long::compareTo);
+            for (Long key : genKeys) {
+                runtime.generatorProtection.evaluate(key, nowTick, runtime.solver.scheduler());
+            }
+            runtime.generatorProtection.applyDueTrips(nowTick, runtime.solver.scheduler());
+            for (Long key : genKeys) {
+                var gen = runtime.generators.get(key);
+                if (gen == null) {
+                    continue;
+                }
+                boolean stateChanged = gen.state().lockoutReason() != beforeGenLockout.get(key)
+                        || gen.state().isCoupled() != Boolean.TRUE.equals(beforeGenCoupled.get(key));
+                if (stateChanged) {
+                    gen.markDirtyAndSync();
+                } else if (gen.state().visualState() != beforeGenVisual.get(key)) {
+                    gen.syncVisualAndClients();
+                }
+            }
+        }
+
+        // Phase 4: Storage thermal, quench & overload protection with diff-sync.
+        if (!runtime.storages.isEmpty()) {
+            List<Long> stKeys = new ArrayList<>(runtime.storages.keySet());
+            stKeys.sort(Long::compareTo);
+            for (Long key : stKeys) {
+                runtime.storageProtection.evaluateAndStepThermal(key, nowTick, runtime.solver.scheduler());
+            }
+            runtime.storageProtection.applyDueTrips(nowTick, runtime.solver.scheduler());
+            for (Long key : stKeys) {
+                var st = runtime.storages.get(key);
+                if (st == null) {
+                    continue;
+                }
+                boolean lockoutChanged = st.state().lockoutReason() != beforeStLockout.get(key);
+                boolean visualOrSocChanged = st.state().visualState() != beforeStVisual.get(key)
+                        || !Objects.equals(st.state().socLevel(), beforeStSoc.get(key));
+                if (lockoutChanged) {
+                    st.markDirtyAndSync();
+                } else if (visualOrSocChanged) {
+                    st.syncVisualAndClients();
+                }
+            }
+        }
     }
 
     /** Deterministic load samples of one dimension, sorted by node position. */
@@ -417,8 +591,6 @@ public final class PowerProtectionRuntime {
         if (runtime == null) {
             return;
         }
-        // Fresh scheduler: rebuild every dimension's solver components from the
-        // surviving bay registry (block entities re-register via onLoad()).
         runtime.scheduler.clear();
         for (DimensionRuntime dim : DIMENSIONS.values()) {
             dim.solver.scheduler().clear();
@@ -440,6 +612,16 @@ public final class PowerProtectionRuntime {
                     dim.converterProtection.monitor(entry.getKey(), entry.getValue().state());
                 }
             }
+            for (var entry : dim.generators.entrySet()) {
+                if (entry.getValue() != null) {
+                    dim.generatorProtection.monitor(entry.getKey(), entry.getValue().state());
+                }
+            }
+            for (var entry : dim.storages.entrySet()) {
+                if (entry.getValue() != null) {
+                    dim.storageProtection.monitor(entry.getKey(), entry.getValue().state());
+                }
+            }
         }
     }
 
@@ -451,10 +633,9 @@ public final class PowerProtectionRuntime {
         }
         for (DimensionRuntime dim : DIMENSIONS.values()) {
             dim.solver.scheduler().clear();
+            dim.frequencyDynamics.reset();
         }
         PowerGridNetworkBridge.clearAll();
-        // NOTE: DIMENSIONS is cleared here - block entities do not survive server
-        // stop/start; they re-register via onLoad() on world load.
         DIMENSIONS.clear();
     }
 
@@ -470,13 +651,15 @@ public final class PowerProtectionRuntime {
     /**
      * Test seam: runs one deterministic protection pass with EXPLICIT load samples
      * against the runtime of one dimension (no sample collection from the registry).
-     * Mirrors the old {@code tick(long, List)} entry point.
      */
     public void tickDimension(ResourceKey<Level> dim, long nowTick, List<GridProtectionSolver.LoadSample> samples) {
+        DimensionRuntime dr = dimensionOf(dim);
         double hz = frequencyProvider != null
                 ? frequencyProvider.getGridFrequencyHz()
-                : SwitchboardBlockEntity.currentGridFrequencyHz(NOMINAL_HZ);
-        dimensionOf(dim).solver.tick(nowTick, hz, samples);
+                : (!dr.generators.isEmpty()
+                ? dr.frequencyDynamics.getGridFrequencyHz()
+                : SwitchboardBlockEntity.currentGridFrequencyHz(NOMINAL_HZ));
+        dr.solver.tick(nowTick, hz, samples);
     }
 
     /** Test seam: the solver of one dimension (creates it if absent). */

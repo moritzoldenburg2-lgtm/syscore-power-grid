@@ -83,6 +83,42 @@ public final class PowerBlockEntities {
                 blocks);
     });
 
+    public static final DeferredHolder<BlockEntityType<?>,
+            BlockEntityType<de.mts.syscore.power.platform.generation.GeneratorBlockEntity>>
+            GENERATOR_BE = BLOCK_ENTITIES.register("generator", () -> {
+        java.util.Set<net.minecraft.world.level.block.Block> blocks = new java.util.LinkedHashSet<>();
+        blocks.add(PowerBlocks.DIESEL_GENERATOR_PT1.get());
+        blocks.add(PowerBlocks.DIESEL_GENERATOR_PT2.get());
+        blocks.add(PowerBlocks.SYNCHRONOUS_CONDENSER_PT4.get());
+        for (var holder : PowerBlocks.SYNC_TURBINE_CONTROLLERS.values()) {
+            blocks.add(holder.get());
+        }
+        return new BlockEntityType<>(
+                (pos, state) -> new de.mts.syscore.power.platform.generation.GeneratorBlockEntity(
+                        PowerBlockEntities.GENERATOR_BE.get(), pos, state),
+                blocks);
+    });
+
+    public static final DeferredHolder<BlockEntityType<?>,
+            BlockEntityType<de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity>>
+            ENERGY_STORAGE_BE = BLOCK_ENTITIES.register("energy_storage", () -> {
+        java.util.Set<net.minecraft.world.level.block.Block> blocks = new java.util.LinkedHashSet<>();
+        blocks.add(PowerBlocks.ONLINE_UPS_230V.get());
+        blocks.add(PowerBlocks.EXOTIC_UPS_48V.get());
+        blocks.add(PowerBlocks.CABINET_BATTERY_PT2.get());
+        blocks.add(PowerBlocks.CABINET_BATTERY_PT3.get());
+        for (var holder : PowerBlocks.BESS_CONTROLLERS.values()) {
+            blocks.add(holder.get());
+        }
+        for (var holder : PowerBlocks.SMES_CONTROLLERS.values()) {
+            blocks.add(holder.get());
+        }
+        return new BlockEntityType<>(
+                (pos, state) -> new de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity(
+                        PowerBlockEntities.ENERGY_STORAGE_BE.get(), pos, state),
+                blocks);
+    });
+
     private PowerBlockEntities() {
     }
 }

@@ -1,0 +1,6 @@
+{
+  "parent": "syscore_power:block/online_ups_230v_base",
+  "textures": {
+    "particle": "syscore_power:block/online_ups_230v_base"
+  }
+}

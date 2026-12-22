@@ -143,7 +143,7 @@ public class TransformerBushingBlock extends Block implements ICableTrayDockable
         return InteractionResult.PASS;
     }
 
-    static boolean isInsulatedTool(ItemStack stack) {
+    public static boolean isInsulatedTool(ItemStack stack) {
         String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
         return path.contains("insulated") || path.contains("rubber_gloves") || path.contains("insulation");
     }

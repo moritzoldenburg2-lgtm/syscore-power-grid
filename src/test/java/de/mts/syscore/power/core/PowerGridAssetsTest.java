@@ -1245,4 +1245,97 @@ class PowerGridAssetsTest {
             }
         }
     }
+
+    @Test
+    void phase4TexturesTagsAndScreenBounds() throws IOException {
+        Path blockTexDir = Path.of(ASSETS, "textures", "block");
+        List<String> machineBases = List.of(
+                "diesel_generator_pt1_base",
+                "diesel_generator_pt2_base",
+                "synchronous_condenser_pt4_base",
+                "sync_turbine_controller_pt3_base",
+                "sync_turbine_controller_pt4_base",
+                "sync_turbine_controller_pt5_base",
+                "sync_turbine_controller_pt6_base",
+                "online_ups_230v_base",
+                "exotic_ups_48v_base",
+                "cabinet_battery_pt2_base",
+                "cabinet_battery_pt3_base",
+                "bess_controller_pt4_base",
+                "bess_controller_pt5_base",
+                "bess_controller_pt6_base",
+                "smes_controller_pt7_base",
+                "smes_controller_pt8_base");
+        List<String> structures = List.of(
+                "turbine_casing",
+                "turbine_rotor_housing",
+                "bess_casing",
+                "bess_rack_block",
+                "smes_cryo_casing");
+
+        List<Path> allOpaque = new ArrayList<>();
+        for (String name : machineBases) {
+            allOpaque.add(blockTexDir.resolve(name + ".png"));
+        }
+        for (String name : structures) {
+            allOpaque.add(blockTexDir.resolve(name + ".png"));
+        }
+        assertEquals(21, allOpaque.size());
+
+        for (Path png : allOpaque) {
+            assertTrue(Files.exists(png), "Missing Phase-4 texture: " + png);
+            BufferedImage img = ImageIO.read(png.toFile());
+            assertNotNull(img, "Unreadable texture: " + png);
+            assertEquals(16, img.getWidth(), png.toString());
+            assertEquals(16, img.getHeight(), png.toString());
+            for (int y = 0; y < 16; y++) {
+                for (int x = 0; x < 16; x++) {
+                    int argb = img.getRGB(x, y);
+                    assertEquals(255, (argb >>> 24) & 0xFF, "Non-opaque pixel in " + png.getFileName());
+                    assertNotEquals(0, argb & 0x00FFFFFF, "#000000 pixel in " + png.getFileName());
+                }
+            }
+        }
+        assertAllPairwiseDifferent(allOpaque);
+
+        for (String tag : List.of("generators", "energy_storages")) {
+            assertTrue(Files.exists(Path.of("src/main/resources/data/syscore_power/tags/block/" + tag + ".json")));
+            assertTrue(Files.exists(Path.of("src/main/resources/data/syscore_power/tags/item/" + tag + ".json")));
+        }
+
+        int genRightW = de.mts.syscore.power.client.screen.GeneratorScreen.PANEL_W
+                - de.mts.syscore.power.client.screen.GeneratorScreen.RIGHT_COL_OFFSET_X
+                - de.mts.syscore.power.client.screen.GeneratorScreen.PANEL_PADDING;
+        int stRightW = de.mts.syscore.power.client.screen.EnergyStorageScreen.PANEL_W
+                - de.mts.syscore.power.client.screen.EnergyStorageScreen.RIGHT_COL_OFFSET_X
+                - de.mts.syscore.power.client.screen.EnergyStorageScreen.PANEL_PADDING;
+        assertEquals(128, genRightW);
+        assertEquals(124, stRightW);
+
+        for (String lang : List.of("en_us.json", "de_de.json")) {
+            Map<String, String> entries = parseLangJson(Path.of(ASSETS, "lang", lang));
+            for (String key : List.of(
+                    "hmi.syscore_power.generator.start",
+                    "hmi.syscore_power.generator.stop",
+                    "hmi.syscore_power.generator.couple",
+                    "hmi.syscore_power.generator.decouple",
+                    "hmi.syscore_power.generator.droop",
+                    "hmi.syscore_power.generator.isochron")) {
+                String lbl = entries.get(key);
+                assertNotNull(lbl, lang + " missing " + key);
+                assertTrue(lbl.length() * 5 + 4 <= (genRightW - 2) / 2,
+                        lang + " generator button too wide: " + lbl);
+            }
+            for (String key : List.of(
+                    "hmi.syscore_power.storage.mode.auto",
+                    "hmi.syscore_power.storage.mode.charge",
+                    "hmi.syscore_power.storage.mode.discharge",
+                    "hmi.syscore_power.storage.mode.standby")) {
+                String lbl = entries.get(key);
+                assertNotNull(lbl, lang + " missing " + key);
+                assertTrue(lbl.length() * 5 + 4 <= (stRightW - 2) / 2,
+                        lang + " storage mode button too wide: " + lbl);
+            }
+        }
+    }
 }

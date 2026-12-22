@@ -203,7 +203,8 @@ public final class MultiVoltageGridSolver {
             sinkOrder.add(k);
         }
         sinkOrder.sort(Comparator
-                .comparingInt((Integer k) -> sinks.get(k).node().x())
+                .comparingInt((Integer k) -> sinks.get(k).maxSourcePriorityRank()).reversed()
+                .thenComparingInt(k -> sinks.get(k).node().x())
                 .thenComparingInt(k -> sinks.get(k).node().y())
                 .thenComparingInt(k -> sinks.get(k).node().z())
                 .thenComparing(k -> sinks.get(k).id()));
@@ -227,7 +228,8 @@ public final class MultiVoltageGridSolver {
             int maxIterations = Math.max(4, sources.size() * 4);
             while (remDemand > EPS && guard++ < maxIterations) {
                 List<CandidatePath> candidates = findCandidatePaths(
-                        sinkKey, sources, remSource, adjacency, remCable, transformers, remTrOut, accTrDir);
+                        sinkKey, sink.maxSourcePriorityRank(), sources, remSource,
+                        adjacency, remCable, transformers, remTrOut, accTrDir);
                 if (candidates.isEmpty()) {
                     break;
                 }
@@ -419,6 +421,7 @@ public final class MultiVoltageGridSolver {
 
     private List<CandidatePath> findCandidatePaths(
             NodeKey sinkKey,
+            int maxSourcePriorityRank,
             List<GridPowerSource> sources,
             double[] remSource,
             Map<NodeKey, List<EdgeStep>> adjacency,
@@ -433,6 +436,9 @@ public final class MultiVoltageGridSolver {
                 continue;
             }
             GridPowerSource src = sources.get(s);
+            if (src.priority().rank() > maxSourcePriorityRank) {
+                continue;
+            }
             NodeKey startKey = new NodeKey(src.node(), src.voltageTier());
             if (startKey.equals(sinkKey)) {
                 result.add(new CandidatePath(s, 1.0, List.of()));

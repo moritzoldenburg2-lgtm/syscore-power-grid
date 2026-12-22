@@ -1706,6 +1706,7 @@ def main():
         lang_de[f"tool_action.{NS}.{tid}"] = de
 
     generate_phase3(lang_en, lang_de)
+    generate_phase4(lang_en, lang_de)
 
     write_json(os.path.join(ASSETS, "lang", "en_us.json"), dict(sorted(lang_en.items())))
     write_json(os.path.join(ASSETS, "lang", "de_de.json"), dict(sorted(lang_de.items())))
@@ -2359,6 +2360,309 @@ def generate_phase3(lang_en, lang_de):
                         + transformers_all + bushings_all + converters_all)
     write_json(os.path.join(DATA, "minecraft", "tags", "block", "mineable", "pickaxe.json"),
                {"replace": False, "values": [f"{NS}:{v}" for v in mineable_pickaxe]})
+
+
+def _draw_soc_overlay(name, level, x0=2, x1=14, y_bot=13):
+    """4-segment horizontal SoC LED bar cutout overlay (level 1..4)."""
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    px = img.load()
+    bar_w = x1 - x0
+    seg_w = max(1, bar_w // 4)
+    col = rgba(0xE0A82E if level == 1 else 0x36B34E)
+    hi = rgba(0xF7D774 if level == 1 else 0x6CE681)
+    border = rgba(0x191F28)
+    for x in range(x0, x1):
+        px[x, y_bot - 2] = border
+        px[x, y_bot + 1] = border
+    for s in range(level):
+        sx = x0 + s * seg_w
+        ex = min(x1 - 1, sx + seg_w - 1)
+        for x in range(sx, ex):
+            px[x, y_bot - 1] = hi
+            px[x, y_bot] = col
+    _save_block_image(name, img)
+
+
+def _draw_phase4_structure_tex(bid, base_hex, accent_hex, stripe_kind):
+    img = Image.new("RGBA", (16, 16), rgba(base_hex))
+    px = img.load()
+    br = ramp(base_hex)
+    ar = ramp(accent_hex)
+    for i in range(16):
+        px[i, 0] = br[3]
+        px[i, 15] = br[0]
+        px[0, i] = br[3]
+        px[15, i] = br[0]
+    for (cx, cy) in ((1, 1), (14, 1), (1, 14), (14, 14)):
+        px[cx, cy] = br[4]
+    if stripe_kind == "turbine_casing":
+        for y in (4, 8, 12):
+            for x in range(2, 14):
+                px[x, y] = br[1]
+                px[x, y - 1] = br[3]
+        for x in range(3, 13):
+            px[x, 2] = ar[2]
+    elif stripe_kind == "rotor":
+        for y in range(3, 13):
+            for x in range(3, 13):
+                px[x, y] = ar[2 if (x + y) % 3 == 0 else 1]
+        for x in range(5, 11):
+            px[x, 7] = br[4]
+            px[x, 8] = ar[3]
+    elif stripe_kind == "bess_casing":
+        for x in range(2, 14):
+            px[x, 2] = ar[2]
+            px[x, 3] = ar[1]
+        for x in (4, 8, 12):
+            for y in range(5, 13):
+                px[x, y] = br[1]
+    elif stripe_kind == "bess_rack":
+        for y in (3, 6, 9, 12):
+            for x in range(2, 14):
+                px[x, y] = rgba(0x262E3B)
+                px[x, y + 1] = ar[2 if (x % 4 != 0) else 3]
+    elif stripe_kind == "smes_cryo":
+        for y in range(3, 13):
+            for x in range(3, 13):
+                if (x + y) % 4 == 0:
+                    px[x, y] = ar[3]
+                elif x in (3, 12) or y in (3, 12):
+                    px[x, y] = ar[2]
+    _save_opaque_block_png(bid, img)
+
+
+def _draw_phase4_machine_tex(bid, tier_lvl, accent_hex, hv_warn, tag_code, is_storage=False):
+    frame, alloy = TIER_FRAME[min(4, max(1, (tier_lvl + 1) // 2))]
+    img = Image.new("RGBA", (16, 16), rgba(0x333D4D))
+    px = img.load()
+    for i in range(16):
+        px[i, 0] = rgba(frame)
+        px[i, 15] = rgba(frame)
+        px[0, i] = rgba(frame)
+        px[15, i] = rgba(frame)
+    for (ex, ey) in ((1, 1), (14, 1), (1, 14), (14, 14)):
+        px[ex, ey] = rgba(alloy)
+    for x in range(2, 14):
+        for y in range(4, 12):
+            px[x, y] = rgba(0x414D61)
+    # Distinct top accent band + tag hash pattern so every base PNG is pairwise distinct
+    ar = ramp(accent_hex)
+    for x in range(2, 14):
+        px[x, 2] = ar[3 if (x + tag_code) % 2 == 0 else 2]
+        px[x, 3] = ar[1 if (x + tag_code) % 3 == 0 else 2]
+    # Center instrument window / rotor / cell bars
+    for x in range(4, 12):
+        for y in range(5, 10):
+            px[x, y] = rgba(0x262E3B)
+    if is_storage:
+        for bx in (5, 7, 9):
+            px[bx, 6] = ar[2]
+            px[bx, 7] = ar[3]
+            px[bx, 8] = ar[2]
+    else:
+        for x in range(5, 11):
+            px[x, 7] = ar[3 if (x + tag_code) % 2 == 0 else 2]
+        px[6 + (tag_code % 4), 6] = rgba(0xCBD9EB)
+        px[6 + ((tag_code + 2) % 4), 8] = rgba(0xCBD9EB)
+    # Tier nameplate ticks (Axis 2)
+    t_idx = min(4, max(1, (tier_lvl + 1) // 2))
+    for i in range(t_idx):
+        px[5 + i, 10] = rgba(0xCBD9EB)
+    if hv_warn:
+        for x in range(1, 15):
+            c = 0xE0A82E if (x // 2) % 2 == 0 else 0x191F28
+            px[x, 13] = rgba(c)
+            px[x, 14] = rgba(0x191F28 if c == 0xE0A82E else 0xE0A82E)
+    else:
+        for x in range(2, 14):
+            px[x, 13] = rgba(0x262E3B)
+            px[x, 14] = rgba(0x414D61)
+    _save_opaque_block_png(bid + "_base", img)
+
+
+def _write_phase4_generator_block(bid, tier_lvl, accent_hex, hv_warn, tag_code, is_multiblock):
+    _draw_phase4_machine_tex(bid, tier_lvl, accent_hex, hv_warn, tag_code, is_storage=False)
+    _quad_model(bid + "_base", [((0, 0, 0), (16, 16, 16), bid + "_base")])
+    write_json(os.path.join(ASSETS, "items", bid + ".json"),
+               {"model": {"type": "minecraft:model", "model": f"{NS}:item/{bid}"}})
+    write_json(os.path.join(ASSETS, "models", "item", bid + ".json"),
+               {"parent": f"{NS}:block/{bid}_base", "textures": {"particle": f"{NS}:block/{bid}_base"}})
+    parts = []
+    parts += _facing_parts(f"{NS}:block/{bid}_base")
+    if is_multiblock:
+        parts += _facing_parts(f"{NS}:block/controller_formed_overlay", {"formed": "true"})
+    for led in ("off", "idle", "online", "overload", "lockout"):
+        parts += _facing_parts(f"{NS}:block/switchboard_led_hv_{led}", {"power_visual_state": led})
+    parts += _facing_parts(f"{NS}:block/switchboard_loto_hv_locked", {"loto_locked": "true"})
+    write_json(os.path.join(ASSETS, "blockstates", bid + ".json"), {"multipart": parts})
+    loot_self(bid)
+
+
+def _write_phase4_storage_block(bid, tier_lvl, accent_hex, hv_warn, tag_code, is_multiblock, compact_48v=False):
+    _draw_phase4_machine_tex(bid, tier_lvl, accent_hex, hv_warn, tag_code, is_storage=True)
+    if compact_48v:
+        _quad_model(bid + "_base", [((2, 1, 6), (14, 15, 16), bid + "_base")])
+        soc_prefix = "exotic_ups_soc"
+        led_model = "switchboard_led_lv"
+        loto_model = "switchboard_loto_lv_locked"
+    else:
+        _quad_model(bid + "_base", [((0, 0, 0), (16, 16, 16), bid + "_base")])
+        soc_prefix = "storage_soc"
+        led_model = "switchboard_led_hv"
+        loto_model = "switchboard_loto_hv_locked"
+    write_json(os.path.join(ASSETS, "items", bid + ".json"),
+               {"model": {"type": "minecraft:model", "model": f"{NS}:item/{bid}"}})
+    write_json(os.path.join(ASSETS, "models", "item", bid + ".json"),
+               {"parent": f"{NS}:block/{bid}_base", "textures": {"particle": f"{NS}:block/{bid}_base"}})
+    parts = []
+    parts += _facing_parts(f"{NS}:block/{bid}_base")
+    if is_multiblock:
+        parts += _facing_parts(f"{NS}:block/controller_formed_overlay", {"formed": "true"})
+    for s in (1, 2, 3, 4):
+        parts += _facing_parts(f"{NS}:block/{soc_prefix}_{s}", {"soc_level": str(s)})
+    for led in ("off", "idle", "online", "overload", "lockout"):
+        parts += _facing_parts(f"{NS}:block/{led_model}_{led}", {"power_visual_state": led})
+    parts += _facing_parts(f"{NS}:block/{loto_model}", {"loto_locked": "true"})
+    write_json(os.path.join(ASSETS, "blockstates", bid + ".json"), {"multipart": parts})
+    loot_self(bid)
+
+
+def generate_phase4(lang_en, lang_de):
+    # Shared SoC cutout overlays
+    for lvl in (1, 2, 3, 4):
+        _draw_soc_overlay(f"storage_soc_{lvl}", lvl, x0=2, x1=14, y_bot=13)
+        _north_overlay_model(f"storage_soc_{lvl}", -0.05, -0.04, f"storage_soc_{lvl}")
+        _draw_soc_overlay(f"exotic_ups_soc_{lvl}", lvl, x0=4, x1=12, y_bot=12)
+        write_json(os.path.join(ASSETS, "models", "block", f"exotic_ups_soc_{lvl}.json"), {
+            "render_type": "minecraft:cutout",
+            "textures": {
+                "particle": f"{NS}:block/exotic_ups_soc_{lvl}",
+                "tex": f"{NS}:block/exotic_ups_soc_{lvl}",
+            },
+            "elements": [{
+                "from": [2, 1, 5.95], "to": [14, 15, 5.96],
+                "faces": {"north": {"uv": [0, 0, 16, 16], "texture": "#tex"}},
+            }],
+        })
+
+    # Structure blocks
+    structs = [
+        ("turbine_casing", "Turbine Casing", "Turbinengehaeuse", 0x3D495C, 0xD6A832, "turbine_casing"),
+        ("turbine_rotor_housing", "Turbine Rotor Housing", "Turbinen-Rotorgehaeuse", 0x354052, 0xC87A42, "rotor"),
+        ("bess_casing", "BESS Container Casing", "BESS-Containergehaeuse", 0x2F3B4D, 0x36B34E, "bess_casing"),
+        ("bess_rack_block", "BESS Battery Rack", "BESS-Batterieregal", 0x333E50, 0x3B8DF8, "bess_rack"),
+        ("smes_cryo_casing", "SMES Cryo Casing", "SMES-Kryogehaeuse", 0x283447, 0x79BAFF, "smes_cryo"),
+    ]
+    for bid, en, de, base_c, acc_c, kind in structs:
+        _draw_phase4_structure_tex(bid, base_c, acc_c, kind)
+        _write_cube_block(bid)
+        lang_en[f"block.{NS}.{bid}"] = en
+        lang_de[f"block.{NS}.{bid}"] = de
+
+    # Generators & synchronous condenser
+    gen_blocks = [
+        ("diesel_generator_pt1", "PT1 Diesel Genset", "PT1-Dieselgenerator", 1, 0xC87A42, False, 1, False),
+        ("diesel_generator_pt2", "PT2 Diesel Genset", "PT2-Dieselgenerator", 2, 0x3B9E9C, False, 2, False),
+        ("synchronous_condenser_pt4", "PT4 Synchronous Condenser", "PT4-Phasenschieber", 4, 0xD96B27, True, 3, False),
+    ]
+    for lvl, col in ((3, 0xD6A832), (4, 0xD96B27), (5, 0xF0A050), (6, 0xC93B3B)):
+        gen_blocks.append((f"sync_turbine_controller_pt{lvl}",
+                           f"PT{lvl} Sync Turbine Controller", f"PT{lvl}-Synchronturbinen-Steuerung",
+                           lvl, col, lvl >= 4, 10 + lvl, True))
+    gen_ids = []
+    for bid, en, de, lvl, col, hv, tag_c, mb in gen_blocks:
+        _write_phase4_generator_block(bid, lvl, col, hv, tag_c, mb)
+        gen_ids.append(bid)
+        lang_en[f"block.{NS}.{bid}"] = en
+        lang_de[f"block.{NS}.{bid}"] = de
+
+    # Storage single & multiblock controllers
+    st_blocks = [
+        ("online_ups_230v", "230V Online UPS", "230V-Online-USV", 1, 0x3B8DF8, False, 21, False, False),
+        ("exotic_ups_48v", "48V Exotic UPS", "48V-Exoten-USV", 1, 0x8A6BA8, False, 22, False, True),
+        ("cabinet_battery_pt2", "PT2 Battery Cabinet", "PT2-Batterieschrank", 2, 0x3B9E9C, False, 23, False, False),
+        ("cabinet_battery_pt3", "PT3 Lithium Battery Cabinet", "PT3-Lithium-Batterieschrank", 3, 0xD6A832, False, 24, False, False),
+    ]
+    for lvl, col in ((4, 0xD96B27), (5, 0xF0A050), (6, 0xC93B3B)):
+        st_blocks.append((f"bess_controller_pt{lvl}",
+                          f"PT{lvl} BESS Controller", f"PT{lvl}-BESS-Steuerung",
+                          lvl, col, True, 30 + lvl, True, False))
+    for lvl, col in ((7, 0xDDE5EE), (8, 0x79BAFF)):
+        st_blocks.append((f"smes_controller_pt{lvl}",
+                          f"PT{lvl} SMES Controller", f"PT{lvl}-SMES-Steuerung",
+                          lvl, col, True, 40 + lvl, True, False))
+    st_ids = []
+    for bid, en, de, lvl, col, hv, tag_c, mb, c48 in st_blocks:
+        _write_phase4_storage_block(bid, lvl, col, hv, tag_c, mb, compact_48v=c48)
+        st_ids.append(bid)
+        lang_en[f"block.{NS}.{bid}"] = en
+        lang_de[f"block.{NS}.{bid}"] = de
+
+    # Phase 4 translations (EN/DE parity, zero emojis)
+    p4_lang = {
+        f"block.{NS}.generator.hv_shock": ("Electric shock! Use insulated tools on live HV generators.",
+                                           "Elektrischer Schlag! Isoliertes Werkzeug an spannungsfuehrenden HS-Generatoren nutzen."),
+        f"block.{NS}.generator.fuel_filled": ("Fuel filled: %d / %d mB", "Brennstoff gefuellt: %d / %d mB"),
+        f"block.{NS}.generator.fuel_full": ("Fuel tank full: %d / %d mB", "Brennstofftank voll: %d / %d mB"),
+        f"block.{NS}.storage.hv_shock": ("Electric shock! Use insulated tools on live HV storage.",
+                                         "Elektrischer Schlag! Isoliertes Werkzeug an spannungsfuehrenden HS-Speichern nutzen."),
+        f"block.{NS}.storage.medium_filled": ("Medium filled: %d / %d mB", "Medium gefuellt: %d / %d mB"),
+        f"block.{NS}.storage.medium_full": ("Medium tank full: %d / %d mB", "Mediumtank voll: %d / %d mB"),
+        f"block.{NS}.storage.medium_drained": ("Medium drained: %d / %d mB", "Medium entnommen: %d / %d mB"),
+        f"hmi.{NS}.generator.title": ("GENERATOR", "GENERATOR"),
+        f"hmi.{NS}.generator.telemetry": ("TELEMETRY", "TELEMETRIE"),
+        f"hmi.{NS}.generator.formed": ("[FORMED]", "[FORMIERT]"),
+        f"hmi.{NS}.generator.incomplete": ("[INCOMPLETE]", "[UNVOLLST.]"),
+        f"hmi.{NS}.generator.start": ("START", "START"),
+        f"hmi.{NS}.generator.stop": ("STOP", "STOPP"),
+        f"hmi.{NS}.generator.couple": ("COUPLE", "KUPPELN"),
+        f"hmi.{NS}.generator.decouple": ("DECOUPLE", "TRENNEN"),
+        f"hmi.{NS}.generator.auto": ("AUTO", "AUTO"),
+        f"hmi.{NS}.generator.droop": ("DROOP", "STATIK"),
+        f"hmi.{NS}.generator.isochron": ("ISOCHRON", "ISOCHRON"),
+        f"hmi.{NS}.generator.reset": ("RESET", "RESET"),
+        f"hmi.{NS}.generator.loto_locked": ("[LOTO] LOCKED", "[LOTO] GESPERRT"),
+        f"hmi.{NS}.generator.loto_unlocked": ("[LOTO] UNLOCKED", "[LOTO] FREI"),
+        f"hmi.{NS}.generator.lockout": ("Lockout: %s", "Sperre: %s"),
+        f"hmi.{NS}.storage.title": ("ENERGY STORAGE", "ENERGIESPEICHER"),
+        f"hmi.{NS}.storage.telemetry": ("TELEMETRY", "TELEMETRIE"),
+        f"hmi.{NS}.storage.formed": ("[FORMED]", "[FORMIERT]"),
+        f"hmi.{NS}.storage.incomplete": ("[INCOMPLETE]", "[UNVOLLST.]"),
+        f"hmi.{NS}.storage.no_clamp": ("[NO 48V CLAMP]", "[OHNE 48V-KLEMME]"),
+        f"hmi.{NS}.storage.mode": ("MODE", "MODUS"),
+        f"hmi.{NS}.storage.mode.auto": ("AUTO", "AUTO"),
+        f"hmi.{NS}.storage.mode.charge": ("CHARGE", "LADEN"),
+        f"hmi.{NS}.storage.mode.discharge": ("DISCHARGE", "ENTLADEN"),
+        f"hmi.{NS}.storage.mode.standby": ("STANDBY", "BEREIT"),
+        f"hmi.{NS}.storage.reset": ("RESET", "RESET"),
+        f"hmi.{NS}.storage.loto_locked": ("[LOTO] LOCKED", "[LOTO] GESPERRT"),
+        f"hmi.{NS}.storage.loto_unlocked": ("[LOTO] UNLOCKED", "[LOTO] FREI"),
+        f"hmi.{NS}.storage.lockout": ("Lockout: %s", "Sperre: %s"),
+    }
+    for k, (en, de) in p4_lang.items():
+        lang_en[k] = en
+        lang_de[k] = de
+
+    # Phase 4 block & item tags
+    struct_ids = [s[0] for s in structs]
+    write_json(os.path.join(DATA, NS, "tags", "block", "generators.json"),
+               {"replace": False, "values": [f"{NS}:{v}" for v in gen_ids]})
+    write_json(os.path.join(DATA, NS, "tags", "item", "generators.json"),
+               {"replace": False, "values": [f"{NS}:{v}" for v in gen_ids]})
+    write_json(os.path.join(DATA, NS, "tags", "block", "energy_storages.json"),
+               {"replace": False, "values": [f"{NS}:{v}" for v in st_ids]})
+    write_json(os.path.join(DATA, NS, "tags", "item", "energy_storages.json"),
+               {"replace": False, "values": [f"{NS}:{v}" for v in st_ids]})
+
+    # Append Phase 4 blocks to mineable/pickaxe.json
+    pickaxe_path = os.path.join(DATA, "minecraft", "tags", "block", "mineable", "pickaxe.json")
+    with open(pickaxe_path, "r", encoding="utf-8") as f:
+        pickaxe_data = json.load(f)
+    for v in struct_ids + gen_ids + st_ids:
+        entry = f"{NS}:{v}"
+        if entry not in pickaxe_data["values"]:
+            pickaxe_data["values"].append(entry)
+    write_json(pickaxe_path, pickaxe_data)
 
 
 if __name__ == "__main__":

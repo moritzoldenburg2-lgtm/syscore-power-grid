@@ -4,6 +4,8 @@ import de.mts.syscore.api.NodePos;
 import de.mts.syscore.api.power.SourcePriority;
 import de.mts.syscore.api.power.VoltageTier;
 import de.mts.syscore.power.core.converter.FeConverterState;
+import de.mts.syscore.power.core.generation.GeneratorState;
+import de.mts.syscore.power.core.storage.EnergyStorageState;
 
 import java.util.Objects;
 import java.util.function.DoubleConsumer;
@@ -82,6 +84,107 @@ public interface GridPowerSource {
 
             @Override
             public void onEnergized(double volts) {
+                voltsSink.accept(volts);
+            }
+        };
+    }
+
+    static GridPowerSource ofGenerator(String id, NodePos node, GeneratorState state,
+                                       DoubleConsumer liveVoltsSink) {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(node, "node");
+        Objects.requireNonNull(state, "state");
+        DoubleConsumer voltsSink = liveVoltsSink != null ? liveVoltsSink : v -> {
+        };
+        return new GridPowerSource() {
+            @Override
+            public String id() {
+                return id;
+            }
+
+            @Override
+            public NodePos node() {
+                return node;
+            }
+
+            @Override
+            public VoltageTier voltageTier() {
+                return state.gridVoltage();
+            }
+
+            @Override
+            public SourcePriority priority() {
+                return state.sourcePriority();
+            }
+
+            @Override
+            public boolean supportsDroopSharing() {
+                return state.supportsDroopSharing();
+            }
+
+            @Override
+            public double availableOutputWatts() {
+                return state.availableOutputWatts();
+            }
+
+            @Override
+            public double commitSupplyWatts(double requestedOutputWatts) {
+                return state.commitSupplyWatts(requestedOutputWatts);
+            }
+
+            @Override
+            public void onIdle() {
+                state.clearLiveWatts();
+            }
+
+            @Override
+            public void onEnergized(double volts) {
+                voltsSink.accept(volts);
+            }
+        };
+    }
+
+    static GridPowerSource ofStorage(String id, NodePos node, EnergyStorageState state,
+                                     DoubleConsumer liveVoltsSink) {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(node, "node");
+        Objects.requireNonNull(state, "state");
+        DoubleConsumer voltsSink = liveVoltsSink != null ? liveVoltsSink : v -> {
+        };
+        return new GridPowerSource() {
+            @Override
+            public String id() {
+                return id;
+            }
+
+            @Override
+            public NodePos node() {
+                return node;
+            }
+
+            @Override
+            public VoltageTier voltageTier() {
+                return state.gridVoltage();
+            }
+
+            @Override
+            public SourcePriority priority() {
+                return state.spec().dischargePriority();
+            }
+
+            @Override
+            public double availableOutputWatts() {
+                return state.availableDischargeWatts();
+            }
+
+            @Override
+            public double commitSupplyWatts(double requestedOutputWatts) {
+                return state.commitDischarge(requestedOutputWatts);
+            }
+
+            @Override
+            public void onEnergized(double volts) {
+                state.setLiveBusVolts(volts);
                 voltsSink.accept(volts);
             }
         };

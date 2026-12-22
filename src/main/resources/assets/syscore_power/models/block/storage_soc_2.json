@@ -1,0 +1,32 @@
+{
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "syscore_power:block/storage_soc_2",
+    "storage_soc_2": "syscore_power:block/storage_soc_2"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        -0.05
+      ],
+      "to": [
+        16,
+        16,
+        -0.04
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#storage_soc_2"
+        }
+      }
+    }
+  ]
+}

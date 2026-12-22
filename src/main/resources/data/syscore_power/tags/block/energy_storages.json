@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "syscore_power:online_ups_230v",
+    "syscore_power:exotic_ups_48v",
+    "syscore_power:cabinet_battery_pt2",
+    "syscore_power:cabinet_battery_pt3",
+    "syscore_power:bess_controller_pt4",
+    "syscore_power:bess_controller_pt5",
+    "syscore_power:bess_controller_pt6",
+    "syscore_power:smes_controller_pt7",
+    "syscore_power:smes_controller_pt8"
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "syscore_power:block/synchronous_condenser_pt4_base",
+  "textures": {
+    "particle": "syscore_power:block/synchronous_condenser_pt4_base"
+  }
+}
