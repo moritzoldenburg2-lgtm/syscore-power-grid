@@ -53,6 +53,9 @@ public final class PowerItems {
     /** BlockItem for the emergency stop pillar (creative tab would otherwise get Items.AIR). */
     public static final DeferredItem<BlockItem> E_STOP_PILLAR_ITEM;
 
+    /** Phase-3 block items (transformers, bushings, converters, ports). */
+    public static final java.util.List<DeferredItem<BlockItem>> PHASE3_BLOCK_ITEMS = new java.util.ArrayList<>();
+
     static {
         for (String id : PowerGridContent.simpleItems()) {
             SIMPLE.put(id, ITEMS.registerSimpleItem(id));
@@ -126,12 +129,36 @@ public final class PowerItems {
                 props -> props.strength(2.5f, 5.0f)
                         .sound(net.minecraft.world.level.block.SoundType.METAL)
                         .noOcclusion());
-        // BlockItems for the phase-2 blocks: without them the creative tab would receive
-        // Items.AIR and crash with IllegalStateException on output.accept(...).
         E_STOP_PILLAR_ITEM = ITEMS.registerSimpleBlockItem("e_stop_pillar", E_STOP_PILLAR, Item.Properties::new);
-        // NOTE: No BlockItem for switchboard_door — players place it exclusively through the
-        // four polymorphic SwitchboardDoorItems (DOOR_SMALL/TALL_SOLID/WINDOWED). A plain
-        // helper BlockItem would be an orphan item without a proper asset.
+
+        // Phase 3 block items (transformers, bushings, converters, ports).
+        PHASE3_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("transformer_tank_casing",
+                PowerBlocks.TRANSFORMER_TANK_CASING, Item.Properties::new));
+        PHASE3_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("transformer_core_block",
+                PowerBlocks.TRANSFORMER_CORE_BLOCK, Item.Properties::new));
+        PHASE3_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("transformer_radiator",
+                PowerBlocks.TRANSFORMER_RADIATOR, Item.Properties::new));
+        PHASE3_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("transformer_conservator",
+                PowerBlocks.TRANSFORMER_CONSERVATOR, Item.Properties::new));
+        for (var e : PowerBlocks.TRANSFORMER_BUSHINGS.entrySet()) {
+            PHASE3_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem(e.getKey(), e.getValue(), Item.Properties::new));
+        }
+        for (int lvl = 1; lvl <= 8; lvl++) {
+            PHASE3_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("transformer_controller_pt" + lvl,
+                    PowerBlocks.TRANSFORMER_CONTROLLERS.get(lvl), Item.Properties::new));
+        }
+        PHASE3_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("converter_casing",
+                PowerBlocks.CONVERTER_CASING, Item.Properties::new));
+        PHASE3_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("converter_power_module",
+                PowerBlocks.CONVERTER_POWER_MODULE, Item.Properties::new));
+        PHASE3_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("converter_heatsink",
+                PowerBlocks.CONVERTER_HEATSINK, Item.Properties::new));
+        PHASE3_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("fe_converter_port",
+                PowerBlocks.FE_CONVERTER_PORT, Item.Properties::new));
+        for (int lvl = 1; lvl <= 8; lvl++) {
+            PHASE3_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("fe_converter_controller_pt" + lvl,
+                    PowerBlocks.FE_CONVERTER_CONTROLLERS.get(lvl), Item.Properties::new));
+        }
     }
 
     private PowerItems() {

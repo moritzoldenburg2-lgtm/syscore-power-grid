@@ -36,6 +36,53 @@ public final class PowerBlockEntities {
                     SwitchboardDoorBlockEntity::new,
                     Set.of(de.mts.syscore.power.registry.PowerItems.SWITCHBOARD_DOOR_BLOCK.get())));
 
+    public static final DeferredHolder<BlockEntityType<?>,
+            BlockEntityType<de.mts.syscore.power.platform.transformer.TransformerBushingBlockEntity>>
+            TRANSFORMER_BUSHING_BE = BLOCK_ENTITIES.register("transformer_bushing", () -> {
+        java.util.Set<net.minecraft.world.level.block.Block> blocks = new java.util.LinkedHashSet<>();
+        for (var holder : PowerBlocks.TRANSFORMER_BUSHINGS.values()) {
+            blocks.add(holder.get());
+        }
+        return new BlockEntityType<>(
+                (pos, state) -> new de.mts.syscore.power.platform.transformer.TransformerBushingBlockEntity(
+                        PowerBlockEntities.TRANSFORMER_BUSHING_BE.get(), pos, state),
+                blocks);
+    });
+
+    public static final DeferredHolder<BlockEntityType<?>,
+            BlockEntityType<de.mts.syscore.power.platform.transformer.TransformerControllerBlockEntity>>
+            TRANSFORMER_CONTROLLER_BE = BLOCK_ENTITIES.register("transformer_controller", () -> {
+        java.util.Set<net.minecraft.world.level.block.Block> blocks = new java.util.LinkedHashSet<>();
+        for (var holder : PowerBlocks.TRANSFORMER_CONTROLLERS.values()) {
+            blocks.add(holder.get());
+        }
+        return new BlockEntityType<>(
+                (pos, state) -> new de.mts.syscore.power.platform.transformer.TransformerControllerBlockEntity(
+                        PowerBlockEntities.TRANSFORMER_CONTROLLER_BE.get(), pos, state),
+                blocks);
+    });
+
+    public static final DeferredHolder<BlockEntityType<?>,
+            BlockEntityType<de.mts.syscore.power.platform.converter.FeConverterPortBlockEntity>>
+            FE_CONVERTER_PORT_BE = BLOCK_ENTITIES.register("fe_converter_port",
+            () -> new BlockEntityType<>(
+                    (pos, state) -> new de.mts.syscore.power.platform.converter.FeConverterPortBlockEntity(
+                            PowerBlockEntities.FE_CONVERTER_PORT_BE.get(), pos, state),
+                    Set.of(PowerBlocks.FE_CONVERTER_PORT.get())));
+
+    public static final DeferredHolder<BlockEntityType<?>,
+            BlockEntityType<de.mts.syscore.power.platform.converter.FeConverterControllerBlockEntity>>
+            FE_CONVERTER_CONTROLLER_BE = BLOCK_ENTITIES.register("fe_converter_controller", () -> {
+        java.util.Set<net.minecraft.world.level.block.Block> blocks = new java.util.LinkedHashSet<>();
+        for (var holder : PowerBlocks.FE_CONVERTER_CONTROLLERS.values()) {
+            blocks.add(holder.get());
+        }
+        return new BlockEntityType<>(
+                (pos, state) -> new de.mts.syscore.power.platform.converter.FeConverterControllerBlockEntity(
+                        PowerBlockEntities.FE_CONVERTER_CONTROLLER_BE.get(), pos, state),
+                blocks);
+    });
+
     private PowerBlockEntities() {
     }
 }

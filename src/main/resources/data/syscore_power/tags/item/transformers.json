@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    "syscore_power:transformer_tank_casing",
+    "syscore_power:transformer_core_block",
+    "syscore_power:transformer_radiator",
+    "syscore_power:transformer_conservator",
+    "syscore_power:transformer_controller_pt1",
+    "syscore_power:transformer_controller_pt2",
+    "syscore_power:transformer_controller_pt3",
+    "syscore_power:transformer_controller_pt4",
+    "syscore_power:transformer_controller_pt5",
+    "syscore_power:transformer_controller_pt6",
+    "syscore_power:transformer_controller_pt7",
+    "syscore_power:transformer_controller_pt8"
+  ]
+}

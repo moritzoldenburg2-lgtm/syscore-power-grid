@@ -70,6 +70,14 @@ public final class PowerProtectionRuntime {
     static final class DimensionRuntime {
         final GridProtectionSolver solver;
         final ConcurrentHashMap<Long, SwitchboardBlockEntity> bays = new ConcurrentHashMap<>();
+        final de.mts.syscore.power.core.transformer.TransformerProtectionMiddleware transformerProtection =
+                new de.mts.syscore.power.core.transformer.TransformerProtectionMiddleware();
+        final ConcurrentHashMap<Long, de.mts.syscore.power.platform.transformer.TransformerControllerBlockEntity> transformers =
+                new ConcurrentHashMap<>();
+        final de.mts.syscore.power.core.converter.FeConverterProtectionMiddleware converterProtection =
+                new de.mts.syscore.power.core.converter.FeConverterProtectionMiddleware();
+        final ConcurrentHashMap<Long, de.mts.syscore.power.platform.converter.FeConverterControllerBlockEntity> converters =
+                new ConcurrentHashMap<>();
 
         DimensionRuntime() {
             this.solver = new GridProtectionSolver(new EventScheduler<>());
@@ -93,6 +101,7 @@ public final class PowerProtectionRuntime {
         NeoForge.EVENT_BUS.addListener(PowerProtectionRuntime::onServerStarted);
         NeoForge.EVENT_BUS.addListener(PowerProtectionRuntime::onServerStopping);
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> {
+            de.mts.syscore.power.platform.multiblock.PowerMultiblockManager.flushPending(event.getServer());
             PowerProtectionRuntime runtime = instance;
             if (runtime != null) {
                 runtime.onServerTick(event.getServer().getTickCount());
@@ -147,6 +156,50 @@ public final class PowerProtectionRuntime {
         }
     }
 
+    public static void registerTransformer(ResourceKey<Level> dim, long nodePos,
+                                           de.mts.syscore.power.platform.transformer.TransformerControllerBlockEntity be) {
+        if (be == null || dim == null) {
+            return;
+        }
+        DimensionRuntime runtime = dimensionOf(dim);
+        runtime.transformers.put(nodePos, be);
+        runtime.transformerProtection.monitor(nodePos, be.state());
+    }
+
+    public static void unregisterTransformer(ResourceKey<Level> dim, long nodePos) {
+        if (dim == null) {
+            return;
+        }
+        DimensionRuntime runtime = DIMENSIONS.get(dim);
+        if (runtime == null) {
+            return;
+        }
+        runtime.transformers.remove(nodePos);
+        runtime.transformerProtection.unmonitor(nodePos, runtime.solver.scheduler());
+    }
+
+    public static void registerConverter(ResourceKey<Level> dim, long nodePos,
+                                         de.mts.syscore.power.platform.converter.FeConverterControllerBlockEntity be) {
+        if (be == null || dim == null) {
+            return;
+        }
+        DimensionRuntime runtime = dimensionOf(dim);
+        runtime.converters.put(nodePos, be);
+        runtime.converterProtection.monitor(nodePos, be.state());
+    }
+
+    public static void unregisterConverter(ResourceKey<Level> dim, long nodePos) {
+        if (dim == null) {
+            return;
+        }
+        DimensionRuntime runtime = DIMENSIONS.get(dim);
+        if (runtime == null) {
+            return;
+        }
+        runtime.converters.remove(nodePos);
+        runtime.converterProtection.unmonitor(nodePos, runtime.solver.scheduler());
+    }
+
     /** One protection pass driven by the NeoForge server tick loop. */
     public void onServerTick(long nowTick) {
         double hz = frequencyProvider != null
@@ -192,6 +245,50 @@ public final class PowerProtectionRuntime {
                 be.markDirtyAndSync();
             }
         }
+
+        // Phase 3: transformer protection & thermal stepping with diff-sync.
+        if (!runtime.transformers.isEmpty()) {
+            HashMap<Long, LockoutReason> beforeTrLockout = new HashMap<>();
+            List<Long> trKeys = new ArrayList<>(runtime.transformers.keySet());
+            trKeys.sort(Long::compareTo);
+            for (Long key : trKeys) {
+                var tr = runtime.transformers.get(key);
+                if (tr != null) {
+                    beforeTrLockout.put(key, tr.state().lockoutReason());
+                    runtime.transformerProtection.evaluateAndStepThermal(
+                            key, tr.state().lastOutputWatts(), nowTick, runtime.solver.scheduler());
+                }
+            }
+            runtime.transformerProtection.applyDueTrips(nowTick, runtime.solver.scheduler());
+            for (Long key : trKeys) {
+                var tr = runtime.transformers.get(key);
+                if (tr != null && tr.state().lockoutReason() != beforeTrLockout.get(key)) {
+                    tr.markDirtyAndSync();
+                }
+            }
+        }
+
+        // Phase 3: FE converter protection & thermal stepping with diff-sync.
+        if (!runtime.converters.isEmpty()) {
+            HashMap<Long, LockoutReason> beforeCvLockout = new HashMap<>();
+            List<Long> cvKeys = new ArrayList<>(runtime.converters.keySet());
+            cvKeys.sort(Long::compareTo);
+            for (Long key : cvKeys) {
+                var cv = runtime.converters.get(key);
+                if (cv != null) {
+                    beforeCvLockout.put(key, cv.state().lockoutReason());
+                    runtime.converterProtection.evaluateAndStepThermal(
+                            key, cv.state().lastWatts(), nowTick, runtime.solver.scheduler());
+                }
+            }
+            runtime.converterProtection.applyDueTrips(nowTick, runtime.solver.scheduler());
+            for (Long key : cvKeys) {
+                var cv = runtime.converters.get(key);
+                if (cv != null && cv.state().lockoutReason() != beforeCvLockout.get(key)) {
+                    cv.markDirtyAndSync();
+                }
+            }
+        }
     }
 
     /** Deterministic load samples of one dimension, sorted by node position. */
@@ -233,6 +330,16 @@ public final class PowerProtectionRuntime {
                     dim.solver.breakerMiddleware().monitor(
                             new BreakerMiddleware.MonitoredBay(entry.getKey(), be.bay(), be.maxRatedWatts()));
                     dim.solver.uflsController().register(new UflsController.UflsBay(entry.getKey(), be.bay()));
+                }
+            }
+            for (var entry : dim.transformers.entrySet()) {
+                if (entry.getValue() != null) {
+                    dim.transformerProtection.monitor(entry.getKey(), entry.getValue().state());
+                }
+            }
+            for (var entry : dim.converters.entrySet()) {
+                if (entry.getValue() != null) {
+                    dim.converterProtection.monitor(entry.getKey(), entry.getValue().state());
                 }
             }
         }

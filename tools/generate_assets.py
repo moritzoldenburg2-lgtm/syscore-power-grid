@@ -1705,6 +1705,8 @@ def main():
         lang_en[f"tool_action.{NS}.{tid}"] = en
         lang_de[f"tool_action.{NS}.{tid}"] = de
 
+    generate_phase3(lang_en, lang_de)
+
     write_json(os.path.join(ASSETS, "lang", "en_us.json"), dict(sorted(lang_en.items())))
     write_json(os.path.join(ASSETS, "lang", "de_de.json"), dict(sorted(lang_de.items())))
 
@@ -1764,7 +1766,599 @@ def main():
     ns_item_tag("switchboard_doors", list(DOORS))
 
     print(f"items={len(ITEMS)} cables={len(CABLES)} fluids={len(FLUIDS)} lockouts={len(LOCKOUTS)} "
-          f"switchboards={len(SWITCHBOARDS)} clamps={len(CLAMPS)} doors={len(DOORS)}")
+          f"switchboards={len(SWITCHBOARDS)} clamps={len(CLAMPS)} doors={len(DOORS)} "
+          f"tr_blocks={len(PHASE3_TRANSFORMER_BLOCKS)+8} bushings={len(PHASE3_BUSHINGS)} "
+          f"cv_blocks={len(PHASE3_CONVERTER_BLOCKS)+8}")
+
+
+# ──────────────────────────────────────────────────────────────────────
+# Phase 3: Transformers (PT1..PT8), Bushings (230V..380kV) & FE Converters
+# ──────────────────────────────────────────────────────────────────────
+
+PHASE3_TRANSFORMER_BLOCKS = {
+    "transformer_tank_casing": ("Transformer Tank Casing", "Trafo-Kesselgehäuse"),
+    "transformer_core_block": ("Transformer Core Block", "Trafo-Kernblock"),
+    "transformer_radiator": ("Transformer Cooling Radiator", "Trafo-Kühlradiator"),
+    "transformer_conservator": ("Transformer Conservator Tank", "Trafo-Ausdehnungsgefäß"),
+}
+
+PHASE3_BUSHINGS = {
+    # id: (en, de, height_px, accent_rgb, porcelain)
+    "transformer_bushing_230v": ("230 V Transformer Bushing", "230-V-Trafo-Durchführung", 6, 0xC87A42, False),
+    "transformer_bushing_600v": ("600 V Transformer Bushing", "600-V-Trafo-Durchführung", 6, 0x3B9E9C, False),
+    "transformer_bushing_1kv": ("1 kV Transformer Bushing", "1-kV-Trafo-Durchführung", 10, 0xD6A832, False),
+    "transformer_bushing_20kv": ("20 kV Transformer Bushing", "20-kV-Trafo-Durchführung", 12, 0xD96B27, False),
+    "transformer_bushing_110kv": ("110 kV Porcelain Bushing", "110-kV-Porzellan-Durchführung", 14, 0xC93B3B, True),
+    "transformer_bushing_380kv": ("380 kV Porcelain Bushing", "380-kV-Porzellan-Durchführung", 16, 0xDDE5EE, True),
+}
+
+PHASE3_CONVERTER_BLOCKS = {
+    "converter_casing": ("FE Converter Casing", "FE-Umrichter-Gehäuse"),
+    "converter_power_module": ("FE Converter Power Module", "FE-Umrichter-Leistungsmodul"),
+    "converter_heatsink": ("FE Converter Heatsink", "FE-Umrichter-Kühlkörper"),
+    "fe_converter_port": ("FE Converter Energy Port", "FE-Umrichter-Energieport"),
+}
+
+P3_PT_BAND = {
+    1: [0xC87A42],
+    2: [0x3B9E9C],
+    3: [0xD6A832],
+    4: [0xD96B27],
+    5: [0xD96B27, 0xF0A050],
+    6: [0xC93B3B],
+    7: [0xDDE5EE, 0xB82E2E],
+    8: [0x3B8DF8, 0x79BAFF],
+}
+P3_PT_TIER = {1: 1, 2: 1, 3: 2, 4: 2, 5: 3, 6: 3, 7: 4, 8: 4}
+P3_HEAVY = {2, 5, 8}
+
+
+def _make_panel_img(base_col, border_col, rivet_col, seam=True):
+    img = Image.new("RGBA", (16, 16), rgba(base_col))
+    px = img.load()
+    br = ramp(border_col)
+    rr = ramp(rivet_col)
+    for x in range(16):
+        px[x, 0] = br[3]
+        px[x, 15] = br[0]
+    for y in range(16):
+        px[0, y] = br[3]
+        px[15, y] = br[0]
+    if seam:
+        base_r = ramp(base_col)
+        for x in range(1, 15):
+            px[x, 7] = base_r[1]
+            px[x, 8] = base_r[3] if x % 3 == 0 else base_r[2]
+    for (rx, ry) in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        px[rx, ry] = rr[3]
+    return img
+
+
+def _draw_phase3_structure_textures():
+    # Quiet oil-slate tank casing (#2B3340) with subtle welded seam & bolts.
+    _save_opaque_block_png("transformer_tank_casing",
+                           _make_panel_img(0x2B3340, 0x3D4759, 0x5B6B85, seam=True))
+
+    # Laminated electrical steel & copper winding core block.
+    core = Image.new("RGBA", (16, 16), rgba(0x333D4D))
+    px = core.load()
+    st = ramp(0x7F8EA6)
+    cu = ramp(COPPER)
+    for y in range(16):
+        for x in range(16):
+            if x in (0, 15) or y in (0, 15):
+                px[x, y] = rgba(0x27303E)
+            elif 4 <= x <= 11 and 2 <= y <= 13:
+                px[x, y] = cu[3 if (y % 2 == 0 and x < 9) else (2 if y % 2 == 0 else 1)]
+            else:
+                px[x, y] = st[2 if y % 2 == 0 else 1]
+    _save_opaque_block_png("transformer_core_block", core)
+
+    # Radiator cooling fin texture.
+    rad = Image.new("RGBA", (16, 16), rgba(0x3B4657))
+    rpx = rad.load()
+    r_ramp = ramp(0x526075)
+    for y in range(16):
+        for x in range(16):
+            if y in (0, 1, 14, 15):
+                rpx[x, y] = r_ramp[2 if y < 8 else 1]
+            elif x % 2 == 0:
+                rpx[x, y] = r_ramp[3]
+            else:
+                rpx[x, y] = r_ramp[1]
+    _save_opaque_block_png("transformer_radiator_fin", rad)
+
+    # Conservator cylinder + sight glass cap.
+    cons = _make_panel_img(0x333D4D, 0x4D5B72, 0x93A6C0, seam=False)
+    _save_opaque_block_png("transformer_conservator_body", cons)
+    glass = Image.new("RGBA", (16, 16), rgba(0x333D4D))
+    gpx = glass.load()
+    for y in range(16):
+        for x in range(16):
+            if x in (0, 15) or y in (0, 15):
+                gpx[x, y] = rgba(0x4D5B72)
+            elif 4 <= x <= 11 and 4 <= y <= 11:
+                gpx[x, y] = rgba(0xC9A227 if y >= 7 else 0x191F28)
+            elif x in (3, 12) and 3 <= y <= 12 or y in (3, 12) and 3 <= x <= 12:
+                gpx[x, y] = rgba(0x93A6C0)
+    gpx[5, 5] = rgba(0xA9D4E6)
+    _save_opaque_block_png("transformer_conservator_cap", glass)
+
+    # Converter casing & power module (IGBT bridge bank).
+    _save_opaque_block_png("converter_casing",
+                           _make_panel_img(0x333D4D, 0x4D5B72, 0x79BAFF, seam=True))
+    pmod = Image.new("RGBA", (16, 16), rgba(0x262E3B))
+    pm = pmod.load()
+    bl = ramp(BLUE)
+    for y in range(16):
+        for x in range(16):
+            if x in (0, 15) or y in (0, 15):
+                pm[x, y] = rgba(0x414D61)
+            elif x in (3, 4, 7, 8, 11, 12) and 2 <= y <= 13:
+                pm[x, y] = bl[3 if y < 6 else (2 if y < 10 else 1)]
+            elif y in (4, 11) and 2 <= x <= 13:
+                pm[x, y] = rgba(GOLD)
+    _save_opaque_block_png("converter_power_module", pmod)
+
+    # Extruded heatsink aluminum blades.
+    hs = Image.new("RGBA", (16, 16), rgba(0x3D495C))
+    hpx = hs.load()
+    al = ramp(0x7B8EA6)
+    for y in range(16):
+        for x in range(16):
+            hpx[x, y] = al[3 if x % 2 == 0 else 1] if 1 <= y <= 14 else al[2]
+    _save_opaque_block_png("converter_heatsink_fin", hs)
+
+    # FE converter port front socket + side.
+    _save_opaque_block_png("fe_converter_port_side",
+                           _make_panel_img(0x333D4D, 0x5B6B85, 0xE0A82E, seam=False))
+    port = _make_panel_img(0x333D4D, 0x5B6B85, 0xE0A82E, seam=False)
+    ppx = port.load()
+    for y in range(4, 12):
+        for x in range(4, 12):
+            ppx[x, y] = rgba(0x191F28)
+    for y in range(5, 11):
+        for x in range(5, 11):
+            ppx[x, y] = rgba(0xE0A82E if (x in (5, 10) or y in (5, 10)) else 0x262E3B)
+    for y in range(6, 10):
+        for x in range(6, 10):
+            ppx[x, y] = rgba(0x3B8DF8 if (x == 7 or x == 8) else 0x79BAFF)
+    _save_opaque_block_png("fe_converter_port_front", port)
+
+    # Bushing insulator material textures + metal cap + voltage bands.
+    _save_opaque_block_png("bushing_porcelain", _make_panel_img(0xD5DCE4, 0x9AA6B5, 0xEBF0F5, seam=True))
+    _save_opaque_block_png("bushing_rubber", _make_panel_img(0x414D61, 0x27303E, 0x65768F, seam=True))
+    _save_opaque_block_png("bushing_metal", _make_panel_img(0x93A6C0, 0x414E61, 0xCBD9EB, seam=False))
+    _save_opaque_block_png("bushing_signal_red", _make_panel_img(0xB82E2E, 0x6E1B1B, 0xE54845, seam=False))
+    for bid, (_, _, _, col, _) in PHASE3_BUSHINGS.items():
+        _save_opaque_block_png(bid + "_band", _make_panel_img(col, col, 0xCBD9EB, seam=False))
+
+    # Formed status overlay (north-front thin cutout frame border).
+    formed_img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    fpx = formed_img.load()
+    for x in range(2, 14):
+        fpx[x, 1] = rgba(GREEN)
+    fpx[2, 2] = rgba(0x6CE681)
+    fpx[13, 2] = rgba(0x6CE681)
+    _save_block_image("controller_formed_overlay", formed_img)
+    _north_overlay_model("controller_formed_overlay", -0.05, -0.04, "controller_formed_overlay")
+
+
+def _draw_controller_base(kind, lvl):
+    """3-Axis CI 16x16 controller base texture (pairwise distinct across PT1..PT8 and device kinds)."""
+    tier = P3_PT_TIER[lvl]
+    frame, alloy = TIER_FRAME[tier]
+    is_tr = kind == "transformer"
+    img = Image.new("RGBA", (16, 16), rgba(0x333D4D if not is_tr else 0x2B3340))
+    px = img.load()
+
+    # Axis 1: Tech-tier alloy frame + corner rivets.
+    for x in range(16):
+        px[x, 0] = rgba(frame)
+        px[x, 15] = rgba(frame)
+    for y in range(16):
+        px[0, y] = rgba(frame)
+        px[15, y] = rgba(frame)
+    for (ex, ey) in ((1, 1), (14, 1), (1, 14), (14, 14)):
+        px[ex, ey] = rgba(alloy)
+
+    # Inner recessed faceplate.
+    for x in range(2, 14):
+        for y in range(4, 13):
+            px[x, y] = rgba(0x414D61)
+
+    # Axis 3: Voltage band across the upper strip.
+    bands = P3_PT_BAND[lvl]
+    for i, col in enumerate(bands[:2]):
+        yy = 2 + i
+        br = ramp(col)
+        for x in range(2, 14):
+            px[x, yy] = br[3 if (x + i) % 2 == 0 else 2]
+
+    # Add-on signature 1px accent bar (#E0A82E).
+    for x in range(2, 14):
+        px[x, 4] = rgba(GOLD)
+
+    # Distinct emblem per controller family: dual copper coils (transformer) vs AC/DC bridge (converter).
+    if is_tr:
+        for y in range(6, 12):
+            px[4, y] = rgba(COPPER)
+            px[5, y] = rgba(0xE0A82E if y % 2 == 0 else COPPER)
+            px[10, y] = rgba(COPPER)
+            px[11, y] = rgba(0xE0A82E if y % 2 == 0 else COPPER)
+        px[7, 6] = rgba(0x93A6C0)
+        px[8, 6] = rgba(0x93A6C0)
+    else:
+        for y in range(6, 11):
+            px[3, y] = rgba(BLUE)
+            px[12, y] = rgba(GOLD)
+        for i in range(6):
+            px[5 + i, 10 - (i // 2)] = rgba(0x79BAFF if i < 3 else 0xF7D774)
+
+    # Axis 2: Standardized 8x3 tier nameplate inside lower band.
+    for x in range(4, 12):
+        px[x, 10] = rgba(0x27303E)
+    for i in range(tier):
+        px[5 + i, 11] = rgba(0xCBD9EB)
+    if lvl in P3_HEAVY:
+        for x in range(5, 9):
+            px[x, 12] = rgba(0xCBD9EB)
+        px[10, 11] = rgba(GOLD)
+
+    # HV diagonal warning skirt on PT4..PT8 (#191F28 + #E0A82E, never #000000).
+    if lvl >= 4:
+        for x in range(1, 15):
+            col = GOLD if (x // 2) % 2 == 0 else 0x191F28
+            px[x, 13] = rgba(col)
+            px[x, 14] = rgba(0x191F28 if col == GOLD else GOLD)
+
+    name = f"{'transformer' if is_tr else 'fe_converter'}_controller_pt{lvl}_base"
+    _save_opaque_block_png(name, img)
+
+
+def _write_cube_block(block_id):
+    _quad_model(block_id, [((0, 0, 0), (16, 16, 16), block_id)])
+    write_json(os.path.join(ASSETS, "blockstates", block_id + ".json"),
+               {"variants": {"": {"model": f"{NS}:block/{block_id}"}}})
+    write_json(os.path.join(ASSETS, "items", block_id + ".json"),
+               {"model": {"type": "minecraft:model", "model": f"{NS}:item/{block_id}"}})
+    write_json(os.path.join(ASSETS, "models", "item", block_id + ".json"),
+               {"parent": f"{NS}:block/{block_id}", "textures": {"particle": f"{NS}:block/{block_id}"}})
+    loot_self(block_id)
+
+
+def _write_fe_port_block():
+    write_json(os.path.join(ASSETS, "models", "block", "fe_converter_port.json"), {
+        "textures": {
+            "particle": f"{NS}:block/fe_converter_port_front",
+            "front": f"{NS}:block/fe_converter_port_front",
+            "side": f"{NS}:block/fe_converter_port_side",
+        },
+        "elements": [{
+            "from": [0, 0, 0], "to": [16, 16, 16],
+            "faces": {
+                "north": {"uv": [0, 0, 16, 16], "texture": "#front"},
+                "south": {"uv": [0, 0, 16, 16], "texture": "#side"},
+                "east": {"uv": [0, 0, 16, 16], "texture": "#side"},
+                "west": {"uv": [0, 0, 16, 16], "texture": "#side"},
+                "up": {"uv": [0, 0, 16, 16], "texture": "#side"},
+                "down": {"uv": [0, 0, 16, 16], "texture": "#side"},
+            },
+        }],
+    })
+    write_json(os.path.join(ASSETS, "blockstates", "fe_converter_port.json"), {
+        "variants": {
+            f"facing={f}": {"model": f"{NS}:block/fe_converter_port", "y": y}
+            for f, y in _FACING_Y.items()
+        }
+    })
+    write_json(os.path.join(ASSETS, "items", "fe_converter_port.json"),
+               {"model": {"type": "minecraft:model", "model": f"{NS}:item/fe_converter_port"}})
+    write_json(os.path.join(ASSETS, "models", "item", "fe_converter_port.json"),
+               {"parent": f"{NS}:block/fe_converter_port",
+                "textures": {"particle": f"{NS}:block/fe_converter_port_front"}})
+    loot_self("fe_converter_port")
+
+
+def _write_radiator_model():
+    # 11 px deep finned radiator: back manifold + top/bottom header pipes + 5 vertical fins.
+    elements = [
+        {"from": [1, 1, 13], "to": [15, 3, 16], "faces": {f: {"uv": [0, 0, 16, 4], "texture": "#pipe"}
+                                                          for f in ("north", "south", "east", "west", "up", "down")}},
+        {"from": [1, 13, 13], "to": [15, 15, 16], "faces": {f: {"uv": [0, 0, 16, 4], "texture": "#pipe"}
+                                                            for f in ("north", "south", "east", "west", "up", "down")}},
+    ]
+    for fx in (1, 4, 7, 10, 13):
+        elements.append({
+            "from": [fx, 0, 5], "to": [fx + 2, 16, 14],
+            "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#fin"}
+                      for f in ("north", "south", "east", "west", "up", "down")},
+        })
+    write_json(os.path.join(ASSETS, "models", "block", "transformer_radiator.json"), {
+        "textures": {
+            "particle": f"{NS}:block/transformer_radiator_fin",
+            "fin": f"{NS}:block/transformer_radiator_fin",
+            "pipe": f"{NS}:block/transformer_tank_casing",
+        },
+        "elements": elements,
+    })
+    write_json(os.path.join(ASSETS, "blockstates", "transformer_radiator.json"), {
+        "variants": {
+            f"facing={f}": {"model": f"{NS}:block/transformer_radiator", "y": y}
+            for f, y in _FACING_Y.items()
+        }
+    })
+    write_json(os.path.join(ASSETS, "items", "transformer_radiator.json"),
+               {"model": {"type": "minecraft:model", "model": f"{NS}:item/transformer_radiator"}})
+    write_json(os.path.join(ASSETS, "models", "item", "transformer_radiator.json"),
+               {"parent": f"{NS}:block/transformer_radiator",
+                "textures": {"particle": f"{NS}:block/transformer_radiator_fin"}})
+    loot_self("transformer_radiator")
+
+
+def _write_conservator_model():
+    # Stepped horizontal cylinder on twin brackets + sight-glass end cap.
+    elements = [
+        {"from": [4, 0, 3], "to": [12, 4, 5], "faces": {f: {"uv": [0, 0, 8, 8], "texture": "#body"}
+                                                        for f in ("north", "south", "east", "west", "up", "down")}},
+        {"from": [4, 0, 11], "to": [12, 4, 13], "faces": {f: {"uv": [0, 0, 8, 8], "texture": "#body"}
+                                                          for f in ("north", "south", "east", "west", "up", "down")}},
+        # Chamfered octagonal horizontal drum body.
+        {"from": [2, 6, 2], "to": [14, 12, 14], "faces": {
+            "north": {"uv": [0, 0, 16, 16], "texture": "#cap"},
+            "south": {"uv": [0, 0, 16, 16], "texture": "#body"},
+            "east": {"uv": [0, 0, 16, 16], "texture": "#body"},
+            "west": {"uv": [0, 0, 16, 16], "texture": "#body"},
+            "up": {"uv": [0, 0, 16, 16], "texture": "#body"},
+            "down": {"uv": [0, 0, 16, 16], "texture": "#body"},
+        }},
+        {"from": [4, 4, 2.5], "to": [12, 14, 13.5], "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#body"}
+                                                              for f in ("north", "south", "east", "west", "up", "down")}},
+    ]
+    write_json(os.path.join(ASSETS, "models", "block", "transformer_conservator.json"), {
+        "textures": {
+            "particle": f"{NS}:block/transformer_conservator_body",
+            "body": f"{NS}:block/transformer_conservator_body",
+            "cap": f"{NS}:block/transformer_conservator_cap",
+        },
+        "elements": elements,
+    })
+    write_json(os.path.join(ASSETS, "blockstates", "transformer_conservator.json"), {
+        "variants": {
+            f"facing={f}": {"model": f"{NS}:block/transformer_conservator", "y": y}
+            for f, y in _FACING_Y.items()
+        }
+    })
+    write_json(os.path.join(ASSETS, "items", "transformer_conservator.json"),
+               {"model": {"type": "minecraft:model", "model": f"{NS}:item/transformer_conservator"}})
+    write_json(os.path.join(ASSETS, "models", "item", "transformer_conservator.json"),
+               {"parent": f"{NS}:block/transformer_conservator",
+                "textures": {"particle": f"{NS}:block/transformer_conservator_body"}})
+    loot_self("transformer_conservator")
+
+
+def _write_heatsink_model():
+    # Extruded heatsink backplate + 6 vertical blades (12 px total depth).
+    elements = [
+        {"from": [0, 0, 12], "to": [16, 16, 16], "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#plate"}
+                                                           for f in ("north", "south", "east", "west", "up", "down")}},
+    ]
+    for x in (0, 3, 6, 9, 12, 15):
+        elements.append({
+            "from": [x, 0, 4], "to": [x + 1, 16, 12],
+            "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#fin"}
+                      for f in ("north", "south", "east", "west", "up", "down")},
+        })
+    write_json(os.path.join(ASSETS, "models", "block", "converter_heatsink.json"), {
+        "textures": {
+            "particle": f"{NS}:block/converter_heatsink_fin",
+            "fin": f"{NS}:block/converter_heatsink_fin",
+            "plate": f"{NS}:block/converter_casing",
+        },
+        "elements": elements,
+    })
+    write_json(os.path.join(ASSETS, "blockstates", "converter_heatsink.json"), {
+        "variants": {
+            f"facing={f}": {"model": f"{NS}:block/converter_heatsink", "y": y}
+            for f, y in _FACING_Y.items()
+        }
+    })
+    write_json(os.path.join(ASSETS, "items", "converter_heatsink.json"),
+               {"model": {"type": "minecraft:model", "model": f"{NS}:item/converter_heatsink"}})
+    write_json(os.path.join(ASSETS, "models", "item", "converter_heatsink.json"),
+               {"parent": f"{NS}:block/converter_heatsink",
+                "textures": {"particle": f"{NS}:block/converter_heatsink_fin"}})
+    loot_self("converter_heatsink")
+
+
+def _write_bushing_model(bid, height_px, porcelain):
+    ins_tex = "bushing_porcelain" if porcelain else "bushing_rubber"
+    elements = [
+        # Mounting flange
+        {"from": [4, 0, 4], "to": [12, 2, 12], "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#metal"}
+                                                         for f in ("north", "south", "east", "west", "up", "down")}},
+        # Central insulator core
+        {"from": [6, 2, 6], "to": [10, height_px - 1, 10], "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#ins"}
+                                                                     for f in ("north", "south", "east", "west", "up", "down")}},
+        # Top terminal stud
+        {"from": [6.5, height_px - 1, 6.5], "to": [9.5, height_px, 9.5], "faces": {
+            f: {"uv": [0, 0, 16, 16], "texture": "#metal"}
+            for f in ("north", "south", "east", "west", "up", "down")}},
+    ]
+    # Voltage color band ring
+    band_y = 2 if height_px <= 6 else 3
+    elements.append({
+        "from": [5, band_y, 5], "to": [11, band_y + 1, 11],
+        "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#band"}
+                  for f in ("north", "south", "east", "west", "up", "down")},
+    })
+    # Shed discs on taller MV/HV/EHV insulators.
+    shed_ys = [6] if height_px == 10 else ([5, 8] if height_px == 12 else ([5, 8, 11] if height_px == 14 else ([5, 8, 11, 13] if height_px == 16 else [])))
+    for sy in shed_ys:
+        w = 4 if porcelain else 4.5
+        elements.append({
+            "from": [w, sy, w], "to": [16 - w, sy + 1, 16 - w],
+            "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#ins"}
+                      for f in ("north", "south", "east", "west", "up", "down")},
+        })
+    if bid == "transformer_bushing_380kv":
+        # Deep-red 380 kV signal ring.
+        elements.append({
+            "from": [4.5, 13.5, 4.5], "to": [11.5, 14.5, 11.5],
+            "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#sig"}
+                      for f in ("north", "south", "east", "west", "up", "down")},
+        })
+    textures = {
+        "particle": f"{NS}:block/{ins_tex}",
+        "ins": f"{NS}:block/{ins_tex}",
+        "metal": f"{NS}:block/bushing_metal",
+        "band": f"{NS}:block/{bid}_band",
+    }
+    if bid == "transformer_bushing_380kv":
+        textures["sig"] = f"{NS}:block/bushing_signal_red"
+    write_json(os.path.join(ASSETS, "models", "block", bid + ".json"), {
+        "textures": textures,
+        "elements": elements,
+    })
+    write_json(os.path.join(ASSETS, "blockstates", bid + ".json"), {
+        "variants": {
+            "facing=up": {"model": f"{NS}:block/{bid}"},
+            "facing=down": {"model": f"{NS}:block/{bid}", "x": 180},
+            "facing=north": {"model": f"{NS}:block/{bid}", "x": 90},
+            "facing=east": {"model": f"{NS}:block/{bid}", "x": 90, "y": 90},
+            "facing=south": {"model": f"{NS}:block/{bid}", "x": 90, "y": 180},
+            "facing=west": {"model": f"{NS}:block/{bid}", "x": 90, "y": 270},
+        }
+    })
+    write_json(os.path.join(ASSETS, "items", bid + ".json"),
+               {"model": {"type": "minecraft:model", "model": f"{NS}:item/{bid}"}})
+    write_json(os.path.join(ASSETS, "models", "item", bid + ".json"),
+               {"parent": f"{NS}:block/{bid}", "textures": {"particle": f"{NS}:block/{ins_tex}"}})
+    loot_self(bid)
+
+
+def _write_controller_block(kind, lvl):
+    bid = f"{'transformer' if kind == 'transformer' else 'fe_converter'}_controller_pt{lvl}"
+    _draw_controller_base(kind, lvl)
+    _quad_model(bid + "_base", [((0, 0, 0), (16, 16, 16), bid + "_base")])
+    write_json(os.path.join(ASSETS, "items", bid + ".json"),
+               {"model": {"type": "minecraft:model", "model": f"{NS}:item/{bid}"}})
+    write_json(os.path.join(ASSETS, "models", "item", bid + ".json"),
+               {"parent": f"{NS}:block/{bid}_base", "textures": {"particle": f"{NS}:block/{bid}_base"}})
+    parts = []
+    parts += _facing_parts(f"{NS}:block/{bid}_base")
+    parts += _facing_parts(f"{NS}:block/controller_formed_overlay", {"formed": "true"})
+    for led in ("off", "idle", "online", "overload", "lockout"):
+        parts += _facing_parts(f"{NS}:block/switchboard_led_hv_{led}", {"power_visual_state": led})
+    parts += _facing_parts(f"{NS}:block/switchboard_loto_hv_locked", {"loto_locked": "true"})
+    write_json(os.path.join(ASSETS, "blockstates", bid + ".json"), {"multipart": parts})
+    loot_self(bid)
+
+
+def generate_phase3(lang_en, lang_de):
+    _draw_phase3_structure_textures()
+    _write_cube_block("transformer_tank_casing")
+    _write_cube_block("transformer_core_block")
+    _write_radiator_model()
+    _write_conservator_model()
+    for bid, (en, de) in PHASE3_TRANSFORMER_BLOCKS.items():
+        lang_en[f"block.{NS}.{bid}"] = en
+        lang_de[f"block.{NS}.{bid}"] = de
+
+    for bid, (en, de, h, _col, porc) in PHASE3_BUSHINGS.items():
+        _write_bushing_model(bid, h, porc)
+        lang_en[f"block.{NS}.{bid}"] = en
+        lang_de[f"block.{NS}.{bid}"] = de
+
+    _write_cube_block("converter_casing")
+    _write_cube_block("converter_power_module")
+    _write_heatsink_model()
+    _write_fe_port_block()
+    for bid, (en, de) in PHASE3_CONVERTER_BLOCKS.items():
+        lang_en[f"block.{NS}.{bid}"] = en
+        lang_de[f"block.{NS}.{bid}"] = de
+
+    tr_ctrl_ids = []
+    cv_ctrl_ids = []
+    for lvl in range(1, 9):
+        _write_controller_block("transformer", lvl)
+        _write_controller_block("fe_converter", lvl)
+        tid = f"transformer_controller_pt{lvl}"
+        cid = f"fe_converter_controller_pt{lvl}"
+        tr_ctrl_ids.append(tid)
+        cv_ctrl_ids.append(cid)
+        lang_en[f"block.{NS}.{tid}"] = f"PT{lvl} Transformer Controller"
+        lang_de[f"block.{NS}.{tid}"] = f"PT{lvl}-Trafo-Steuerung"
+        lang_en[f"block.{NS}.{cid}"] = f"PT{lvl} FE Converter Controller"
+        lang_de[f"block.{NS}.{cid}"] = f"PT{lvl}-FE-Umrichter-Steuerung"
+
+    # Phase 3 messages & HMI translations (EN/DE parity, zero emojis).
+    p3_lang = {
+        f"block.{NS}.transformer.hv_shock": ("Electric shock! Use insulated tools on live HV equipment.",
+                                             "Elektrischer Schlag! Isoliertes Werkzeug an spannungsführenden HS-Anlagen nutzen."),
+        f"block.{NS}.transformer.fluid_filled": ("Coolant filled: %d / %d mB", "Kühlmedium gefüllt: %d / %d mB"),
+        f"block.{NS}.transformer.fluid_full": ("Coolant tank full: %d / %d mB", "Kühlmitteltank voll: %d / %d mB"),
+        f"block.{NS}.transformer.fluid_drained": ("Coolant drained: %d / %d mB", "Kühlmedium entnommen: %d / %d mB"),
+        f"block.{NS}.converter.sf6_filled": ("SF6 filled: %d / %d mB", "SF6 gefüllt: %d / %d mB"),
+        f"block.{NS}.converter.sf6_full": ("SF6 tank full: %d / %d mB", "SF6-Tank voll: %d / %d mB"),
+        f"block.{NS}.converter.sf6_drained": ("SF6 drained: %d / %d mB", "SF6 entnommen: %d / %d mB"),
+        f"hmi.{NS}.transformer.title": ("TRANSFORMER", "TRANSFORMATOR"),
+        f"hmi.{NS}.transformer.telemetry": ("TELEMETRY", "TELEMETRIE"),
+        f"hmi.{NS}.transformer.formed": ("[FORMED]", "[FORMIERT]"),
+        f"hmi.{NS}.transformer.incomplete": ("[INCOMPLETE]", "[UNVOLLST.]"),
+        f"hmi.{NS}.transformer.mode": ("MODE", "MODUS"),
+        f"hmi.{NS}.transformer.mode.auto": ("AUTO", "AUTO"),
+        f"hmi.{NS}.transformer.mode.step_up": ("STEP-UP", "HOCHSP."),
+        f"hmi.{NS}.transformer.mode.step_down": ("STEP-DOWN", "ABSP."),
+        f"hmi.{NS}.transformer.mode.isolated": ("ISOLATED", "ISOLIERT"),
+        f"hmi.{NS}.transformer.tap": ("TAP CHANGER", "STUFENSCH."),
+        f"hmi.{NS}.transformer.reset": ("RESET", "RESET"),
+        f"hmi.{NS}.transformer.loto_locked": ("[LOTO] LOCKED", "[LOTO] GESPERRT"),
+        f"hmi.{NS}.transformer.loto_unlocked": ("[LOTO] UNLOCKED", "[LOTO] FREI"),
+        f"hmi.{NS}.transformer.lockout": ("Lockout: %s", "Sperre: %s"),
+        f"hmi.{NS}.converter.title": ("FE CONVERTER", "FE-UMRICHTER"),
+        f"hmi.{NS}.converter.telemetry": ("TELEMETRY", "TELEMETRIE"),
+        f"hmi.{NS}.converter.formed": ("[FORMED]", "[FORMIERT]"),
+        f"hmi.{NS}.converter.incomplete": ("[INCOMPLETE]", "[UNVOLLST.]"),
+        f"hmi.{NS}.converter.direction": ("DIRECTION", "RICHTUNG"),
+        f"hmi.{NS}.converter.dir.grid_to_fe": ("GRID -> FE", "NETZ -> FE"),
+        f"hmi.{NS}.converter.dir.fe_to_grid": ("FE -> GRID", "FE -> NETZ"),
+        f"hmi.{NS}.converter.dir.standby": ("STANDBY", "BEREITSCHAFT"),
+        f"hmi.{NS}.converter.max_watts": ("MAX WATTS", "MAX. WATT"),
+        f"hmi.{NS}.converter.apply": ("APPLY", "OK"),
+        f"hmi.{NS}.converter.reset": ("RESET", "RESET"),
+        f"hmi.{NS}.converter.loto_locked": ("[LOTO] LOCKED", "[LOTO] GESPERRT"),
+        f"hmi.{NS}.converter.loto_unlocked": ("[LOTO] UNLOCKED", "[LOTO] FREI"),
+        f"hmi.{NS}.converter.lockout": ("Lockout: %s", "Sperre: %s"),
+    }
+    for k, (en, de) in p3_lang.items():
+        lang_en[k] = en
+        lang_de[k] = de
+
+    # Phase 3 block & item tags.
+    transformers_all = list(PHASE3_TRANSFORMER_BLOCKS) + tr_ctrl_ids
+    bushings_all = list(PHASE3_BUSHINGS)
+    converters_all = list(PHASE3_CONVERTER_BLOCKS) + cv_ctrl_ids
+
+    def ns_block_tag(path, values):
+        write_json(os.path.join(DATA, NS, "tags", "block", path + ".json"),
+                   {"replace": False, "values": [f"{NS}:{v}" for v in values]})
+
+    def ns_item_tag(path, values):
+        write_json(os.path.join(DATA, NS, "tags", "item", path + ".json"),
+                   {"replace": False, "values": [f"{NS}:{v}" for v in values]})
+
+    ns_block_tag("transformers", transformers_all)
+    ns_item_tag("transformers", transformers_all)
+    ns_block_tag("transformer_bushings", bushings_all)
+    ns_item_tag("transformer_bushings", bushings_all)
+    ns_block_tag("fe_converters", converters_all)
+    ns_item_tag("fe_converters", converters_all)
+
+    mineable_pickaxe = (list(SWITCHBOARDS) + ["switchboard_door", "e_stop_pillar"]
+                        + transformers_all + bushings_all + converters_all)
+    write_json(os.path.join(DATA, "minecraft", "tags", "block", "mineable", "pickaxe.json"),
+               {"replace": False, "values": [f"{NS}:{v}" for v in mineable_pickaxe]})
 
 
 if __name__ == "__main__":

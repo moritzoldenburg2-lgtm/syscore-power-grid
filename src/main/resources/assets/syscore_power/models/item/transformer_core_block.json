@@ -1,0 +1,6 @@
+{
+  "parent": "syscore_power:block/transformer_core_block",
+  "textures": {
+    "particle": "syscore_power:block/transformer_core_block"
+  }
+}

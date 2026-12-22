@@ -23,5 +23,29 @@ public final class PowerCabinetCapabilities {
                 (be, side) -> be);
         event.registerBlockEntity(SysCoreCapabilities.TOOL_INTERACTABLE, PowerBlocks.SWITCHBOARD_BE.get(),
                 (be, side) -> be);
+
+        // Phase 3: Bushings expose POWER_ENDPOINT delegating to their bound controller.
+        event.registerBlockEntity(SysCoreCapabilities.POWER_ENDPOINT,
+                de.mts.syscore.power.registry.PowerBlockEntities.TRANSFORMER_BUSHING_BE.get(),
+                (be, side) -> be);
+
+        // Phase 3: Transformer controllers.
+        var trBe = de.mts.syscore.power.registry.PowerBlockEntities.TRANSFORMER_CONTROLLER_BE.get();
+        event.registerBlockEntity(SysCoreCapabilities.LOTO_LOCKABLE, trBe, (be, side) -> be);
+        event.registerBlockEntity(SysCoreCapabilities.TELEMETRY_PROVIDER, trBe, (be, side) -> be);
+        event.registerBlockEntity(SysCoreCapabilities.TOOL_INTERACTABLE, trBe, (be, side) -> be);
+        event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, trBe,
+                (be, side) -> be.fluidHandler(side));
+
+        // Phase 3: FE converter port & controllers.
+        event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+                de.mts.syscore.power.registry.PowerBlockEntities.FE_CONVERTER_PORT_BE.get(),
+                (be, side) -> be.resolveEnergyHandler(side));
+        var cvBe = de.mts.syscore.power.registry.PowerBlockEntities.FE_CONVERTER_CONTROLLER_BE.get();
+        event.registerBlockEntity(SysCoreCapabilities.LOTO_LOCKABLE, cvBe, (be, side) -> be);
+        event.registerBlockEntity(SysCoreCapabilities.TELEMETRY_PROVIDER, cvBe, (be, side) -> be);
+        event.registerBlockEntity(SysCoreCapabilities.TOOL_INTERACTABLE, cvBe, (be, side) -> be);
+        event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, cvBe,
+                (be, side) -> be.fluidHandler(side));
     }
 }

@@ -1,0 +1,6 @@
+{
+  "parent": "syscore_power:block/transformer_radiator",
+  "textures": {
+    "particle": "syscore_power:block/transformer_radiator_fin"
+  }
+}

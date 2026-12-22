@@ -1,0 +1,6 @@
+{
+  "parent": "syscore_power:block/fe_converter_controller_pt7_base",
+  "textures": {
+    "particle": "syscore_power:block/fe_converter_controller_pt7_base"
+  }
+}

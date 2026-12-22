@@ -1,0 +1,6 @@
+{
+  "parent": "syscore_power:block/converter_heatsink",
+  "textures": {
+    "particle": "syscore_power:block/converter_heatsink_fin"
+  }
+}

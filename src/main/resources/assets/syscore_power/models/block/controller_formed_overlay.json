@@ -1,0 +1,32 @@
+{
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "syscore_power:block/controller_formed_overlay",
+    "controller_formed_overlay": "syscore_power:block/controller_formed_overlay"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        -0.05
+      ],
+      "to": [
+        16,
+        16,
+        -0.04
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#controller_formed_overlay"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "syscore_power:block/fe_converter_port",
+  "textures": {
+    "particle": "syscore_power:block/fe_converter_port_front"
+  }
+}

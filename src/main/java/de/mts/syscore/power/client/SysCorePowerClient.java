@@ -37,6 +37,12 @@ public final class SysCorePowerClient {
         // Client-side sync handler bridge: the payload registration itself lives in
         // the common PowerSwitchboardNetwork (dedicated-server safe, no client imports).
         PowerSwitchboardNetwork.setClientSyncHandler(SysCorePowerClient::onSwitchboardSync);
+        de.mts.syscore.power.platform.network.PowerPhase3Network.setTransformerSyncHandler(
+                payload -> de.mts.syscore.power.client.screen.TransformerClientData.set(
+                        de.mts.syscore.power.client.screen.TransformerClientData.fromPayload(payload)));
+        de.mts.syscore.power.platform.network.PowerPhase3Network.setFeConverterSyncHandler(
+                payload -> de.mts.syscore.power.client.screen.FeConverterClientData.set(
+                        de.mts.syscore.power.client.screen.FeConverterClientData.fromPayload(payload)));
     }
 
     /** Applies an incoming switchboard sync snapshot to the client data bridge. */
@@ -64,6 +70,16 @@ public final class SysCorePowerClient {
         event.register(SwitchboardMenu.MENU_TYPE.get(),
                 (SwitchboardMenu menu, net.minecraft.world.entity.player.Inventory playerInventory,
                  net.minecraft.network.chat.Component title) -> new SwitchboardScreen(menu, playerInventory, title));
+        event.register(de.mts.syscore.power.platform.menu.TransformerMenu.MENU_TYPE.get(),
+                (de.mts.syscore.power.platform.menu.TransformerMenu menu,
+                 net.minecraft.world.entity.player.Inventory playerInventory,
+                 net.minecraft.network.chat.Component title) ->
+                        new de.mts.syscore.power.client.screen.TransformerScreen(menu, playerInventory, title));
+        event.register(de.mts.syscore.power.platform.menu.FeConverterMenu.MENU_TYPE.get(),
+                (de.mts.syscore.power.platform.menu.FeConverterMenu menu,
+                 net.minecraft.world.entity.player.Inventory playerInventory,
+                 net.minecraft.network.chat.Component title) ->
+                        new de.mts.syscore.power.client.screen.FeConverterScreen(menu, playerInventory, title));
     }
 
     private void onRegisterFluidModels(RegisterFluidModelsEvent event) {

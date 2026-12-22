@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=up": {
+      "model": "syscore_power:block/transformer_bushing_1kv"
+    },
+    "facing=down": {
+      "model": "syscore_power:block/transformer_bushing_1kv",
+      "x": 180
+    },
+    "facing=north": {
+      "model": "syscore_power:block/transformer_bushing_1kv",
+      "x": 90
+    },
+    "facing=east": {
+      "model": "syscore_power:block/transformer_bushing_1kv",
+      "x": 90,
+      "y": 90
+    },
+    "facing=south": {
+      "model": "syscore_power:block/transformer_bushing_1kv",
+      "x": 90,
+      "y": 180
+    },
+    "facing=west": {
+      "model": "syscore_power:block/transformer_bushing_1kv",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

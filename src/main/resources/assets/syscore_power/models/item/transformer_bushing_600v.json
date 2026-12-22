@@ -1,0 +1,6 @@
+{
+  "parent": "syscore_power:block/transformer_bushing_600v",
+  "textures": {
+    "particle": "syscore_power:block/bushing_rubber"
+  }
+}

@@ -38,6 +38,18 @@ class PowerGridPhase1Test {
     }
 
     @Test
+    void noClientImportsInCommonPackages() throws IOException {
+        for (String pkg : new String[] {
+                "src/main/java/de/mts/syscore/power/platform",
+                "src/main/java/de/mts/syscore/power/registry"
+        }) {
+            Path root = Path.of(pkg);
+            assertEquals("", scan(root, "net.minecraft.client."));
+            assertEquals("", scan(root, "de.mts.syscore.power.client."));
+        }
+    }
+
+    @Test
     void elevenLockoutsRegistered() {
         PowerGridLockouts.bootstrap();
         PowerGridLockouts.bootstrap();

@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "syscore_power:block/converter_heatsink",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "syscore_power:block/converter_heatsink",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "syscore_power:block/converter_heatsink",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "syscore_power:block/converter_heatsink",
+      "y": 270
+    }
+  }
+}

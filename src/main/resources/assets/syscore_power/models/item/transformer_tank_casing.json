@@ -1,0 +1,6 @@
+{
+  "parent": "syscore_power:block/transformer_tank_casing",
+  "textures": {
+    "particle": "syscore_power:block/transformer_tank_casing"
+  }
+}

@@ -1148,4 +1148,101 @@ class PowerGridAssetsTest {
                     label + ": particle texture height must be 16: " + pngPath);
         }
     }
+
+    @Test
+    void phase3ControllerTexturesDistinctAndOpaque() throws IOException {
+        Path blockTexDir = Path.of(ASSETS, "textures", "block");
+        List<Path> trPaths = new ArrayList<>();
+        List<Path> cvPaths = new ArrayList<>();
+        for (int i = 1; i <= 8; i++) {
+            trPaths.add(blockTexDir.resolve("transformer_controller_pt" + i + "_base.png"));
+            cvPaths.add(blockTexDir.resolve("fe_converter_controller_pt" + i + "_base.png"));
+        }
+        List<Path> allOpaque = new ArrayList<>();
+        allOpaque.addAll(trPaths);
+        allOpaque.addAll(cvPaths);
+        for (String name : List.of("transformer_tank_casing", "transformer_core_block",
+                "converter_casing", "converter_power_module", "fe_converter_port_front", "fe_converter_port_side")) {
+            allOpaque.add(blockTexDir.resolve(name + ".png"));
+        }
+        for (Path png : allOpaque) {
+            assertTrue(Files.exists(png), "Missing Phase-3 texture: " + png);
+            BufferedImage img = ImageIO.read(png.toFile());
+            assertNotNull(img, "Unreadable texture: " + png);
+            assertEquals(16, img.getWidth(), png.toString());
+            assertEquals(16, img.getHeight(), png.toString());
+            for (int y = 0; y < 16; y++) {
+                for (int x = 0; x < 16; x++) {
+                    int argb = img.getRGB(x, y);
+                    assertEquals(255, (argb >>> 24) & 0xFF, "Non-opaque pixel in " + png.getFileName());
+                    assertNotEquals(0, argb & 0x00FFFFFF, "#000000 pixel in " + png.getFileName());
+                }
+            }
+        }
+        assertAllPairwiseDifferent(trPaths);
+        assertAllPairwiseDifferent(cvPaths);
+    }
+
+    private static void assertAllPairwiseDifferent(List<Path> paths) throws IOException {
+        List<BufferedImage> imgs = new ArrayList<>();
+        for (Path p : paths) {
+            imgs.add(ImageIO.read(p.toFile()));
+        }
+        for (int i = 0; i < imgs.size(); i++) {
+            for (int j = i + 1; j < imgs.size(); j++) {
+                boolean diff = false;
+                for (int y = 0; y < 16 && !diff; y++) {
+                    for (int x = 0; x < 16; x++) {
+                        if (imgs.get(i).getRGB(x, y) != imgs.get(j).getRGB(x, y)) {
+                            diff = true;
+                            break;
+                        }
+                    }
+                }
+                assertTrue(diff, "Textures must differ: " + paths.get(i).getFileName()
+                        + " vs " + paths.get(j).getFileName());
+            }
+        }
+    }
+
+    @Test
+    void phase3TagsAndScreenBounds() throws IOException {
+        for (String tag : List.of("transformers", "transformer_bushings", "fe_converters")) {
+            assertTrue(Files.exists(Path.of("src/main/resources/data/syscore_power/tags/block/" + tag + ".json")));
+            assertTrue(Files.exists(Path.of("src/main/resources/data/syscore_power/tags/item/" + tag + ".json")));
+        }
+        assertTrue(Files.exists(Path.of("src/main/resources/data/minecraft/tags/block/mineable/pickaxe.json")));
+
+        int trRightW = de.mts.syscore.power.client.screen.TransformerScreen.PANEL_W
+                - de.mts.syscore.power.client.screen.TransformerScreen.RIGHT_COL_OFFSET_X
+                - de.mts.syscore.power.client.screen.TransformerScreen.PANEL_PADDING;
+        int cvRightW = de.mts.syscore.power.client.screen.FeConverterScreen.PANEL_W
+                - de.mts.syscore.power.client.screen.FeConverterScreen.RIGHT_COL_OFFSET_X
+                - de.mts.syscore.power.client.screen.FeConverterScreen.PANEL_PADDING;
+        assertEquals(124, trRightW);
+        assertEquals(124, cvRightW);
+
+        for (String lang : List.of("en_us.json", "de_de.json")) {
+            Map<String, String> entries = parseLangJson(Path.of(ASSETS, "lang", lang));
+            for (String key : List.of(
+                    "hmi.syscore_power.transformer.mode.auto",
+                    "hmi.syscore_power.transformer.mode.step_up",
+                    "hmi.syscore_power.transformer.mode.step_down",
+                    "hmi.syscore_power.transformer.mode.isolated")) {
+                String lbl = entries.get(key);
+                assertNotNull(lbl, lang + " missing " + key);
+                assertTrue(lbl.length() * 5 + 4 <= (trRightW - 2) / 2,
+                        lang + " transformer mode button too wide: " + lbl);
+            }
+            for (String key : List.of(
+                    "hmi.syscore_power.converter.dir.grid_to_fe",
+                    "hmi.syscore_power.converter.dir.fe_to_grid",
+                    "hmi.syscore_power.converter.dir.standby")) {
+                String lbl = entries.get(key);
+                assertNotNull(lbl, lang + " missing " + key);
+                assertTrue(lbl.length() * 5 + 4 <= cvRightW,
+                        lang + " converter dir button too wide: " + lbl);
+            }
+        }
+    }
 }

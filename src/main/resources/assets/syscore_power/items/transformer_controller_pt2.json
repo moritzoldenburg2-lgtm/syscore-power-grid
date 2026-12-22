@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "syscore_power:item/transformer_controller_pt2"
+  }
+}

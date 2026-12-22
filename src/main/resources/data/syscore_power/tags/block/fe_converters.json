@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    "syscore_power:converter_casing",
+    "syscore_power:converter_power_module",
+    "syscore_power:converter_heatsink",
+    "syscore_power:fe_converter_port",
+    "syscore_power:fe_converter_controller_pt1",
+    "syscore_power:fe_converter_controller_pt2",
+    "syscore_power:fe_converter_controller_pt3",
+    "syscore_power:fe_converter_controller_pt4",
+    "syscore_power:fe_converter_controller_pt5",
+    "syscore_power:fe_converter_controller_pt6",
+    "syscore_power:fe_converter_controller_pt7",
+    "syscore_power:fe_converter_controller_pt8"
+  ]
+}

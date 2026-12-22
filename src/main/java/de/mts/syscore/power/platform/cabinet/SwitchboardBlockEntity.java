@@ -56,6 +56,7 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
     private double liveAmps;
     private double liveWatts;
     private boolean n1Redundant;
+    private boolean contentsDropped;
 
     /**
      * Grid frequency hook: the platform grid solver publishes the solved
@@ -499,9 +500,10 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
 
     /** Idempotent drop of all installed clamps, any mounted LV door, and E-Stop decoupling. */
     void dropInstalledContentsAndDecouple(Level targetLevel, BlockPos pos, BlockState state) {
-        if (targetLevel.isClientSide()) {
+        if (targetLevel.isClientSide() || contentsDropped) {
             return;
         }
+        contentsDropped = true;
         if (!installedModules.isEmpty()) {
             List<TerminalModuleKind> toDrop = new ArrayList<>(installedModules);
             installedModules.clear();
