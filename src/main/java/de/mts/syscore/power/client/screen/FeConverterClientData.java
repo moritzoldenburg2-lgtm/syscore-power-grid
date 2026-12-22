@@ -30,20 +30,55 @@ public record FeConverterClientData(
         int requiredSf6Mb,
         LockoutReason lockoutReason
 ) {
-    private static volatile FeConverterClientData current = new FeConverterClientData(
+    public static final int MAX_CACHED_POSITIONS = 64;
+
+    private static final FeConverterClientData DEFAULT = new FeConverterClientData(
             BlockPos.ZERO, 1, false, false,
             ConverterDirection.STANDBY, PowerVisualState.OFF,
             null, 15_000L, 15_000L, 0.0, 0L, 0L, 60_000L, 0.93, 25.0,
             0, 0, 0, LockoutReason.NONE);
 
+    private static final java.util.Map<BlockPos, FeConverterClientData> BY_POS =
+            new java.util.LinkedHashMap<>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<BlockPos, FeConverterClientData> eldest) {
+                    return size() > MAX_CACHED_POSITIONS;
+                }
+            };
+
+    private static volatile FeConverterClientData current = DEFAULT;
+
     public static FeConverterClientData get() {
         return current;
+    }
+
+    /** Returns the isolated snapshot for {@code pos}, or {@link #DEFAULT} if unknown. */
+    public static FeConverterClientData get(@Nullable BlockPos pos) {
+        if (pos == null) {
+            return current;
+        }
+        synchronized (BY_POS) {
+            return BY_POS.getOrDefault(pos, DEFAULT);
+        }
     }
 
     public static void set(FeConverterClientData data) {
         if (data != null) {
             current = data;
+            if (data.pos() != null) {
+                synchronized (BY_POS) {
+                    BY_POS.put(data.pos().immutable(), data);
+                }
+            }
         }
+    }
+
+    /** Clears all cached snapshots (disconnect / world change / test reset). */
+    public static void clearCache() {
+        synchronized (BY_POS) {
+            BY_POS.clear();
+        }
+        current = DEFAULT;
     }
 
     public static FeConverterClientData fromPayload(FeConverterSyncPayload p) {

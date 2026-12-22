@@ -18,6 +18,7 @@ import de.mts.syscore.api.tool.IToolInteractable;
 import de.mts.syscore.api.tool.ToolAction;
 import de.mts.syscore.api.tool.ToolContext;
 import de.mts.syscore.power.core.converter.ConverterDirection;
+import de.mts.syscore.power.core.converter.FeConverterSpec;
 import de.mts.syscore.power.core.converter.FeConverterState;
 import de.mts.syscore.power.core.multiblock.PowerMultiblockBlueprints;
 import de.mts.syscore.power.platform.cabinet.SwitchboardBlockEntity;
@@ -42,11 +43,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.jetbrains.annotations.Nullable;
 
@@ -66,6 +69,7 @@ public class FeConverterControllerBlockEntity extends BlockEntity
     private BlockPos boundGridBushing;
     @Nullable
     private BlockPos boundFePort;
+    private double liveGridVolts;
 
     private final SnapshotJournal<Long> energyJournal = new SnapshotJournal<>() {
         @Override
@@ -236,6 +240,97 @@ public class FeConverterControllerBlockEntity extends BlockEntity
 
     public IMultiblockBlueprint blueprint() {
         return blueprint;
+    }
+
+    public @Nullable BlockPos boundGridBushingPos() {
+        return boundGridBushing;
+    }
+
+    public @Nullable BlockPos boundFePortPos() {
+        return boundFePort;
+    }
+
+    public double liveGridVolts() {
+        return liveGridVolts;
+    }
+
+    public void setLiveGridVolts(double volts) {
+        this.liveGridVolts = Math.max(0.0, volts);
+    }
+
+    /** True only when this converter is formed, unlocked, HV-rated, and actively energized or supplying. */
+    public boolean isEnergized() {
+        if (!state.isFormed() || state.isLotoLocked()) {
+            return false;
+        }
+        boolean hv = (state.gridVoltage() != null && state.gridVoltage().nominalVolts() >= 20_000)
+                || (state.gridVoltage() == null && state.tier().defaultVoltage().nominalVolts() >= 20_000);
+        if (!hv) {
+            return false;
+        }
+        if (liveGridVolts >= 20_000.0 || state.lastWatts() > 0.0) {
+            return true;
+        }
+        return state.canOperate()
+                && state.direction() == ConverterDirection.FE_TO_GRID
+                && state.feBuffer() > 0L;
+    }
+
+    /** Pushes buffered FE in GRID_TO_FE mode out through the bound port into adjacent receivers. */
+    public void pushBufferedFeToNeighbors() {
+        if (level == null || level.isClientSide() || boundFePort == null || !level.isLoaded(boundFePort)) {
+            return;
+        }
+        if (!state.canOperate() || state.direction() != ConverterDirection.GRID_TO_FE || state.feBuffer() <= 0L) {
+            return;
+        }
+        BlockState portState = level.getBlockState(boundFePort);
+        Direction portFacing = portState.hasProperty(FeConverterPortBlock.FACING)
+                ? portState.getValue(FeConverterPortBlock.FACING)
+                : Direction.NORTH;
+
+        Direction[] order = new Direction[Direction.values().length];
+        order[0] = portFacing;
+        int idx = 1;
+        for (Direction d : Direction.values()) {
+            if (d != portFacing) {
+                order[idx++] = d;
+            }
+        }
+
+        long rateCapFe = Math.max(1L, Math.round(
+                Math.min((double) state.tier().nominalWatts(), (double) state.maxWattsLimit())
+                        / FeConverterSpec.WATTS_PER_FE_PER_TICK * 2.0));
+
+        for (Direction dir : order) {
+            if (state.feBuffer() <= 0L) {
+                break;
+            }
+            BlockPos nbPos = boundFePort.relative(dir);
+            if (nbPos.equals(worldPosition) || !level.isLoaded(nbPos)) {
+                continue;
+            }
+            if (level.getBlockEntity(nbPos) instanceof FeConverterPortBlockEntity otherPort
+                    && worldPosition.equals(otherPort.boundControllerPos())) {
+                continue;
+            }
+            EnergyHandler receiver = level.getCapability(Capabilities.Energy.BLOCK, nbPos, dir.getOpposite());
+            if (receiver == null) {
+                continue;
+            }
+            int toPush = (int) Math.min(state.feBuffer(), Math.min(rateCapFe, Integer.MAX_VALUE));
+            if (toPush <= 0) {
+                break;
+            }
+            try (Transaction tx = Transaction.openRoot()) {
+                int accepted = receiver.insert(toPush, tx);
+                if (accepted > 0) {
+                    state.extractFe(accepted);
+                    tx.commit();
+                    setChanged();
+                }
+            }
+        }
     }
 
     public EnergyHandler energyHandler() {
@@ -425,6 +520,9 @@ public class FeConverterControllerBlockEntity extends BlockEntity
 
     public void setDirection(ConverterDirection direction) {
         state.setDirection(direction);
+        if (level != null && !level.isClientSide() && boundGridBushing != null) {
+            level.invalidateCapabilities(boundGridBushing);
+        }
         markDirtyAndSync();
     }
 
@@ -575,6 +673,28 @@ public class FeConverterControllerBlockEntity extends BlockEntity
             return;
         }
         DirtyIndex.markDirty(level, worldPosition);
+        BlockState bs = level.getBlockState(worldPosition);
+        if (bs.getBlock() instanceof FeConverterControllerBlock) {
+            BlockState updated = FeConverterControllerBlock.applyState(
+                    bs, state.isFormed(), state.visualState(), state.isLotoLocked());
+            if (updated != bs) {
+                level.setBlock(worldPosition, updated, Block.UPDATE_ALL);
+            }
+        }
+        setChanged();
+        if (level instanceof ServerLevel serverLevel) {
+            PacketDistributor.sendToPlayersTrackingChunk(
+                    serverLevel,
+                    new ChunkPos(worldPosition.getX() >> 4, worldPosition.getZ() >> 4),
+                    buildSyncPayload());
+        }
+    }
+
+    /** Updates controller visual BlockState and notifies tracking clients without invalidating topology caches. */
+    public void syncVisualAndClients() {
+        if (level == null || level.isClientSide()) {
+            return;
+        }
         BlockState bs = level.getBlockState(worldPosition);
         if (bs.getBlock() instanceof FeConverterControllerBlock) {
             BlockState updated = FeConverterControllerBlock.applyState(

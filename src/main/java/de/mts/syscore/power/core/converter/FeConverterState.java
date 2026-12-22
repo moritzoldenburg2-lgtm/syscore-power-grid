@@ -231,6 +231,47 @@ public final class FeConverterState {
                 && sf6AmountMb >= spec.requiredSf6Mb();
     }
 
+    /** Maximum grid output watts this converter can supply right now without mutating state. */
+    public double availableGridOutputWatts() {
+        if (!canOperate() || direction != ConverterDirection.FE_TO_GRID || feBuffer <= 0L) {
+            return 0.0;
+        }
+        double cap = Math.min((double) tier.nominalWatts(), (double) maxWattsLimit);
+        double fromBuffer = feBuffer * FeConverterSpec.WATTS_PER_FE_PER_TICK * spec.efficiency();
+        return Math.min(cap, fromBuffer);
+    }
+
+    /** Maximum grid input watts this converter can accept right now without mutating state. */
+    public double demandedGridInputWatts() {
+        if (!canOperate() || direction != ConverterDirection.GRID_TO_FE) {
+            return 0.0;
+        }
+        long headroom = feCapacity - feBuffer;
+        if (headroom <= 0L) {
+            return 0.0;
+        }
+        double cap = Math.min((double) tier.nominalWatts(), (double) maxWattsLimit);
+        double maxFeWatts = (headroom * FeConverterSpec.WATTS_PER_FE_PER_TICK) / spec.efficiency();
+        return Math.min(cap, maxFeWatts);
+    }
+
+    /** Mirrors {@link #convertGridToFe(double)} rounding without mutating buffer or live metrics. */
+    public double quantizeAcceptedGridWatts(double availableGridWatts) {
+        if (!canOperate() || direction != ConverterDirection.GRID_TO_FE
+                || availableGridWatts <= 0.0 || !Double.isFinite(availableGridWatts)) {
+            return 0.0;
+        }
+        long headroom = feCapacity - feBuffer;
+        if (headroom <= 0L) {
+            return 0.0;
+        }
+        double effectiveCap = Math.min((double) tier.nominalWatts(), (double) maxWattsLimit);
+        double maxFeWatts = (headroom * FeConverterSpec.WATTS_PER_FE_PER_TICK) / spec.efficiency();
+        double gridIn = Math.min(availableGridWatts, Math.min(effectiveCap, maxFeWatts));
+        long feOut = Math.min(headroom, (long) Math.floor((gridIn * spec.efficiency()) / FeConverterSpec.WATTS_PER_FE_PER_TICK));
+        return feOut <= 0L ? 0.0 : (feOut * FeConverterSpec.WATTS_PER_FE_PER_TICK) / spec.efficiency();
+    }
+
     /** Converts grid watts into buffered FE (GRID_TO_FE mode). */
     public ConversionResult convertGridToFe(double availableGridWatts) {
         if (!canOperate() || direction != ConverterDirection.GRID_TO_FE

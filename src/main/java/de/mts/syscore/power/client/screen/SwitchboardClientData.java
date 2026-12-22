@@ -49,8 +49,10 @@ public record SwitchboardClientData(
     /** Number of terminal module slots on the switchboard. */
     public static final int SLOT_COUNT = 4;
 
-    /** Static holder for the latest client-side data snapshot. */
-    private static volatile SwitchboardClientData holder = new SwitchboardClientData(
+    /** Maximum number of distinct machine snapshots retained client-side. */
+    public static final int MAX_CACHED_POSITIONS = 64;
+
+    private static final SwitchboardClientData DEFAULT = new SwitchboardClientData(
             CabinetRole.FEEDER,
             BreakerPosition.OPEN,
             false,
@@ -72,6 +74,18 @@ public record SwitchboardClientData(
             1
     );
 
+    private static final java.util.Map<net.minecraft.core.BlockPos, SwitchboardClientData> BY_POS =
+            new java.util.LinkedHashMap<>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(
+                        java.util.Map.Entry<net.minecraft.core.BlockPos, SwitchboardClientData> eldest) {
+                    return size() > MAX_CACHED_POSITIONS;
+                }
+            };
+
+    /** Static holder for the latest client-side data snapshot. */
+    private static volatile SwitchboardClientData holder = DEFAULT;
+
     /** Pending actions queue for the network layer to send to the server. */
     private static final List<SwitchboardAction> pendingActions = new CopyOnWriteArrayList<>();
 
@@ -82,7 +96,7 @@ public record SwitchboardClientData(
      * Sets the target cabinet position received from the latest sync payload.
      */
     public static void setTargetPos(net.minecraft.core.BlockPos pos) {
-        targetPos = pos == null ? net.minecraft.core.BlockPos.ZERO : pos;
+        targetPos = pos == null ? net.minecraft.core.BlockPos.ZERO : pos.immutable();
     }
 
     /**
@@ -93,10 +107,36 @@ public record SwitchboardClientData(
     }
 
     /**
+     * Updates the per-position cache and latest holder with a new snapshot.
+     */
+    public static void set(@Nullable net.minecraft.core.BlockPos pos, SwitchboardClientData data) {
+        if (data == null) {
+            return;
+        }
+        holder = data;
+        if (pos != null) {
+            net.minecraft.core.BlockPos imm = pos.immutable();
+            targetPos = imm;
+            synchronized (BY_POS) {
+                BY_POS.put(imm, data);
+            }
+        }
+    }
+
+    /**
      * Updates the static holder with new data from a sync payload.
      */
     public static void set(SwitchboardClientData data) {
+        if (data == null) {
+            return;
+        }
         holder = data;
+        net.minecraft.core.BlockPos pos = targetPos;
+        if (pos != null && !pos.equals(net.minecraft.core.BlockPos.ZERO)) {
+            synchronized (BY_POS) {
+                BY_POS.put(pos.immutable(), data);
+            }
+        }
     }
 
     /**
@@ -104,6 +144,28 @@ public record SwitchboardClientData(
      */
     public static SwitchboardClientData get() {
         return holder;
+    }
+
+    /**
+     * Returns the isolated snapshot for {@code pos}, or {@link #DEFAULT} if unknown
+     * (never leaks snapshots from other switchboards).
+     */
+    public static SwitchboardClientData get(@Nullable net.minecraft.core.BlockPos pos) {
+        if (pos == null) {
+            return holder;
+        }
+        synchronized (BY_POS) {
+            return BY_POS.getOrDefault(pos, DEFAULT);
+        }
+    }
+
+    /** Clears all cached snapshots (disconnect / world change / test reset). */
+    public static void clearCache() {
+        synchronized (BY_POS) {
+            BY_POS.clear();
+        }
+        targetPos = net.minecraft.core.BlockPos.ZERO;
+        holder = DEFAULT;
     }
 
     /**

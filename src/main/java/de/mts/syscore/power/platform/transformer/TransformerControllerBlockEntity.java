@@ -66,6 +66,8 @@ public class TransformerControllerBlockEntity extends BlockEntity
     private BlockPos boundPrimaryBushing;
     @Nullable
     private BlockPos boundSecondaryBushing;
+    private double livePrimaryVolts;
+    private double liveSecondaryVolts;
 
     private final SnapshotJournal<Integer> fluidJournal = new SnapshotJournal<>() {
         @Override
@@ -176,6 +178,33 @@ public class TransformerControllerBlockEntity extends BlockEntity
 
     public IMultiblockBlueprint blueprint() {
         return blueprint;
+    }
+
+    public @Nullable BlockPos boundPrimaryBushingPos() {
+        return boundPrimaryBushing;
+    }
+
+    public @Nullable BlockPos boundSecondaryBushingPos() {
+        return boundSecondaryBushing;
+    }
+
+    public void setLiveEnergization(double primaryVolts, double secondaryVolts) {
+        this.livePrimaryVolts = Math.max(0.0, primaryVolts);
+        this.liveSecondaryVolts = Math.max(0.0, secondaryVolts);
+    }
+
+    /** True only when this transformer is formed, unlocked, and actively energized at HV (>= 20 kV). */
+    public boolean isEnergized() {
+        if (!state.isFormed() || state.isLotoLocked()) {
+            return false;
+        }
+        if (livePrimaryVolts >= 20_000.0 || liveSecondaryVolts >= 20_000.0) {
+            return true;
+        }
+        boolean hasHvSide = (state.primaryVoltage() != null && state.primaryVoltage().nominalVolts() >= 20_000)
+                || (state.secondaryVoltage() != null && state.secondaryVoltage().nominalVolts() >= 20_000)
+                || state.tier().defaultVoltage().nominalVolts() >= 20_000;
+        return hasHvSide && (state.lastInputWatts() > 0.0 || state.lastOutputWatts() > 0.0);
     }
 
     public @Nullable Fluid expectedCoolingFluid() {
@@ -529,6 +558,28 @@ public class TransformerControllerBlockEntity extends BlockEntity
             return;
         }
         DirtyIndex.markDirty(level, worldPosition);
+        BlockState bs = level.getBlockState(worldPosition);
+        if (bs.getBlock() instanceof TransformerControllerBlock) {
+            BlockState updated = TransformerControllerBlock.applyState(
+                    bs, state.isFormed(), state.visualState(), state.isLotoLocked());
+            if (updated != bs) {
+                level.setBlock(worldPosition, updated, Block.UPDATE_ALL);
+            }
+        }
+        setChanged();
+        if (level instanceof ServerLevel serverLevel) {
+            PacketDistributor.sendToPlayersTrackingChunk(
+                    serverLevel,
+                    new ChunkPos(worldPosition.getX() >> 4, worldPosition.getZ() >> 4),
+                    buildSyncPayload());
+        }
+    }
+
+    /** Updates controller visual BlockState and notifies tracking clients without invalidating topology caches. */
+    public void syncVisualAndClients() {
+        if (level == null || level.isClientSide()) {
+            return;
+        }
         BlockState bs = level.getBlockState(worldPosition);
         if (bs.getBlock() instanceof TransformerControllerBlock) {
             BlockState updated = TransformerControllerBlock.applyState(

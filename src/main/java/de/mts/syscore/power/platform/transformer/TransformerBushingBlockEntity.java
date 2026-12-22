@@ -2,8 +2,12 @@ package de.mts.syscore.power.platform.transformer;
 
 import de.mts.syscore.api.power.DirtyIndex;
 import de.mts.syscore.api.power.IPowerEndpoint;
+import de.mts.syscore.api.power.IPowerSource;
+import de.mts.syscore.api.power.SourcePriority;
 import de.mts.syscore.api.power.VoltageTier;
+import de.mts.syscore.power.core.converter.ConverterDirection;
 import de.mts.syscore.power.platform.converter.FeConverterControllerBlockEntity;
+import de.mts.syscore.power.platform.protection.PowerProtectionRuntime;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -15,7 +19,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Block entity for a voltage-scaled bushing. When bound to a formed transformer or
- * FE converter controller, delegates {@link IPowerEndpoint} directly to it.
+ * FE converter controller, delegates {@link IPowerEndpoint} (and {@link IPowerSource}
+ * for {@code FE_TO_GRID} converters) directly to it.
  */
 public class TransformerBushingBlockEntity extends BlockEntity implements IPowerEndpoint {
 
@@ -29,6 +34,7 @@ public class TransformerBushingBlockEntity extends BlockEntity implements IPower
     @Nullable
     private BlockPos boundControllerPos;
     private BushingRole role = BushingRole.NONE;
+    private double liveVolts;
 
     public TransformerBushingBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -40,6 +46,14 @@ public class TransformerBushingBlockEntity extends BlockEntity implements IPower
 
     public BushingRole role() {
         return role;
+    }
+
+    public double liveVolts() {
+        return liveVolts;
+    }
+
+    public void setLiveVolts(double liveVolts) {
+        this.liveVolts = Math.max(0.0, liveVolts);
     }
 
     public void bindController(BlockPos controllerPos, BushingRole newRole) {
@@ -62,6 +76,7 @@ public class TransformerBushingBlockEntity extends BlockEntity implements IPower
         if (this.boundControllerPos != null && this.boundControllerPos.equals(controllerPos)) {
             this.boundControllerPos = null;
             this.role = BushingRole.NONE;
+            this.liveVolts = 0.0;
             setChanged();
             if (level != null && !level.isClientSide()) {
                 DirtyIndex.markDirty(level, worldPosition);
@@ -82,6 +97,81 @@ public class TransformerBushingBlockEntity extends BlockEntity implements IPower
             return cv.isLotoLocked();
         }
         return false;
+    }
+
+    /** True only when this HV bushing (>= 20 kV) is actually energized and not LOTO-locked. */
+    public boolean isEnergized() {
+        if (voltageTier().nominalVolts() < 20_000 || isBoundControllerLotoLocked()) {
+            return false;
+        }
+        if (liveVolts >= 20_000.0) {
+            return true;
+        }
+        if (level == null || boundControllerPos == null) {
+            return false;
+        }
+        BlockEntity be = level.getBlockEntity(boundControllerPos);
+        if (be instanceof TransformerControllerBlockEntity tr) {
+            return tr.isEnergized();
+        }
+        if (be instanceof FeConverterControllerBlockEntity cv) {
+            return cv.isEnergized();
+        }
+        return false;
+    }
+
+    /** Exposes {@link IPowerSource} when bound to a converter configured for {@code FE_TO_GRID}. */
+    public @Nullable IPowerSource asPowerSource() {
+        if (role != BushingRole.CONVERTER_GRID || level == null || boundControllerPos == null) {
+            return null;
+        }
+        if (!(level.getBlockEntity(boundControllerPos) instanceof FeConverterControllerBlockEntity cv)) {
+            return null;
+        }
+        if (cv.state().direction() != ConverterDirection.FE_TO_GRID) {
+            return null;
+        }
+        return new IPowerSource() {
+            @Override
+            public VoltageTier voltageTier() {
+                return TransformerBushingBlockEntity.this.voltageTier();
+            }
+
+            @Override
+            public boolean canConnect(Direction side) {
+                return TransformerBushingBlockEntity.this.canConnect(side);
+            }
+
+            @Override
+            public boolean isConducting() {
+                return cv.state().canOperate();
+            }
+
+            @Override
+            public long maxRatedWatts() {
+                return cv.state().tier().nominalWatts();
+            }
+
+            @Override
+            public long currentLoadWatts() {
+                return Math.round(cv.state().lastWatts());
+            }
+
+            @Override
+            public SourcePriority priority() {
+                return SourcePriority.FE_INFEED;
+            }
+
+            @Override
+            public long availableWatts() {
+                return Math.round(cv.state().availableGridOutputWatts());
+            }
+
+            @Override
+            public boolean supportsDroopSharing() {
+                return false;
+            }
+        };
     }
 
     @Override
@@ -142,6 +232,30 @@ public class TransformerBushingBlockEntity extends BlockEntity implements IPower
             return Math.round(cv.state().lastWatts());
         }
         return 0L;
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null && !level.isClientSide()) {
+            PowerProtectionRuntime.registerBushing(level.dimension(), worldPosition.asLong(), this);
+        }
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level != null && !level.isClientSide()) {
+            PowerProtectionRuntime.unregisterBushing(level.dimension(), pos.asLong());
+        }
+        super.preRemoveSideEffects(pos, state);
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (level != null && !level.isClientSide()) {
+            PowerProtectionRuntime.unregisterBushing(level.dimension(), worldPosition.asLong());
+        }
     }
 
     @Override

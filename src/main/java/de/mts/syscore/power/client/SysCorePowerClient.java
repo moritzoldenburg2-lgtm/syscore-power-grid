@@ -57,8 +57,7 @@ public final class SysCorePowerClient {
                 }
             }
         }
-        SwitchboardClientData.setTargetPos(payload.pos());
-        SwitchboardClientData.set(SwitchboardClientData.fromSyncPayload(payload, modules));
+        SwitchboardClientData.set(payload.pos(), SwitchboardClientData.fromSyncPayload(payload, modules));
     }
 
     /**

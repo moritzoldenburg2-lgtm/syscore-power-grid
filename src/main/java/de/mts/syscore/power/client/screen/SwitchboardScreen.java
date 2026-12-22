@@ -227,14 +227,19 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
         return layout(font, screenWidth, (240 - PANEL_H) / 2);
     }
 
+    private SwitchboardClientData currentData() {
+        return SwitchboardClientData.get(menu != null ? menu.pos() : null);
+    }
+
     @Override
     public void init() {
         super.init();
+        SwitchboardClientData data = currentData();
         HmiLayout lay = layout(font, this.width, panelY());
         wattTripEdit = new EditBox(font, lay.editX(), lay.editY(), lay.editW(), BTN_H, LBL_WATT_LIMIT);
-        wattTripEdit.setValue(String.valueOf(SwitchboardClientData.get().wattTripLimit()));
+        wattTripEdit.setValue(String.valueOf(data.wattTripLimit()));
         addRenderableWidget(wattTripEdit);
-        refreshWidgets(SwitchboardClientData.get());
+        refreshWidgets(data);
         registerHmiContentWidget();
     }
 
@@ -279,7 +284,7 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
 
     @Override
     protected void drawHmiContent(GuiGraphicsExtractor gui, int panelX, int contentY) {
-        SwitchboardClientData data = SwitchboardClientData.get();
+        SwitchboardClientData data = currentData();
         HmiLayout lay = layout(font, this.width, panelY());
 
         if (lastData != data) {
@@ -296,7 +301,7 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
         telemetryLines.add(data.n1Redundant() ? LBL_N1_OK.getString() : LBL_N1_RADIAL.getString());
         if (data.lockoutReason() != null && data.lockoutReason() != LockoutReason.NONE) {
             telemetryLines.add(Component.translatable("hmi.syscore_power.switchboard.lockout",
-                    data.lockoutReason().name()).getString());
+                    HmiLockoutFormatter.format(data.lockoutReason())).getString());
         }
         SysCoreHmiWidgets.drawTelemetryHudBox(gui, font, panelX + PANEL_PADDING, contentY,
                 LBL_TELEMETRY.getString(), telemetryLines.toArray(new String[0]));
@@ -407,12 +412,8 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
     }
 
     private BlockPos resolveTargetPos() {
-        BlockPos menuPos = menu != null ? menu.pos() : null;
-        if (menuPos == null) {
-            return SwitchboardClientData.targetPos();
-        }
-        if (SwitchboardClientData.targetPos().equals(BlockPos.ZERO)) {
-            return menuPos;
+        if (menu != null && menu.pos() != null) {
+            return menu.pos();
         }
         return SwitchboardClientData.targetPos();
     }
@@ -440,7 +441,7 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
     }
 
     private void handleWidgetClick(int actionType, int[] rect) {
-        SwitchboardClientData data = SwitchboardClientData.get();
+        SwitchboardClientData data = currentData();
         BlockPos pos = resolveTargetPos();
 
         switch (actionType) {
@@ -531,14 +532,14 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
 
     @Override
     protected String hmiBadge() {
-        SwitchboardClientData data = SwitchboardClientData.get();
+        SwitchboardClientData data = currentData();
         IPowerTier tier = PowerTiers.byLevel(data.tierLevel()).orElse(PowerTiers.PT1);
         return tier.code() + " | " + tier.defaultVoltage().shortLabel();
     }
 
     @Override
     protected MachineState hmiMachineState() {
-        SwitchboardClientData data = SwitchboardClientData.get();
+        SwitchboardClientData data = currentData();
         if (data.lockoutReason() != null && data.lockoutReason() != LockoutReason.NONE) {
             return MachineState.LOCKOUT;
         }
@@ -553,6 +554,6 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
 
     @Override
     protected Boolean hmiLoto() {
-        return SwitchboardClientData.get().lotoLocked();
+        return currentData().lotoLocked();
     }
 }

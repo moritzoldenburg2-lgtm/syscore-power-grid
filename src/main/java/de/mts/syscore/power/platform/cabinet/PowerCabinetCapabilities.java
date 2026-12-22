@@ -24,10 +24,13 @@ public final class PowerCabinetCapabilities {
         event.registerBlockEntity(SysCoreCapabilities.TOOL_INTERACTABLE, PowerBlocks.SWITCHBOARD_BE.get(),
                 (be, side) -> be);
 
-        // Phase 3: Bushings expose POWER_ENDPOINT delegating to their bound controller.
+        // Phase 3: Bushings expose POWER_ENDPOINT (and POWER_SOURCE for FE_TO_GRID converters).
         event.registerBlockEntity(SysCoreCapabilities.POWER_ENDPOINT,
                 de.mts.syscore.power.registry.PowerBlockEntities.TRANSFORMER_BUSHING_BE.get(),
                 (be, side) -> be);
+        event.registerBlockEntity(SysCoreCapabilities.POWER_SOURCE,
+                de.mts.syscore.power.registry.PowerBlockEntities.TRANSFORMER_BUSHING_BE.get(),
+                (be, side) -> be.asPowerSource());
 
         // Phase 3: Transformer controllers.
         var trBe = de.mts.syscore.power.registry.PowerBlockEntities.TRANSFORMER_CONTROLLER_BE.get();

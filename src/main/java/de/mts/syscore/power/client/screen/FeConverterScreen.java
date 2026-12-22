@@ -25,7 +25,7 @@ import java.util.Locale;
 public class FeConverterScreen extends BasePowerHmiScreen<FeConverterMenu> {
 
     public static final int PANEL_W = 260;
-    public static final int PANEL_H = 196;
+    public static final int PANEL_H = 212;
     public static final int RIGHT_COL_OFFSET_X = 128;
     public static final int PANEL_PADDING = 8;
     private static final int BTN_H = 14;
@@ -89,9 +89,14 @@ public class FeConverterScreen extends BasePowerHmiScreen<FeConverterMenu> {
         return PANEL_H;
     }
 
+    private FeConverterClientData currentData() {
+        return FeConverterClientData.get(menu != null ? menu.pos() : null);
+    }
+
     @Override
     public void init() {
         super.init();
+        FeConverterClientData data = currentData();
         int rx = panelX() + RIGHT_COL_OFFSET_X;
         int rw = PANEL_W - RIGHT_COL_OFFSET_X - PANEL_PADDING; // 124
         int applyW = 50;
@@ -100,9 +105,9 @@ public class FeConverterScreen extends BasePowerHmiScreen<FeConverterMenu> {
         int editY = contentY + 62 + 11;
 
         maxWattsEdit = new EditBox(font, rx, editY, editW, BTN_H, LBL_MAX_WATTS);
-        maxWattsEdit.setValue(String.valueOf(FeConverterClientData.get().maxWattsLimit()));
+        maxWattsEdit.setValue(String.valueOf(data.maxWattsLimit()));
         addRenderableWidget(maxWattsEdit);
-        rebuildRects(FeConverterClientData.get());
+        rebuildRects(data);
         registerHmiContentWidget();
     }
 
@@ -144,14 +149,14 @@ public class FeConverterScreen extends BasePowerHmiScreen<FeConverterMenu> {
 
     @Override
     protected String hmiBadge() {
-        FeConverterClientData d = FeConverterClientData.get();
+        FeConverterClientData d = currentData();
         String v = d.gridVoltage() != null ? d.gridVoltage().shortLabel() : "--";
         return "PT" + d.tierLevel() + " | " + v;
     }
 
     @Override
     protected MachineState hmiMachineState() {
-        PowerVisualState vs = FeConverterClientData.get().visualState();
+        PowerVisualState vs = currentData().visualState();
         return switch (vs) {
             case ONLINE -> MachineState.RUNNING;
             case OVERLOAD -> MachineState.TRIPPED;
@@ -162,7 +167,7 @@ public class FeConverterScreen extends BasePowerHmiScreen<FeConverterMenu> {
 
     @Override
     protected Boolean hmiLoto() {
-        return FeConverterClientData.get().lotoLocked();
+        return currentData().lotoLocked();
     }
 
     @Override
@@ -174,7 +179,7 @@ public class FeConverterScreen extends BasePowerHmiScreen<FeConverterMenu> {
 
     @Override
     protected void drawHmiContent(GuiGraphicsExtractor gui, int panelX, int contentY) {
-        FeConverterClientData d = FeConverterClientData.get();
+        FeConverterClientData d = currentData();
         if (lastData != d) {
             rebuildRects(d);
         }
@@ -192,14 +197,14 @@ public class FeConverterScreen extends BasePowerHmiScreen<FeConverterMenu> {
         }
         if (d.lockoutReason() != null && d.lockoutReason() != LockoutReason.NONE) {
             lines.add(Component.translatable("hmi.syscore_power.converter.lockout",
-                    d.lockoutReason().key().path()).getString());
+                    HmiLockoutFormatter.format(d.lockoutReason())).getString());
         }
         SysCoreHmiWidgets.drawTelemetryHudBox(gui, font, panelX + PANEL_PADDING, contentY,
                 LBL_TELEMETRY.getString(), lines.toArray(new String[0]));
 
-        // FE buffer progress bar
+        // FE buffer progress bar (36px clear below 8-line box).
         int barX = panelX + PANEL_PADDING;
-        int barY = contentY + 116;
+        int barY = contentY + 132;
         int barW = 112;
         int barH = 8;
         gui.fill(barX, barY, barX + barW, barY + barH, FRAME_BEVEL_DARK);
@@ -274,7 +279,7 @@ public class FeConverterScreen extends BasePowerHmiScreen<FeConverterMenu> {
     }
 
     private BlockPos resolveTargetPos() {
-        return menu.pos() != null ? menu.pos() : FeConverterClientData.get().pos();
+        return menu != null && menu.pos() != null ? menu.pos() : currentData().pos();
     }
 
     private void submitWattsLimit() {

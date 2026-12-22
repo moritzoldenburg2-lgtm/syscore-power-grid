@@ -99,20 +99,10 @@ public class TransformerControllerBlock extends Block implements EntityBlock {
             return InteractionResult.PASS;
         }
 
-        // HV touch protection: live >= 20 kV transformer without LOTO and without insulated tool.
-        boolean hv = tier.defaultVoltage().nominalVolts() >= 20_000;
-        if (hv && be.state().canOperate() && !be.isLotoLocked()
-                && !TransformerBushingBlock.isInsulatedTool(stack)) {
-            if (level instanceof ServerLevel serverLevel) {
-                player.hurtServer(serverLevel, player.damageSources().generic(), 4.0f);
-            }
-            player.sendSystemMessage(Component.translatable("block.syscore_power.transformer.hv_shock"));
-            return InteractionResult.FAIL;
-        }
-
         // Bucket fill / drain for mandatory cooling fluids (PT3..PT6 oil, PT7..PT8 SF6).
+        // Allowed safely whenever the transformer is de-energized or LOTO-locked so topping up never shocks mid-fill.
         CoolingMediumRequirement cooling = be.state().spec().cooling();
-        if (cooling.requiresFluid() && !stack.isEmpty()) {
+        if (cooling.requiresFluid() && !stack.isEmpty() && (!be.isEnergized() || be.isLotoLocked())) {
             String fluidKey = cooling == CoolingMediumRequirement.TRANSFORMER_OIL ? "transformer_oil" : "sf6_gas";
             PowerFluids.Entry entry = PowerFluids.entries().get(fluidKey);
             if (entry != null) {
@@ -145,6 +135,15 @@ public class TransformerControllerBlock extends Block implements EntityBlock {
                     return InteractionResult.SUCCESS_SERVER;
                 }
             }
+        }
+
+        // HV touch protection: only when actually energized at >= 20 kV without LOTO and without insulated tool.
+        if (be.isEnergized() && !be.isLotoLocked() && !TransformerBushingBlock.isInsulatedTool(stack)) {
+            if (level instanceof ServerLevel serverLevel) {
+                player.hurtServer(serverLevel, player.damageSources().generic(), 4.0f);
+            }
+            player.sendSystemMessage(Component.translatable("block.syscore_power.transformer.hv_shock"));
+            return InteractionResult.FAIL;
         }
 
         // Revalidate once on interaction (event-driven, zero tick polling) and open HMI.

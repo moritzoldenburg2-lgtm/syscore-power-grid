@@ -90,7 +90,8 @@ public class TransformerBushingBlock extends Block implements ICableTrayDockable
 
     @Override
     public Direction backDirection(BlockState state) {
-        return state.getValue(FACING).getOpposite();
+        Direction facing = state.getValue(FACING);
+        return facing.getAxis().isVertical() ? Direction.SOUTH : facing.getOpposite();
     }
 
     @Override
@@ -130,7 +131,7 @@ public class TransformerBushingBlock extends Block implements ICableTrayDockable
         }
         if (voltageTier.nominalVolts() >= 20_000
                 && level.getBlockEntity(pos) instanceof TransformerBushingBlockEntity be
-                && be.isConducting()
+                && be.isEnergized()
                 && !be.isBoundControllerLotoLocked()
                 && !isInsulatedTool(stack)) {
             if (level instanceof ServerLevel serverLevel) {

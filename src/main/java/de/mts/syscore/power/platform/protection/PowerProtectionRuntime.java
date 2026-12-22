@@ -4,16 +4,29 @@ import de.mts.syscore.api.LockoutReason;
 import de.mts.syscore.api.power.IGridFrequencyProvider;
 import de.mts.syscore.api.sched.EventScheduler;
 import de.mts.syscore.power.core.cabinet.BreakerPosition;
+import de.mts.syscore.power.core.cabinet.PowerVisualState;
 import de.mts.syscore.power.core.protection.BreakerMiddleware;
 import de.mts.syscore.power.core.protection.GridProtectionSolver;
 import de.mts.syscore.power.core.protection.UflsController;
 import de.mts.syscore.power.platform.cabinet.SwitchboardBlockEntity;
+import de.mts.syscore.power.platform.converter.FeConverterControllerBlockEntity;
+import de.mts.syscore.power.platform.grid.PowerGridNetworkBridge;
+import de.mts.syscore.power.platform.menu.FeConverterMenu;
+import de.mts.syscore.power.platform.menu.SwitchboardMenu;
+import de.mts.syscore.power.platform.menu.TransformerMenu;
+import de.mts.syscore.power.platform.transformer.TransformerBushingBlockEntity;
+import de.mts.syscore.power.platform.transformer.TransformerControllerBlockEntity;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -21,6 +34,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -72,11 +86,13 @@ public final class PowerProtectionRuntime {
         final ConcurrentHashMap<Long, SwitchboardBlockEntity> bays = new ConcurrentHashMap<>();
         final de.mts.syscore.power.core.transformer.TransformerProtectionMiddleware transformerProtection =
                 new de.mts.syscore.power.core.transformer.TransformerProtectionMiddleware();
-        final ConcurrentHashMap<Long, de.mts.syscore.power.platform.transformer.TransformerControllerBlockEntity> transformers =
+        final ConcurrentHashMap<Long, TransformerControllerBlockEntity> transformers =
                 new ConcurrentHashMap<>();
         final de.mts.syscore.power.core.converter.FeConverterProtectionMiddleware converterProtection =
                 new de.mts.syscore.power.core.converter.FeConverterProtectionMiddleware();
-        final ConcurrentHashMap<Long, de.mts.syscore.power.platform.converter.FeConverterControllerBlockEntity> converters =
+        final ConcurrentHashMap<Long, FeConverterControllerBlockEntity> converters =
+                new ConcurrentHashMap<>();
+        final ConcurrentHashMap<Long, TransformerBushingBlockEntity> bushings =
                 new ConcurrentHashMap<>();
 
         DimensionRuntime() {
@@ -98,16 +114,18 @@ public final class PowerProtectionRuntime {
             return;
         }
         instance = new PowerProtectionRuntime(new EventScheduler<>());
+        PowerGridNetworkBridge.bootstrap();
         NeoForge.EVENT_BUS.addListener(PowerProtectionRuntime::onServerStarted);
         NeoForge.EVENT_BUS.addListener(PowerProtectionRuntime::onServerStopping);
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> {
-            de.mts.syscore.power.platform.multiblock.PowerMultiblockManager.flushPending(event.getServer());
+            MinecraftServer server = event.getServer();
+            de.mts.syscore.power.platform.multiblock.PowerMultiblockManager.flushPending(server);
             PowerProtectionRuntime runtime = instance;
             if (runtime != null) {
-                runtime.onServerTick(event.getServer().getTickCount());
+                runtime.onServerTick(server, server.getTickCount());
             }
         });
-        LOGGER.info("PowerProtectionRuntime bootstrapped (GridProtectionSolver ticking per dimension).");
+        LOGGER.info("PowerProtectionRuntime bootstrapped (GridProtectionSolver + MultiVoltageGridSolver ticking per dimension).");
     }
 
     /** Returns (and lazily creates) the isolated runtime of one dimension. */
@@ -200,40 +218,109 @@ public final class PowerProtectionRuntime {
         runtime.converterProtection.unmonitor(nodePos, runtime.solver.scheduler());
     }
 
-    /** One protection pass driven by the NeoForge server tick loop. */
+    public static void registerBushing(ResourceKey<Level> dim, long nodePos, TransformerBushingBlockEntity be) {
+        if (be == null || dim == null) {
+            return;
+        }
+        dimensionOf(dim).bushings.put(nodePos, be);
+    }
+
+    public static void unregisterBushing(ResourceKey<Level> dim, long nodePos) {
+        if (dim == null) {
+            return;
+        }
+        DimensionRuntime runtime = DIMENSIONS.get(dim);
+        if (runtime != null) {
+            runtime.bushings.remove(nodePos);
+        }
+    }
+
+    /** One protection pass driven by the NeoForge server tick loop (test/no-server entry point). */
     public void onServerTick(long nowTick) {
+        onServerTick(null, nowTick);
+    }
+
+    /** One power-flow + protection pass with optional live server bridge and open-HMI sync. */
+    public void onServerTick(@Nullable MinecraftServer server, long nowTick) {
         double hz = frequencyProvider != null
                 ? frequencyProvider.getGridFrequencyHz()
                 : SwitchboardBlockEntity.currentGridFrequencyHz(NOMINAL_HZ);
-        for (DimensionRuntime runtime : DIMENSIONS.values()) {
-            tickDimension(runtime, nowTick, hz);
+        for (Map.Entry<ResourceKey<Level>, DimensionRuntime> entry : DIMENSIONS.entrySet()) {
+            ServerLevel level = server != null ? server.getLevel(entry.getKey()) : null;
+            tickDimension(level, entry.getValue(), nowTick, hz);
+        }
+        if (server != null && nowTick % 10L == 0L) {
+            syncOpenHmis(server);
+        }
+    }
+
+    /** Sends fresh live telemetry snapshots every 10 ticks to players with an open Power HMI. */
+    private static void syncOpenHmis(MinecraftServer server) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (player.containerMenu instanceof SwitchboardMenu m && m.pos() != null
+                    && player.level().getBlockEntity(m.pos()) instanceof SwitchboardBlockEntity be) {
+                PacketDistributor.sendToPlayer(player, be.buildSyncPayload());
+            } else if (player.containerMenu instanceof TransformerMenu m && m.pos() != null
+                    && player.level().getBlockEntity(m.pos()) instanceof TransformerControllerBlockEntity be) {
+                PacketDistributor.sendToPlayer(player, be.buildSyncPayload());
+            } else if (player.containerMenu instanceof FeConverterMenu m && m.pos() != null
+                    && player.level().getBlockEntity(m.pos()) instanceof FeConverterControllerBlockEntity be) {
+                PacketDistributor.sendToPlayer(player, be.buildSyncPayload());
+            }
         }
     }
 
     /**
-     * One deterministic protection pass of a single dimension, including the
-     * trip-sync diff: bays whose {@code (breakerPosition, lockoutReason)} changed
-     * during the solver tick are synced immediately.
+     * One deterministic power-flow + protection pass of a single dimension, including the
+     * trip/visual diff-sync: breaker/lockout changes trigger {@code markDirtyAndSync()},
+     * while visual-only transitions update the BlockState via {@code syncVisualAndClients()}.
      */
-    private void tickDimension(DimensionRuntime runtime, long nowTick, double hz) {
-        List<GridProtectionSolver.LoadSample> samples = collectSamples(runtime);
-
-        // Pre-tick snapshot of the protection-relevant bay state.
-        // NOTE: lockoutReason may legitimately be null (no active lockout), so plain
-        // HashMaps are used — ConcurrentHashMap rejects null values.
+    private void tickDimension(@Nullable ServerLevel level, DimensionRuntime runtime, long nowTick, double hz) {
+        // Pre-tick snapshots (plain HashMaps because lockoutReason may be null).
         HashMap<Long, BreakerPosition> beforeBreaker = new HashMap<>();
         HashMap<Long, LockoutReason> beforeLockout = new HashMap<>();
+        HashMap<Long, PowerVisualState> beforeBayVisual = new HashMap<>();
         for (ConcurrentHashMap.Entry<Long, SwitchboardBlockEntity> entry : runtime.bays.entrySet()) {
             SwitchboardBlockEntity be = entry.getValue();
             if (be != null) {
                 beforeBreaker.put(entry.getKey(), be.bay().breakerPosition());
                 beforeLockout.put(entry.getKey(), be.bay().lockoutReason());
+                beforeBayVisual.put(entry.getKey(), be.bay().visualState(be.currentLoadWatts(), be.telemetry().volts()));
+            }
+        }
+        HashMap<Long, LockoutReason> beforeTrLockout = new HashMap<>();
+        HashMap<Long, PowerVisualState> beforeTrVisual = new HashMap<>();
+        for (var entry : runtime.transformers.entrySet()) {
+            TransformerControllerBlockEntity tr = entry.getValue();
+            if (tr != null) {
+                beforeTrLockout.put(entry.getKey(), tr.state().lockoutReason());
+                beforeTrVisual.put(entry.getKey(), tr.state().visualState());
+            }
+        }
+        HashMap<Long, LockoutReason> beforeCvLockout = new HashMap<>();
+        HashMap<Long, PowerVisualState> beforeCvVisual = new HashMap<>();
+        for (var entry : runtime.converters.entrySet()) {
+            FeConverterControllerBlockEntity cv = entry.getValue();
+            if (cv != null) {
+                beforeCvLockout.put(entry.getKey(), cv.state().lockoutReason());
+                beforeCvVisual.put(entry.getKey(), cv.state().visualState());
             }
         }
 
+        // WP1: Topology-cached multi-voltage power flow & active FE push before protection evaluation.
+        if (level != null) {
+            PowerGridNetworkBridge.tickDimension(
+                    level,
+                    runtime.bays.values(),
+                    runtime.transformers.values(),
+                    runtime.converters.values(),
+                    runtime.bushings.values());
+        }
+
+        List<GridProtectionSolver.LoadSample> samples = collectSamples(runtime);
         runtime.solver.tick(nowTick, hz, samples);
 
-        // Post-tick diff: sync every bay whose state changed.
+        // Post-tick diff for switchboards.
         for (ConcurrentHashMap.Entry<Long, SwitchboardBlockEntity> entry : runtime.bays.entrySet()) {
             SwitchboardBlockEntity be = entry.getValue();
             if (be == null) {
@@ -243,18 +330,21 @@ public final class PowerProtectionRuntime {
             LockoutReason beforeL = beforeLockout.get(entry.getKey());
             if (be.bay().breakerPosition() != beforeB || be.bay().lockoutReason() != beforeL) {
                 be.markDirtyAndSync();
+            } else {
+                PowerVisualState afterV = be.bay().visualState(be.currentLoadWatts(), be.telemetry().volts());
+                if (afterV != beforeBayVisual.get(entry.getKey())) {
+                    be.syncVisualAndClients();
+                }
             }
         }
 
         // Phase 3: transformer protection & thermal stepping with diff-sync.
         if (!runtime.transformers.isEmpty()) {
-            HashMap<Long, LockoutReason> beforeTrLockout = new HashMap<>();
             List<Long> trKeys = new ArrayList<>(runtime.transformers.keySet());
             trKeys.sort(Long::compareTo);
             for (Long key : trKeys) {
                 var tr = runtime.transformers.get(key);
                 if (tr != null) {
-                    beforeTrLockout.put(key, tr.state().lockoutReason());
                     runtime.transformerProtection.evaluateAndStepThermal(
                             key, tr.state().lastOutputWatts(), nowTick, runtime.solver.scheduler());
                 }
@@ -262,21 +352,24 @@ public final class PowerProtectionRuntime {
             runtime.transformerProtection.applyDueTrips(nowTick, runtime.solver.scheduler());
             for (Long key : trKeys) {
                 var tr = runtime.transformers.get(key);
-                if (tr != null && tr.state().lockoutReason() != beforeTrLockout.get(key)) {
+                if (tr == null) {
+                    continue;
+                }
+                if (tr.state().lockoutReason() != beforeTrLockout.get(key)) {
                     tr.markDirtyAndSync();
+                } else if (tr.state().visualState() != beforeTrVisual.get(key)) {
+                    tr.syncVisualAndClients();
                 }
             }
         }
 
         // Phase 3: FE converter protection & thermal stepping with diff-sync.
         if (!runtime.converters.isEmpty()) {
-            HashMap<Long, LockoutReason> beforeCvLockout = new HashMap<>();
             List<Long> cvKeys = new ArrayList<>(runtime.converters.keySet());
             cvKeys.sort(Long::compareTo);
             for (Long key : cvKeys) {
                 var cv = runtime.converters.get(key);
                 if (cv != null) {
-                    beforeCvLockout.put(key, cv.state().lockoutReason());
                     runtime.converterProtection.evaluateAndStepThermal(
                             key, cv.state().lastWatts(), nowTick, runtime.solver.scheduler());
                 }
@@ -284,8 +377,13 @@ public final class PowerProtectionRuntime {
             runtime.converterProtection.applyDueTrips(nowTick, runtime.solver.scheduler());
             for (Long key : cvKeys) {
                 var cv = runtime.converters.get(key);
-                if (cv != null && cv.state().lockoutReason() != beforeCvLockout.get(key)) {
+                if (cv == null) {
+                    continue;
+                }
+                if (cv.state().lockoutReason() != beforeCvLockout.get(key)) {
                     cv.markDirtyAndSync();
+                } else if (cv.state().visualState() != beforeCvVisual.get(key)) {
+                    cv.syncVisualAndClients();
                 }
             }
         }
@@ -354,6 +452,7 @@ public final class PowerProtectionRuntime {
         for (DimensionRuntime dim : DIMENSIONS.values()) {
             dim.solver.scheduler().clear();
         }
+        PowerGridNetworkBridge.clearAll();
         // NOTE: DIMENSIONS is cleared here - block entities do not survive server
         // stop/start; they re-register via onLoad() on world load.
         DIMENSIONS.clear();

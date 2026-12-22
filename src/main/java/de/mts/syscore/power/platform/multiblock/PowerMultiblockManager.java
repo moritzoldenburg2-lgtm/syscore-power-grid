@@ -11,6 +11,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 
 import java.util.ArrayList;
@@ -56,11 +57,21 @@ public final class PowerMultiblockManager {
         }
         bootstrapped = true;
         NeoForge.EVENT_BUS.addListener(PowerMultiblockManager::onBlockPlaced);
+        NeoForge.EVENT_BUS.addListener(PowerMultiblockManager::onBlockBroken);
         NeoForge.EVENT_BUS.addListener(PowerMultiblockManager::onNeighborNotify);
         NeoForge.EVENT_BUS.addListener(PowerMultiblockManager::onServerStopping);
     }
 
     private static void onBlockPlaced(BlockEvent.EntityPlaceEvent event) {
+        if (event.getLevel() instanceof Level level && !level.isClientSide()) {
+            DimensionStructures dim = DIMENSIONS.get(level.dimension());
+            if (dim != null && !dim.controllers.isEmpty()) {
+                dim.pendingChangedPositions.add(event.getPos().immutable());
+            }
+        }
+    }
+
+    private static void onBlockBroken(BreakBlockEvent event) {
         if (event.getLevel() instanceof Level level && !level.isClientSide()) {
             DimensionStructures dim = DIMENSIONS.get(level.dimension());
             if (dim != null && !dim.controllers.isEmpty()) {

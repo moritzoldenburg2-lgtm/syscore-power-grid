@@ -99,18 +99,8 @@ public class FeConverterControllerBlock extends Block implements EntityBlock {
             return InteractionResult.PASS;
         }
 
-        // HV touch protection (>= 20 kV) when energized without LOTO and without insulated tool.
-        boolean hv = tier.defaultVoltage().nominalVolts() >= 20_000;
-        if (hv && be.state().canOperate() && !be.isLotoLocked() && !isInsulatedTool(stack)) {
-            if (level instanceof ServerLevel serverLevel) {
-                player.hurtServer(serverLevel, player.damageSources().generic(), 4.0f);
-            }
-            player.sendSystemMessage(Component.translatable("block.syscore_power.transformer.hv_shock"));
-            return InteractionResult.FAIL;
-        }
-
-        // SF6 bucket fill / drain on PT7..PT8.
-        if (be.state().spec().requiresSf6() && !stack.isEmpty()) {
+        // SF6 bucket fill / drain on PT7..PT8 (safe whenever de-energized or LOTO-locked).
+        if (be.state().spec().requiresSf6() && !stack.isEmpty() && (!be.isEnergized() || be.isLotoLocked())) {
             PowerFluids.Entry entry = PowerFluids.entries().get("sf6_gas");
             if (entry != null) {
                 Item fullBucket = entry.bucket().get();
@@ -142,6 +132,15 @@ public class FeConverterControllerBlock extends Block implements EntityBlock {
                     return InteractionResult.SUCCESS_SERVER;
                 }
             }
+        }
+
+        // HV touch protection (>= 20 kV) only when actually energized without LOTO and without insulated tool.
+        if (be.isEnergized() && !be.isLotoLocked() && !isInsulatedTool(stack)) {
+            if (level instanceof ServerLevel serverLevel) {
+                player.hurtServer(serverLevel, player.damageSources().generic(), 4.0f);
+            }
+            player.sendSystemMessage(Component.translatable("block.syscore_power.transformer.hv_shock"));
+            return InteractionResult.FAIL;
         }
 
         be.revalidateStructure();

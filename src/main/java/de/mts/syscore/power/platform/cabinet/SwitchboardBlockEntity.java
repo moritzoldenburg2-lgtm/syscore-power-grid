@@ -608,4 +608,28 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
                             buildSyncPayload());
         }
     }
+
+    /** Updates the visual BlockState and sends tracking packet without invalidating topology caches. */
+    public void syncVisualAndClients() {
+        if (level == null || level.isClientSide()) {
+            return;
+        }
+        BlockState state = level.getBlockState(worldPosition);
+        if (state.getBlock() instanceof SwitchboardBlock block) {
+            BlockState visual = SwitchboardBlock.applyVisualState(state,
+                    bay.visualState(liveWatts, liveVolts), bay.breakerPosition(), bay.isLotoLocked());
+            visual = SwitchboardBlock.applyDoor(visual, bay.doorVariant(), bay.isDoorOpen());
+            if (visual != state) {
+                level.setBlock(worldPosition, visual, net.minecraft.world.level.block.Block.UPDATE_ALL);
+            }
+        }
+        setChanged();
+        if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            net.neoforged.neoforge.network.PacketDistributor
+                    .sendToPlayersTrackingChunk(serverLevel,
+                            new net.minecraft.world.level.ChunkPos(
+                                    worldPosition.getX() >> 4, worldPosition.getZ() >> 4),
+                            buildSyncPayload());
+        }
+    }
 }

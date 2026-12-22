@@ -23,7 +23,7 @@ import java.util.Locale;
 public class TransformerScreen extends BasePowerHmiScreen<TransformerMenu> {
 
     public static final int PANEL_W = 268;
-    public static final int PANEL_H = 196;
+    public static final int PANEL_H = 212;
     public static final int RIGHT_COL_OFFSET_X = 136;
     public static final int PANEL_PADDING = 8;
     private static final int BTN_H = 14;
@@ -120,16 +120,20 @@ public class TransformerScreen extends BasePowerHmiScreen<TransformerMenu> {
         return LBL_TITLE.getString();
     }
 
+    private TransformerClientData currentData() {
+        return TransformerClientData.get(menu != null ? menu.pos() : null);
+    }
+
     @Override
     protected String hmiBadge() {
-        TransformerClientData d = TransformerClientData.get();
+        TransformerClientData d = currentData();
         String p = d.primaryVoltage() != null ? d.primaryVoltage().shortLabel() : "--";
         return "PT" + d.tierLevel() + " | " + p;
     }
 
     @Override
     protected MachineState hmiMachineState() {
-        PowerVisualState vs = TransformerClientData.get().visualState();
+        PowerVisualState vs = currentData().visualState();
         return switch (vs) {
             case ONLINE -> MachineState.RUNNING;
             case OVERLOAD -> MachineState.TRIPPED;
@@ -140,7 +144,7 @@ public class TransformerScreen extends BasePowerHmiScreen<TransformerMenu> {
 
     @Override
     protected Boolean hmiLoto() {
-        return TransformerClientData.get().lotoLocked();
+        return currentData().lotoLocked();
     }
 
     @Override
@@ -155,7 +159,7 @@ public class TransformerScreen extends BasePowerHmiScreen<TransformerMenu> {
         if (widgetRects.isEmpty()) {
             rebuildRects();
         }
-        TransformerClientData d = TransformerClientData.get();
+        TransformerClientData d = currentData();
         String pLabel = d.primaryVoltage() != null ? d.primaryVoltage().shortLabel() : "--";
         String sLabel = d.secondaryVoltage() != null ? d.secondaryVoltage().shortLabel() : "--";
 
@@ -171,15 +175,15 @@ public class TransformerScreen extends BasePowerHmiScreen<TransformerMenu> {
         }
         if (d.lockoutReason() != null && d.lockoutReason() != LockoutReason.NONE) {
             lines.add(Component.translatable("hmi.syscore_power.transformer.lockout",
-                    d.lockoutReason().key().path()).getString());
+                    HmiLockoutFormatter.format(d.lockoutReason())).getString());
         }
         SysCoreHmiWidgets.drawTelemetryHudBox(gui, font, panelX + PANEL_PADDING, contentY,
                 LBL_TELEMETRY.getString(), lines.toArray(new String[0]));
 
-        // Fluid bar below telemetry box for oil/SF6 tiers.
+        // Fluid bar below telemetry box for oil/SF6 tiers (36px clear below 8-line box).
         if (d.fluidCapacityMb() > 0) {
             int barX = panelX + PANEL_PADDING;
-            int barY = contentY + 116;
+            int barY = contentY + 132;
             int barW = 120;
             int barH = 8;
             gui.fill(barX, barY, barX + barW, barY + barH, FRAME_BEVEL_DARK);
@@ -261,7 +265,7 @@ public class TransformerScreen extends BasePowerHmiScreen<TransformerMenu> {
         if (event.button() == 0) {
             int mx = (int) event.x();
             int my = (int) event.y();
-            BlockPos target = menu.pos() != null ? menu.pos() : TransformerClientData.get().pos();
+            BlockPos target = menu != null && menu.pos() != null ? menu.pos() : currentData().pos();
             for (int[] rect : widgetRects) {
                 if (mx >= rect[0] && mx < rect[0] + rect[2] && my >= rect[1] && my < rect[1] + rect[3]) {
                     switch (rect[4]) {
