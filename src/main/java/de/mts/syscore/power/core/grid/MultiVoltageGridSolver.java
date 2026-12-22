@@ -38,9 +38,15 @@ public final class MultiVoltageGridSolver {
             double totalSuppliedWatts,
             double totalDeliveredWatts,
             int activeTransformers,
-            int energizedSwitchboards
+            int energizedSwitchboards,
+            double energizedFirmDemandWatts
     ) {
-        public static final SolveSummary EMPTY = new SolveSummary(0.0, 0.0, 0, 0);
+        public static final SolveSummary EMPTY = new SolveSummary(0.0, 0.0, 0, 0, 0.0);
+
+        public SolveSummary(double totalSuppliedWatts, double totalDeliveredWatts,
+                            int activeTransformers, int energizedSwitchboards) {
+            this(totalSuppliedWatts, totalDeliveredWatts, activeTransformers, energizedSwitchboards, 0.0);
+        }
     }
 
     private record NodeKey(NodePos pos, VoltageTier voltage) {
@@ -194,6 +200,23 @@ public final class MultiVoltageGridSolver {
                 }
                 energizedVolts.put(step.to(), nextVolts);
                 bfs.add(step.to());
+            }
+        }
+
+        // Compute total reachable firm consumer demand for frequency dynamics & UFLS feedback.
+        double energizedFirmDemand = 0.0;
+        for (int k = 0; k < sinks.size(); k++) {
+            GridPowerSink sink = sinks.get(k);
+            if (!sink.isFirmLoad() || blockedPositions.contains(sink.node())) {
+                continue;
+            }
+            NodeKey sinkKey = new NodeKey(sink.node(), sink.voltageTier());
+            if (!energizedVolts.containsKey(sinkKey)) {
+                continue;
+            }
+            double demand = sink.demandedInputWatts();
+            if (Double.isFinite(demand) && demand > 0.0) {
+                energizedFirmDemand += demand;
             }
         }
 
@@ -416,7 +439,7 @@ public final class MultiVoltageGridSolver {
             sb.telemetrySink().accept(volts, amps, watts, n1);
         }
 
-        return new SolveSummary(totalSupplied, totalDelivered, activeTransformers, energizedSwitchboards);
+        return new SolveSummary(totalSupplied, totalDelivered, activeTransformers, energizedSwitchboards, energizedFirmDemand);
     }
 
     private List<CandidatePath> findCandidatePaths(

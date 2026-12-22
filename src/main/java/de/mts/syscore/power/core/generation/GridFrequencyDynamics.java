@@ -91,7 +91,34 @@ public final class GridFrequencyDynamics implements IGridFrequencyProvider {
             double totalAvailableSyncSupplyWatts,
             boolean hasActiveStorageOrFeInfeed
     ) {
-        double inertiaSum = 0.0;
+        stepFrequencyInternal(generators, 0.0, totalDemandWatts, totalAvailableSyncSupplyWatts,
+                hasActiveStorageOrFeInfeed, false);
+    }
+
+    /**
+     * Phase-5 overload: adds renewable rotating inertia (e.g. large wind turbines) and requires
+     * inverter/storage islands without rotating sync machines to cover firm demand to hold 50.00 Hz.
+     */
+    public void stepFrequency(
+            Collection<GeneratorState> generators,
+            double extraRenewableInertia,
+            double totalFirmDemandWatts,
+            double totalAvailableSupplyWatts,
+            boolean hasActiveInverterOrStorageSupply
+    ) {
+        stepFrequencyInternal(generators, extraRenewableInertia, totalFirmDemandWatts, totalAvailableSupplyWatts,
+                hasActiveInverterOrStorageSupply, true);
+    }
+
+    private void stepFrequencyInternal(
+            Collection<GeneratorState> generators,
+            double extraRenewableInertia,
+            double totalDemandWatts,
+            double totalAvailableSupplyWatts,
+            boolean hasActiveStorageOrFeInfeed,
+            boolean enforceInverterAdequacy
+    ) {
+        double inertiaSum = Math.max(0.0, Double.isFinite(extraRenewableInertia) ? extraRenewableInertia : 0.0);
         boolean hasCoupledActiveGenerator = false;
         boolean hasIsochronousMaster = false;
 
@@ -112,8 +139,12 @@ public final class GridFrequencyDynamics implements IGridFrequencyProvider {
 
         this.totalInertia = inertiaSum;
 
+        double demand = Double.isFinite(totalDemandWatts) ? Math.max(0.0, totalDemandWatts) : 0.0;
+        double supply = Double.isFinite(totalAvailableSupplyWatts) ? Math.max(0.0, totalAvailableSupplyWatts) : 0.0;
+
         if (!hasCoupledActiveGenerator) {
-            if (hasActiveStorageOrFeInfeed) {
+            boolean adequate = !enforceInverterAdequacy || supply + EPS >= demand;
+            if (hasActiveStorageOrFeInfeed && adequate) {
                 this.frequencyHz = GeneratorSpec.NOMINAL_HZ;
                 this.blackout = false;
             } else {
@@ -124,8 +155,6 @@ public final class GridFrequencyDynamics implements IGridFrequencyProvider {
         }
 
         double effInertia = Math.max(1.0, inertiaSum);
-        double demand = Double.isFinite(totalDemandWatts) ? Math.max(0.0, totalDemandWatts) : 0.0;
-        double supply = Double.isFinite(totalAvailableSyncSupplyWatts) ? Math.max(0.0, totalAvailableSyncSupplyWatts) : 0.0;
 
         // First energized tick (blackstart / recovery from blackout).
         if (blackout || frequencyHz <= EPS) {

@@ -189,4 +189,108 @@ public interface GridPowerSource {
             }
         };
     }
+
+    static GridPowerSource ofSolarPanel(String id, NodePos node,
+                                        de.mts.syscore.power.core.renewable.SolarPanelState state,
+                                        DoubleConsumer liveVoltsSink) {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(node, "node");
+        Objects.requireNonNull(state, "state");
+        DoubleConsumer voltsSink = liveVoltsSink != null ? liveVoltsSink : v -> {
+        };
+        return new GridPowerSource() {
+            @Override
+            public String id() {
+                return id;
+            }
+
+            @Override
+            public NodePos node() {
+                return node;
+            }
+
+            @Override
+            public VoltageTier voltageTier() {
+                return state.voltageTier();
+            }
+
+            @Override
+            public SourcePriority priority() {
+                return state.priority();
+            }
+
+            @Override
+            public double availableOutputWatts() {
+                return state.availableOutputWatts();
+            }
+
+            @Override
+            public double commitSupplyWatts(double requestedOutputWatts) {
+                return state.commitSupplyWatts(requestedOutputWatts);
+            }
+
+            @Override
+            public void onIdle() {
+                state.clearLiveWatts();
+            }
+
+            @Override
+            public void onEnergized(double volts) {
+                state.setLiveBusVolts(volts);
+                voltsSink.accept(volts);
+            }
+        };
+    }
+
+    static GridPowerSource ofWindTurbine(String id, NodePos node,
+                                         de.mts.syscore.power.core.renewable.WindTurbineState state,
+                                         DoubleConsumer liveVoltsSink) {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(node, "node");
+        Objects.requireNonNull(state, "state");
+        DoubleConsumer voltsSink = liveVoltsSink != null ? liveVoltsSink : v -> {
+        };
+        return new GridPowerSource() {
+            @Override
+            public String id() {
+                return id;
+            }
+
+            @Override
+            public NodePos node() {
+                return node;
+            }
+
+            @Override
+            public VoltageTier voltageTier() {
+                return state.voltageTier();
+            }
+
+            @Override
+            public SourcePriority priority() {
+                return state.priority();
+            }
+
+            @Override
+            public double availableOutputWatts() {
+                return state.availableOutputWatts();
+            }
+
+            @Override
+            public double commitSupplyWatts(double requestedOutputWatts) {
+                return state.commitSupplyWatts(requestedOutputWatts);
+            }
+
+            @Override
+            public void onIdle() {
+                state.clearLiveWatts();
+            }
+
+            @Override
+            public void onEnergized(double volts) {
+                state.setLiveBusVolts(volts);
+                voltsSink.accept(volts);
+            }
+        };
+    }
 }

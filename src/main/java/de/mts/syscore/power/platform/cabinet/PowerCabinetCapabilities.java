@@ -73,5 +73,26 @@ public final class PowerCabinetCapabilities {
         event.registerBlockEntity(SysCoreCapabilities.TOOL_INTERACTABLE, stBe, (be, side) -> be);
         event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, stBe,
                 (be, side) -> be.fluidHandler(side));
+
+        // Phase 5: Solar panels, small vertical wind turbine (BE exists on BASE only), large wind turbine controllers.
+        var solarBe = de.mts.syscore.power.registry.PowerBlockEntities.SOLAR_PANEL_BE.get();
+        event.registerBlockEntity(SysCoreCapabilities.POWER_ENDPOINT, solarBe, (be, side) -> be);
+        event.registerBlockEntity(SysCoreCapabilities.POWER_SOURCE, solarBe, (be, side) -> be.asPowerSource());
+        event.registerBlockEntity(SysCoreCapabilities.LOTO_LOCKABLE, solarBe, (be, side) -> be);
+        event.registerBlockEntity(SysCoreCapabilities.TELEMETRY_PROVIDER, solarBe, (be, side) -> be);
+        event.registerBlockEntity(SysCoreCapabilities.TOOL_INTERACTABLE, solarBe, (be, side) -> be);
+
+        var smallWindBe = de.mts.syscore.power.registry.PowerBlockEntities.SMALL_WIND_TURBINE_BE.get();
+        event.registerBlockEntity(SysCoreCapabilities.POWER_ENDPOINT, smallWindBe, (be, side) -> be);
+        event.registerBlockEntity(SysCoreCapabilities.POWER_SOURCE, smallWindBe,
+                (be, side) -> be != null ? be.asPowerSource() : null);
+        event.registerBlockEntity(SysCoreCapabilities.LOTO_LOCKABLE, smallWindBe, (be, side) -> be);
+        event.registerBlockEntity(SysCoreCapabilities.TELEMETRY_PROVIDER, smallWindBe, (be, side) -> be);
+        event.registerBlockEntity(SysCoreCapabilities.TOOL_INTERACTABLE, smallWindBe, (be, side) -> be);
+
+        var largeWindBe = de.mts.syscore.power.registry.PowerBlockEntities.LARGE_WIND_TURBINE_BE.get();
+        event.registerBlockEntity(SysCoreCapabilities.LOTO_LOCKABLE, largeWindBe, (be, side) -> be);
+        event.registerBlockEntity(SysCoreCapabilities.TELEMETRY_PROVIDER, largeWindBe, (be, side) -> be);
+        event.registerBlockEntity(SysCoreCapabilities.TOOL_INTERACTABLE, largeWindBe, (be, side) -> be);
     }
 }

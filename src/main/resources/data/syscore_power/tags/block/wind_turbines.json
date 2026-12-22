@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "syscore_power:small_wind_turbine",
+    "syscore_power:wind_turbine_tower",
+    "syscore_power:wind_turbine_nacelle",
+    "syscore_power:large_wind_turbine_controller_pt3",
+    "syscore_power:large_wind_turbine_controller_pt4",
+    "syscore_power:large_wind_turbine_controller_pt5"
+  ]
+}

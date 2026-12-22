@@ -133,7 +133,7 @@ public class GeneratorBlock extends Block implements EntityBlock {
         if (be.state().spec().requiresFuel() && !stack.isEmpty() && (!be.isEnergized() || be.isLotoLocked())) {
             if (stack.getItem() instanceof BucketItem bucket && isAcceptedFuelFluid(bucket.content)) {
                 if (be.state().spec().fuelCapacityMb() - be.state().fuelAmountMb() >= 1_000) {
-                    be.addFuelMb(1_000);
+                    be.addFuelMb(1_000, bucket.content);
                     if (!player.isCreative()) {
                         stack.shrink(1);
                         player.getInventory().placeItemBackInInventory(new ItemStack(Items.BUCKET));

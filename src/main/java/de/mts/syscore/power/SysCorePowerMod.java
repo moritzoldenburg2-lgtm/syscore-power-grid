@@ -34,6 +34,7 @@ public final class SysCorePowerMod {
         de.mts.syscore.power.platform.menu.FeConverterMenu.bootstrap();
         de.mts.syscore.power.platform.menu.GeneratorMenu.bootstrap();
         de.mts.syscore.power.platform.menu.EnergyStorageMenu.bootstrap();
+        de.mts.syscore.power.platform.menu.RenewableMenu.bootstrap();
 
         de.mts.syscore.power.platform.protection.PowerProtectionRuntime.bootstrap();
         de.mts.syscore.power.platform.multiblock.PowerMultiblockManager.bootstrap();
@@ -44,6 +45,7 @@ public final class SysCorePowerMod {
         modEventBus.addListener(PowerSwitchboardNetwork::register);
         modEventBus.addListener(de.mts.syscore.power.platform.network.PowerPhase3Network::register);
         modEventBus.addListener(de.mts.syscore.power.platform.network.PowerPhase4Network::register);
+        modEventBus.addListener(de.mts.syscore.power.platform.network.PowerPhase5Network::register);
         modEventBus.addListener(this::onRegisterMultiblockBlueprints);
         // Also subscribe on syscore-core's mod bus where SysCoreMod posts RegisterMultiblockBlueprintsEvent.
         net.neoforged.fml.ModList.get().getModContainerById("syscore").ifPresent(container -> {

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "syscore_power:small_wind_turbine",
+          "properties": {
+            "part": "base"
+          }
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "syscore_power:small_wind_turbine"
+        }
+      ]
+    }
+  ]
+}

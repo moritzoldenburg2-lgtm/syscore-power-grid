@@ -189,11 +189,34 @@ public final class PowerGridNetworkBridge {
             Collection<de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity> storages,
             @Nullable de.mts.syscore.power.core.generation.GridFrequencyDynamics frequencyDynamics
     ) {
+        tickDimension(level, bays, transformers, converters, bushings, generators, storages,
+                List.of(), List.of(), List.of(), frequencyDynamics);
+    }
+
+    /**
+     * Executes one solve + renewable + frequency-dynamics + active FE push pass for a loaded {@link ServerLevel}.
+     * Rebuilds the cached cable topology only when {@link GridTopologyService} version
+     * or the registered endpoint set changes.
+     */
+    public static void tickDimension(
+            @Nullable ServerLevel level,
+            Collection<SwitchboardBlockEntity> bays,
+            Collection<TransformerControllerBlockEntity> transformers,
+            Collection<FeConverterControllerBlockEntity> converters,
+            Collection<TransformerBushingBlockEntity> bushings,
+            Collection<de.mts.syscore.power.platform.generation.GeneratorBlockEntity> generators,
+            Collection<de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity> storages,
+            Collection<de.mts.syscore.power.platform.renewable.SolarPanelBlockEntity> solarPanels,
+            Collection<de.mts.syscore.power.platform.renewable.SmallWindTurbineBlockEntity> smallWindTurbines,
+            Collection<de.mts.syscore.power.platform.renewable.LargeWindTurbineControllerBlockEntity> largeWindTurbines,
+            @Nullable de.mts.syscore.power.core.generation.GridFrequencyDynamics frequencyDynamics
+    ) {
         if (level == null) {
             return;
         }
         if (bays.isEmpty() && transformers.isEmpty() && converters.isEmpty()
-                && bushings.isEmpty() && generators.isEmpty() && storages.isEmpty()) {
+                && bushings.isEmpty() && generators.isEmpty() && storages.isEmpty()
+                && solarPanels.isEmpty() && smallWindTurbines.isEmpty() && largeWindTurbines.isEmpty()) {
             return;
         }
 
@@ -207,11 +230,14 @@ public final class PowerGridNetworkBridge {
 
         String dimId = level.dimension().identifier().toString();
         long version = GridTopologyService.instance().version(dimId, MediumType.POWER);
-        int signature = computeEndpointSignature(bays, transformers, converters, bushings, generators, storages);
+        int signature = computeEndpointSignature(
+                bays, transformers, converters, bushings, generators, storages,
+                solarPanels, smallWindTurbines, largeWindTurbines);
 
         CachedTopology cached = CACHES.get(level.dimension());
         if (cached == null || cached.topologyVersion() != version || cached.endpointSignature() != signature) {
-            cached = rebuildTopology(level, version, signature, bays, bushings, generators, storages);
+            cached = rebuildTopology(level, version, signature, bays, bushings, generators, storages,
+                    solarPanels, smallWindTurbines);
             CACHES.put(level.dimension(), cached);
         }
 
@@ -391,6 +417,62 @@ public final class PowerGridNetworkBridge {
             }
         }
 
+        double renewableAvailableWatts = 0.0;
+        double windInertia = 0.0;
+        for (var sp : solarPanels) {
+            if (sp == null || sp.isRemoved()) {
+                continue;
+            }
+            sp.state().clearLiveWatts();
+            if (sp.state().availableOutputWatts() > 0.0) {
+                hasActiveStorageOrFeInfeed = true;
+                renewableAvailableWatts += sp.state().availableOutputWatts();
+            }
+            NodePos node = PowerMultiblockManager.toNodePos(sp.getBlockPos());
+            String id = "solar_" + sp.getBlockPos().asLong();
+            builder.addSource(GridPowerSource.ofSolarPanel(id, node, sp.state(), v -> {
+            }));
+        }
+        for (var sw : smallWindTurbines) {
+            if (sw == null || sw.isRemoved()) {
+                continue;
+            }
+            sw.state().clearLiveWatts();
+            if (sw.state().availableOutputWatts() > 0.0) {
+                hasActiveStorageOrFeInfeed = true;
+                renewableAvailableWatts += sw.state().availableOutputWatts();
+            }
+            windInertia += sw.state().effectiveInertiaContribution();
+            NodePos node = PowerMultiblockManager.toNodePos(sw.getBlockPos());
+            String id = "small_wind_" + sw.getBlockPos().asLong();
+            builder.addSource(GridPowerSource.ofWindTurbine(id, node, sw.state(), v -> {
+            }));
+        }
+        for (var lw : largeWindTurbines) {
+            if (lw == null || lw.isRemoved()) {
+                continue;
+            }
+            lw.state().clearLiveWatts();
+            BlockPos bPos = lw.boundGridBushingPos();
+            if (!lw.state().isFormed() || bPos == null) {
+                lw.state().setLiveBusVolts(0.0);
+                continue;
+            }
+            if (lw.state().availableOutputWatts() > 0.0) {
+                hasActiveStorageOrFeInfeed = true;
+                renewableAvailableWatts += lw.state().availableOutputWatts();
+            }
+            windInertia += lw.state().effectiveInertiaContribution();
+            TransformerBushingBlockEntity bBe = bushingByPos.get(bPos);
+            NodePos node = PowerMultiblockManager.toNodePos(bPos);
+            String id = "large_wind_" + lw.getBlockPos().asLong();
+            builder.addSource(GridPowerSource.ofWindTurbine(id, node, lw.state(), v -> {
+                if (bBe != null) {
+                    bBe.setLiveVolts(v);
+                }
+            }));
+        }
+
         // External Core POWER_SOURCE endpoints discovered during topology rebuild.
         for (BlockPos srcPos : cached.externalSources()) {
             if (!level.isLoaded(srcPos)) {
@@ -491,7 +573,7 @@ public final class PowerGridNetworkBridge {
             });
         }
 
-        SOLVER.solve(builder.build());
+        MultiVoltageGridSolver.SolveSummary solveSummary = SOLVER.solve(builder.build());
 
         // Detect dual ISOCHRONOUS masters per connected component and step frequency/inertia dynamics.
         if (frequencyDynamics != null) {
@@ -500,7 +582,17 @@ public final class PowerGridNetworkBridge {
                 frequencyDynamics.detectAndTripDualIsochronousMasters(comps, gensByNode);
             }
             frequencyDynamics.stepFrequency(
-                    genStates, totalDemandWatts, totalAvailableSyncSupplyWatts, hasActiveStorageOrFeInfeed);
+                    genStates,
+                    windInertia,
+                    solveSummary.energizedFirmDemandWatts(),
+                    totalAvailableSyncSupplyWatts + renewableAvailableWatts,
+                    hasActiveStorageOrFeInfeed);
+            double solvedHz = frequencyDynamics.getGridFrequencyHz();
+            for (var gen : generators) {
+                if (gen != null && !gen.isRemoved()) {
+                    gen.setLiveBusTelemetry(gen.liveBusVolts(), solvedHz);
+                }
+            }
         }
 
         // Actively push buffered FE out of every GRID_TO_FE converter port.
@@ -559,7 +651,10 @@ public final class PowerGridNetworkBridge {
             Collection<FeConverterControllerBlockEntity> converters,
             Collection<TransformerBushingBlockEntity> bushings,
             Collection<de.mts.syscore.power.platform.generation.GeneratorBlockEntity> generators,
-            Collection<de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity> storages
+            Collection<de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity> storages,
+            Collection<de.mts.syscore.power.platform.renewable.SolarPanelBlockEntity> solarPanels,
+            Collection<de.mts.syscore.power.platform.renewable.SmallWindTurbineBlockEntity> smallWindTurbines,
+            Collection<de.mts.syscore.power.platform.renewable.LargeWindTurbineControllerBlockEntity> largeWindTurbines
     ) {
         int hash = 17;
         for (SwitchboardBlockEntity b : bays) {
@@ -615,6 +710,27 @@ public final class PowerGridNetworkBridge {
                 }
             }
         }
+        for (var sp : solarPanels) {
+            if (sp != null && !sp.isRemoved()) {
+                hash = 31 * hash + Long.hashCode(sp.getBlockPos().asLong());
+                hash = 31 * hash + (sp.state().isFeedEnabled() ? 1 : 0);
+            }
+        }
+        for (var sw : smallWindTurbines) {
+            if (sw != null && !sw.isRemoved()) {
+                hash = 31 * hash + Long.hashCode(sw.getBlockPos().asLong());
+                hash = 31 * hash + (sw.state().isRunning() ? 1 : 0);
+            }
+        }
+        for (var lw : largeWindTurbines) {
+            if (lw != null && !lw.isRemoved()) {
+                hash = 31 * hash + Long.hashCode(lw.getBlockPos().asLong());
+                hash = 31 * hash + (lw.state().isFormed() ? 1 : 0);
+                if (lw.boundGridBushingPos() != null) {
+                    hash = 31 * hash + Long.hashCode(lw.boundGridBushingPos().asLong());
+                }
+            }
+        }
         return hash;
     }
 
@@ -625,7 +741,9 @@ public final class PowerGridNetworkBridge {
             Collection<SwitchboardBlockEntity> bays,
             Collection<TransformerBushingBlockEntity> bushings,
             Collection<de.mts.syscore.power.platform.generation.GeneratorBlockEntity> generators,
-            Collection<de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity> storages
+            Collection<de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity> storages,
+            Collection<de.mts.syscore.power.platform.renewable.SolarPanelBlockEntity> solarPanels,
+            Collection<de.mts.syscore.power.platform.renewable.SmallWindTurbineBlockEntity> smallWindTurbines
     ) {
         Map<BlockPos, IPowerEndpoint> seedEndpoints = new LinkedHashMap<>();
         for (SwitchboardBlockEntity bay : bays) {
@@ -655,6 +773,16 @@ public final class PowerGridNetworkBridge {
                 seedEndpoints.put(st.getBlockPos().immutable(), st);
             }
         }
+        for (var sp : solarPanels) {
+            if (sp != null && !sp.isRemoved() && level.isLoaded(sp.getBlockPos())) {
+                seedEndpoints.put(sp.getBlockPos().immutable(), sp);
+            }
+        }
+        for (var sw : smallWindTurbines) {
+            if (sw != null && !sw.isRemoved() && level.isLoaded(sw.getBlockPos())) {
+                seedEndpoints.put(sw.getBlockPos().immutable(), sw);
+            }
+        }
 
         List<GridCableSegment> segments = new ArrayList<>();
         Set<String> emittedKeys = new HashSet<>();
@@ -662,7 +790,7 @@ public final class PowerGridNetworkBridge {
         Set<BlockPos> externalSinks = new LinkedHashSet<>();
         Map<BlockPos, Map<Integer, TrayLane>> trayCache = new HashMap<>();
 
-        // 1. Direct neighbor connections between seed endpoints (e.g. switchboard rows, direct bushing ties).
+        // 1. Direct neighbor connections between seed endpoints (switchboard rows, solar clusters, direct ties).
         for (var entry : seedEndpoints.entrySet()) {
             BlockPos pos = entry.getKey();
             IPowerEndpoint ep = entry.getValue();
@@ -689,13 +817,19 @@ public final class PowerGridNetworkBridge {
                             continue;
                         }
                     }
+                    // Adjacent solar panels couple horizontally as a lossless cluster (no vertical stacking link).
+                    if (ep instanceof de.mts.syscore.power.platform.renewable.SolarPanelBlockEntity
+                            && nbSeed instanceof de.mts.syscore.power.platform.renewable.SolarPanelBlockEntity
+                            && dir.getAxis().isVertical()) {
+                        continue;
+                    }
                     long cap = Math.max(1L, Math.min(ep.maxRatedWatts(), nbSeed.maxRatedWatts()));
                     emitSegment(segments, emittedKeys, pos, nbPos, ep.voltageTier(), cap, 0.0, 0);
                     continue;
                 }
                 // Check external Core POWER_SOURCE / POWER_ENDPOINT directly adjacent.
                 BlockEntity nbBe = level.getBlockEntity(nbPos);
-                if (!(nbBe instanceof SwitchboardBlockEntity) && !(nbBe instanceof TransformerBushingBlockEntity)) {
+                if (!isInternalPowerBe(nbBe)) {
                     IPowerSource extSrc = queryExternalSource(level, nbPos);
                     if (extSrc != null && extSrc.voltageTier() == ep.voltageTier()) {
                         externalSources.add(nbPos.immutable());
@@ -827,7 +961,7 @@ public final class PowerGridNetworkBridge {
                         continue;
                     }
                     BlockEntity nbBe = level.getBlockEntity(nbPos);
-                    if (!(nbBe instanceof SwitchboardBlockEntity) && !(nbBe instanceof TransformerBushingBlockEntity)) {
+                    if (!isInternalPowerBe(nbBe)) {
                         IPowerSource extSrc = queryExternalSource(level, nbPos);
                         if (extSrc != null && extSrc.voltageTier() == spec.voltageTier()) {
                             BlockPos imm = nbPos.immutable();
@@ -898,7 +1032,7 @@ public final class PowerGridNetworkBridge {
                     continue;
                 }
                 BlockEntity nbBe = level.getBlockEntity(nbPos);
-                if (!(nbBe instanceof SwitchboardBlockEntity) && !(nbBe instanceof TransformerBushingBlockEntity)) {
+                if (!isInternalPowerBe(nbBe)) {
                     IPowerSource extSrc = queryExternalSource(level, nbPos);
                     if (extSrc != null && extSrc.voltageTier() == VoltageTier.AC_230V) {
                         BlockPos imm = nbPos.immutable();
@@ -988,6 +1122,20 @@ public final class PowerGridNetworkBridge {
 
     private static boolean isBlockId(BlockState state, Identifier id) {
         return id.equals(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
+    }
+
+    /** Excludes all add-on-internal power block entities from external Core capability discovery. */
+    private static boolean isInternalPowerBe(@Nullable BlockEntity be) {
+        return be instanceof SwitchboardBlockEntity
+                || be instanceof TransformerBushingBlockEntity
+                || be instanceof TransformerControllerBlockEntity
+                || be instanceof FeConverterControllerBlockEntity
+                || be instanceof de.mts.syscore.power.platform.converter.FeConverterPortBlockEntity
+                || be instanceof de.mts.syscore.power.platform.generation.GeneratorBlockEntity
+                || be instanceof de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity
+                || be instanceof de.mts.syscore.power.platform.renewable.SolarPanelBlockEntity
+                || be instanceof de.mts.syscore.power.platform.renewable.SmallWindTurbineBlockEntity
+                || be instanceof de.mts.syscore.power.platform.renewable.LargeWindTurbineControllerBlockEntity;
     }
 
     private static @Nullable IPowerSource queryExternalSource(ServerLevel level, BlockPos pos) {

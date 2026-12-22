@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "syscore_power:large_wind_turbine_controller_pt4"
+        }
+      ]
+    }
+  ]
+}

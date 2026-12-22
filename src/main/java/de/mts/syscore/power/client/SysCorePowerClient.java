@@ -49,6 +49,9 @@ public final class SysCorePowerClient {
         de.mts.syscore.power.platform.network.PowerPhase4Network.setStorageSyncHandler(
                 payload -> de.mts.syscore.power.client.screen.EnergyStorageClientData.set(
                         de.mts.syscore.power.client.screen.EnergyStorageClientData.fromPayload(payload)));
+        de.mts.syscore.power.platform.network.PowerPhase5Network.setRenewableSyncHandler(
+                payload -> de.mts.syscore.power.client.screen.RenewableClientData.set(
+                        de.mts.syscore.power.client.screen.RenewableClientData.fromPayload(payload)));
     }
 
     /** Applies an incoming switchboard sync snapshot to the client data bridge. */
@@ -95,6 +98,11 @@ public final class SysCorePowerClient {
                  net.minecraft.world.entity.player.Inventory playerInventory,
                  net.minecraft.network.chat.Component title) ->
                         new de.mts.syscore.power.client.screen.EnergyStorageScreen(menu, playerInventory, title));
+        event.register(de.mts.syscore.power.platform.menu.RenewableMenu.MENU_TYPE.get(),
+                (de.mts.syscore.power.platform.menu.RenewableMenu menu,
+                 net.minecraft.world.entity.player.Inventory playerInventory,
+                 net.minecraft.network.chat.Component title) ->
+                        new de.mts.syscore.power.client.screen.RenewableScreen(menu, playerInventory, title));
     }
 
     private void onRegisterFluidModels(RegisterFluidModelsEvent event) {

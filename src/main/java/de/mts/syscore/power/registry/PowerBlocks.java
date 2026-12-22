@@ -70,6 +70,13 @@ public final class PowerBlocks {
     public static final DeferredBlock<de.mts.syscore.power.platform.storage.EnergyStorageBlock> CABINET_BATTERY_PT2;
     public static final DeferredBlock<de.mts.syscore.power.platform.storage.EnergyStorageBlock> CABINET_BATTERY_PT3;
 
+    // ---- Phase 5: Solar park (T1..T4) & wind turbines ----
+    public static final Map<Integer, DeferredBlock<de.mts.syscore.power.platform.renewable.SolarPanelBlock>> SOLAR_PANELS = new LinkedHashMap<>();
+    public static final DeferredBlock<de.mts.syscore.power.platform.renewable.SmallWindTurbineBlock> SMALL_WIND_TURBINE;
+    public static final DeferredBlock<de.mts.syscore.power.platform.multiblock.MultiblockPartBlock> WIND_TURBINE_TOWER;
+    public static final DeferredBlock<de.mts.syscore.power.platform.multiblock.MultiblockPartBlock> WIND_TURBINE_NACELLE;
+    public static final Map<Integer, DeferredBlock<de.mts.syscore.power.platform.renewable.LargeWindTurbineControllerBlock>> LARGE_WIND_TURBINE_CONTROLLERS = new LinkedHashMap<>();
+
     static {
         for (int lvl = 1; lvl <= 8; lvl++) {
             final int level = lvl;
@@ -214,6 +221,33 @@ public final class PowerBlocks {
                 props -> new de.mts.syscore.power.platform.storage.EnergyStorageBlock(
                         de.mts.syscore.power.core.storage.StorageFamily.CABINET_BATTERY, PowerTiers.PT3, props),
                 PowerBlocks::solidMetalProps);
+
+        // Phase 5: Solar park (T1..T4) & wind power
+        for (int tier = 1; tier <= 4; tier++) {
+            final de.mts.syscore.power.core.renewable.SolarTierSpec spec =
+                    de.mts.syscore.power.core.renewable.SolarTierSpec.byTier(tier);
+            SOLAR_PANELS.put(tier, BLOCKS.registerBlock(
+                    "solar_panel_t" + tier,
+                    props -> new de.mts.syscore.power.platform.renewable.SolarPanelBlock(spec, props),
+                    PowerBlocks::switchboardProps));
+        }
+        SMALL_WIND_TURBINE = BLOCKS.registerBlock("small_wind_turbine",
+                de.mts.syscore.power.platform.renewable.SmallWindTurbineBlock::new,
+                PowerBlocks::switchboardProps);
+        WIND_TURBINE_TOWER = BLOCKS.registerBlock("wind_turbine_tower",
+                de.mts.syscore.power.platform.multiblock.MultiblockPartBlock::new,
+                PowerBlocks::solidMetalProps);
+        WIND_TURBINE_NACELLE = BLOCKS.registerBlock("wind_turbine_nacelle",
+                de.mts.syscore.power.platform.multiblock.MultiblockPartBlock::new,
+                PowerBlocks::solidMetalProps);
+        for (int lvl = 3; lvl <= 5; lvl++) {
+            final int level = lvl;
+            LARGE_WIND_TURBINE_CONTROLLERS.put(level, BLOCKS.registerBlock(
+                    "large_wind_turbine_controller_pt" + level,
+                    props -> new de.mts.syscore.power.platform.renewable.LargeWindTurbineControllerBlock(
+                            tierForLevel(level), props),
+                    PowerBlocks::solidMetalProps));
+        }
     }
 
     private static DeferredBlock<de.mts.syscore.power.platform.transformer.TransformerBushingBlock> registerBushing(

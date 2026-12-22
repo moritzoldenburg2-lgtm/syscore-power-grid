@@ -1,0 +1,89 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "syscore_power:block/solar_panel_t3_base"
+      }
+    },
+    {
+      "when": {
+        "north": "false"
+      },
+      "apply": {
+        "model": "syscore_power:block/solar_border_t3_north"
+      }
+    },
+    {
+      "when": {
+        "east": "false"
+      },
+      "apply": {
+        "model": "syscore_power:block/solar_border_t3_east"
+      }
+    },
+    {
+      "when": {
+        "south": "false"
+      },
+      "apply": {
+        "model": "syscore_power:block/solar_border_t3_south"
+      }
+    },
+    {
+      "when": {
+        "west": "false"
+      },
+      "apply": {
+        "model": "syscore_power:block/solar_border_t3_west"
+      }
+    },
+    {
+      "when": {
+        "power_visual_state": "off"
+      },
+      "apply": {
+        "model": "syscore_power:block/solar_led_off"
+      }
+    },
+    {
+      "when": {
+        "power_visual_state": "idle"
+      },
+      "apply": {
+        "model": "syscore_power:block/solar_led_idle"
+      }
+    },
+    {
+      "when": {
+        "power_visual_state": "online"
+      },
+      "apply": {
+        "model": "syscore_power:block/solar_led_online"
+      }
+    },
+    {
+      "when": {
+        "power_visual_state": "overload"
+      },
+      "apply": {
+        "model": "syscore_power:block/solar_led_overload"
+      }
+    },
+    {
+      "when": {
+        "power_visual_state": "lockout"
+      },
+      "apply": {
+        "model": "syscore_power:block/solar_led_lockout"
+      }
+    },
+    {
+      "when": {
+        "loto_locked": "true"
+      },
+      "apply": {
+        "model": "syscore_power:block/solar_loto_locked"
+      }
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "syscore_power:block/large_wind_turbine_controller_pt3_base",
+  "textures": {
+    "particle": "syscore_power:block/large_wind_turbine_controller_pt3_base"
+  }
+}

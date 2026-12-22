@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "syscore_power:block/wind_turbine_tower"
+    }
+  }
+}

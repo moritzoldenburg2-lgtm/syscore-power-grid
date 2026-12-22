@@ -119,6 +119,40 @@ public final class PowerBlockEntities {
                 blocks);
     });
 
+    public static final DeferredHolder<BlockEntityType<?>,
+            BlockEntityType<de.mts.syscore.power.platform.renewable.SolarPanelBlockEntity>>
+            SOLAR_PANEL_BE = BLOCK_ENTITIES.register("solar_panel", () -> {
+        java.util.Set<net.minecraft.world.level.block.Block> blocks = new java.util.LinkedHashSet<>();
+        for (var holder : PowerBlocks.SOLAR_PANELS.values()) {
+            blocks.add(holder.get());
+        }
+        return new BlockEntityType<>(
+                (pos, state) -> new de.mts.syscore.power.platform.renewable.SolarPanelBlockEntity(
+                        PowerBlockEntities.SOLAR_PANEL_BE.get(), pos, state),
+                blocks);
+    });
+
+    public static final DeferredHolder<BlockEntityType<?>,
+            BlockEntityType<de.mts.syscore.power.platform.renewable.SmallWindTurbineBlockEntity>>
+            SMALL_WIND_TURBINE_BE = BLOCK_ENTITIES.register("small_wind_turbine",
+            () -> new BlockEntityType<>(
+                    (pos, state) -> new de.mts.syscore.power.platform.renewable.SmallWindTurbineBlockEntity(
+                            PowerBlockEntities.SMALL_WIND_TURBINE_BE.get(), pos, state),
+                    Set.of(PowerBlocks.SMALL_WIND_TURBINE.get())));
+
+    public static final DeferredHolder<BlockEntityType<?>,
+            BlockEntityType<de.mts.syscore.power.platform.renewable.LargeWindTurbineControllerBlockEntity>>
+            LARGE_WIND_TURBINE_BE = BLOCK_ENTITIES.register("large_wind_turbine", () -> {
+        java.util.Set<net.minecraft.world.level.block.Block> blocks = new java.util.LinkedHashSet<>();
+        for (var holder : PowerBlocks.LARGE_WIND_TURBINE_CONTROLLERS.values()) {
+            blocks.add(holder.get());
+        }
+        return new BlockEntityType<>(
+                (pos, state) -> new de.mts.syscore.power.platform.renewable.LargeWindTurbineControllerBlockEntity(
+                        PowerBlockEntities.LARGE_WIND_TURBINE_BE.get(), pos, state),
+                blocks);
+    });
+
     private PowerBlockEntities() {
     }
 }

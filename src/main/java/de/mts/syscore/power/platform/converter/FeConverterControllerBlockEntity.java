@@ -448,12 +448,14 @@ public class FeConverterControllerBlockEntity extends BlockEntity
         double amps = volts > 0.0 ? state.lastWatts() / volts : 0.0;
         double loadPct = state.maxWattsLimit() <= 0L ? 0.0
                 : Math.min(100.0, state.lastWatts() / state.maxWattsLimit() * 100.0);
+        double fallbackHz = SwitchboardBlockEntity.currentGridFrequencyHz(50.0);
+        double hz = level != null ? PowerProtectionRuntime.gridFrequencyHz(level.dimension(), fallbackHz) : fallbackHz;
         return new TelemetrySnapshot(
                 volts,
                 amps,
                 state.lastWatts(),
                 state.maxWattsLimit(),
-                SwitchboardBlockEntity.currentGridFrequencyHz(50.0),
+                hz,
                 loadPct,
                 false,
                 reason == null ? LockoutReason.NONE : reason);

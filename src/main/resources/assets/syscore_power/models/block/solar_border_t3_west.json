@@ -1,0 +1,32 @@
+{
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "syscore_power:block/solar_border_t3_west",
+    "tex": "syscore_power:block/solar_border_t3_west"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        6.02,
+        0
+      ],
+      "to": [
+        16,
+        6.03,
+        16
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#tex"
+        }
+      }
+    }
+  ]
+}

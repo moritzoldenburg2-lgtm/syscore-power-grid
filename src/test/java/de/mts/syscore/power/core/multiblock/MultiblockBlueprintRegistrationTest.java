@@ -20,14 +20,14 @@ import static org.junit.jupiter.api.Assertions.*;
 class MultiblockBlueprintRegistrationTest {
 
     @Test
-    void allTwentyFiveBlueprintsHaveUniqueIdsValidDimensionsAndControllerAtOrigin() {
-        assertEquals(25, PowerMultiblockBlueprints.all().size());
+    void allTwentyEightBlueprintsHaveUniqueIdsValidDimensionsAndControllerAtOrigin() {
+        assertEquals(28, PowerMultiblockBlueprints.all().size());
 
         MultiblockBlueprintRegistry reg = new MultiblockBlueprintRegistry();
         PowerMultiblockBlueprints.registerAll(reg);
         // Second call must be idempotent
         PowerMultiblockBlueprints.registerAll(reg);
-        assertEquals(25, reg.all().size());
+        assertEquals(28, reg.all().size());
 
         Set<Key> seen = new HashSet<>();
         for (IMultiblockBlueprint bp : PowerMultiblockBlueprints.all()) {
@@ -110,6 +110,24 @@ class MultiblockBlueprintRegistrationTest {
                 world.put(e.getKey(), e.getValue().displayBlockId());
             }
             assertTrue(bp.validator().validate(bp.pattern(), origin, DirectionAxis.SOUTH,
+                    p -> world.getOrDefault(p, "minecraft:air")).valid(),
+                    "Pattern failed validation: " + bp.id());
+        }
+    }
+
+    @Test
+    void phase5LargeWindTurbinePatternsValidateCleanly() {
+        for (int lvl = 3; lvl <= 5; lvl++) {
+            IMultiblockBlueprint bp = PowerMultiblockBlueprints.largeWindTurbine(lvl);
+            assertEquals(3, bp.pattern().getWidthX());
+            assertEquals(5, bp.pattern().getHeightY());
+            assertEquals(3, bp.pattern().getDepthZ());
+            NodePos origin = new NodePos(-6, 80, 12);
+            Map<NodePos, String> world = new HashMap<>();
+            for (var e : bp.pattern().resolveWorldPositions(origin, DirectionAxis.WEST).entrySet()) {
+                world.put(e.getKey(), e.getValue().displayBlockId());
+            }
+            assertTrue(bp.validator().validate(bp.pattern(), origin, DirectionAxis.WEST,
                     p -> world.getOrDefault(p, "minecraft:air")).valid(),
                     "Pattern failed validation: " + bp.id());
         }

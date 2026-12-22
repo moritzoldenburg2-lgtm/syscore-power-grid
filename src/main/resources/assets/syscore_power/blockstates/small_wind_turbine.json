@@ -1,0 +1,388 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "part": "base",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_turbine_base",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_turbine_base",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_turbine_base",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_turbine_base",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "mast",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_turbine_mast",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "part": "mast",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_turbine_mast",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "mast",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_turbine_mast",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "mast",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_turbine_mast",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "rotor",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_turbine_rotor",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "part": "rotor",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_turbine_rotor",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "rotor",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_turbine_rotor",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "rotor",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_turbine_rotor",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "power_visual_state": "off",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_led_off",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "power_visual_state": "off",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_led_off",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "power_visual_state": "off",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_led_off",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "power_visual_state": "off",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_led_off",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "power_visual_state": "idle",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_led_idle",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "power_visual_state": "idle",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_led_idle",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "power_visual_state": "idle",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_led_idle",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "power_visual_state": "idle",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_led_idle",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "power_visual_state": "online",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_led_online",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "power_visual_state": "online",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_led_online",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "power_visual_state": "online",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_led_online",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "power_visual_state": "online",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_led_online",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "power_visual_state": "overload",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_led_overload",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "power_visual_state": "overload",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_led_overload",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "power_visual_state": "overload",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_led_overload",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "power_visual_state": "overload",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_led_overload",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "power_visual_state": "lockout",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_led_lockout",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "power_visual_state": "lockout",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_led_lockout",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "power_visual_state": "lockout",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_led_lockout",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "power_visual_state": "lockout",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_led_lockout",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "loto_locked": "true",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_loto_locked",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "loto_locked": "true",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_loto_locked",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "loto_locked": "true",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_loto_locked",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "part": "base",
+        "loto_locked": "true",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "syscore_power:block/small_wind_loto_locked",
+        "y": 270
+      }
+    }
+  ]
+}

@@ -104,6 +104,14 @@ public final class PowerProtectionRuntime {
                 new de.mts.syscore.power.core.storage.StorageProtectionMiddleware();
         final ConcurrentHashMap<Long, de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity> storages =
                 new ConcurrentHashMap<>();
+        final de.mts.syscore.power.core.renewable.WindProtectionMiddleware windProtection =
+                new de.mts.syscore.power.core.renewable.WindProtectionMiddleware();
+        final ConcurrentHashMap<Long, de.mts.syscore.power.platform.renewable.SolarPanelBlockEntity> solarPanels =
+                new ConcurrentHashMap<>();
+        final ConcurrentHashMap<Long, de.mts.syscore.power.platform.renewable.SmallWindTurbineBlockEntity> smallWindTurbines =
+                new ConcurrentHashMap<>();
+        final ConcurrentHashMap<Long, de.mts.syscore.power.platform.renewable.LargeWindTurbineControllerBlockEntity> largeWindTurbines =
+                new ConcurrentHashMap<>();
 
         DimensionRuntime() {
             this.solver = new GridProtectionSolver(new EventScheduler<>());
@@ -289,9 +297,78 @@ public final class PowerProtectionRuntime {
         runtime.storageProtection.unmonitor(nodePos, runtime.solver.scheduler());
     }
 
+    public static void registerSolarPanel(ResourceKey<Level> dim, long nodePos,
+                                          de.mts.syscore.power.platform.renewable.SolarPanelBlockEntity be) {
+        if (be == null || dim == null) {
+            return;
+        }
+        dimensionOf(dim).solarPanels.put(nodePos, be);
+    }
+
+    public static void unregisterSolarPanel(ResourceKey<Level> dim, long nodePos) {
+        if (dim == null) {
+            return;
+        }
+        DimensionRuntime runtime = DIMENSIONS.get(dim);
+        if (runtime != null) {
+            runtime.solarPanels.remove(nodePos);
+        }
+    }
+
+    public static void registerSmallWindTurbine(ResourceKey<Level> dim, long nodePos,
+                                                de.mts.syscore.power.platform.renewable.SmallWindTurbineBlockEntity be) {
+        if (be == null || dim == null) {
+            return;
+        }
+        DimensionRuntime runtime = dimensionOf(dim);
+        runtime.smallWindTurbines.put(nodePos, be);
+        runtime.windProtection.monitor(nodePos, be.state());
+    }
+
+    public static void unregisterSmallWindTurbine(ResourceKey<Level> dim, long nodePos) {
+        if (dim == null) {
+            return;
+        }
+        DimensionRuntime runtime = DIMENSIONS.get(dim);
+        if (runtime == null) {
+            return;
+        }
+        runtime.smallWindTurbines.remove(nodePos);
+        runtime.windProtection.unmonitor(nodePos, runtime.solver.scheduler());
+    }
+
+    public static void registerLargeWindTurbine(ResourceKey<Level> dim, long nodePos,
+                                                de.mts.syscore.power.platform.renewable.LargeWindTurbineControllerBlockEntity be) {
+        if (be == null || dim == null) {
+            return;
+        }
+        DimensionRuntime runtime = dimensionOf(dim);
+        runtime.largeWindTurbines.put(nodePos, be);
+        runtime.windProtection.monitor(nodePos, be.state());
+    }
+
+    public static void unregisterLargeWindTurbine(ResourceKey<Level> dim, long nodePos) {
+        if (dim == null) {
+            return;
+        }
+        DimensionRuntime runtime = DIMENSIONS.get(dim);
+        if (runtime == null) {
+            return;
+        }
+        runtime.largeWindTurbines.remove(nodePos);
+        runtime.windProtection.unmonitor(nodePos, runtime.solver.scheduler());
+    }
+
     /** Returns the per-dimension frequency dynamics model (creates lazily if absent). */
     public static de.mts.syscore.power.core.generation.GridFrequencyDynamics frequencyDynamicsOf(ResourceKey<Level> dim) {
         return dimensionOf(dim).frequencyDynamics;
+    }
+
+    private static boolean hasActiveDynamicGrid(DimensionRuntime dr) {
+        return !dr.generators.isEmpty()
+                || !dr.solarPanels.isEmpty()
+                || !dr.smallWindTurbines.isEmpty()
+                || !dr.largeWindTurbines.isEmpty();
     }
 
     /** Returns the live solved frequency for a dimension, or {@code fallbackHz} if no active dynamics exist yet. */
@@ -304,7 +381,7 @@ public final class PowerProtectionRuntime {
             return rt.frequencyProvider.getGridFrequencyHz();
         }
         DimensionRuntime dr = DIMENSIONS.get(dim);
-        if (dr == null || (dr.generators.isEmpty() && dr.frequencyDynamics.isBlackout())) {
+        if (dr == null || (!hasActiveDynamicGrid(dr) && dr.frequencyDynamics.isBlackout())) {
             return fallbackHz;
         }
         return dr.frequencyDynamics.getGridFrequencyHz();
@@ -325,7 +402,7 @@ public final class PowerProtectionRuntime {
             DimensionRuntime dr = entry.getValue();
             double dimHz = frequencyProvider != null
                     ? frequencyProvider.getGridFrequencyHz()
-                    : (!dr.generators.isEmpty() ? dr.frequencyDynamics.getGridFrequencyHz() : fallbackHz);
+                    : (hasActiveDynamicGrid(dr) ? dr.frequencyDynamics.getGridFrequencyHz() : fallbackHz);
             tickDimension(level, dr, nowTick, dimHz);
         }
         if (server != null && nowTick % 10L == 0L) {
@@ -351,6 +428,15 @@ public final class PowerProtectionRuntime {
             } else if (player.containerMenu instanceof de.mts.syscore.power.platform.menu.EnergyStorageMenu m && m.pos() != null
                     && player.level().getBlockEntity(m.pos()) instanceof de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity be) {
                 PacketDistributor.sendToPlayer(player, be.buildSyncPayload());
+            } else if (player.containerMenu instanceof de.mts.syscore.power.platform.menu.RenewableMenu m && m.pos() != null) {
+                var be = player.level().getBlockEntity(m.pos());
+                if (be instanceof de.mts.syscore.power.platform.renewable.SolarPanelBlockEntity sp) {
+                    PacketDistributor.sendToPlayer(player, sp.buildSyncPayload());
+                } else if (be instanceof de.mts.syscore.power.platform.renewable.SmallWindTurbineBlockEntity sw) {
+                    PacketDistributor.sendToPlayer(player, sw.buildSyncPayload());
+                } else if (be instanceof de.mts.syscore.power.platform.renewable.LargeWindTurbineControllerBlockEntity lw) {
+                    PacketDistributor.sendToPlayer(player, lw.buildSyncPayload());
+                }
             }
         }
     }
@@ -413,6 +499,31 @@ public final class PowerProtectionRuntime {
                 beforeStSoc.put(entry.getKey(), st.state().socLevel());
             }
         }
+        HashMap<Long, PowerVisualState> beforeSolarVisual = new HashMap<>();
+        for (var entry : runtime.solarPanels.entrySet()) {
+            var sp = entry.getValue();
+            if (sp != null) {
+                beforeSolarVisual.put(entry.getKey(), sp.state().visualState());
+            }
+        }
+        HashMap<Long, LockoutReason> beforeSmallWindLockout = new HashMap<>();
+        HashMap<Long, PowerVisualState> beforeSmallWindVisual = new HashMap<>();
+        for (var entry : runtime.smallWindTurbines.entrySet()) {
+            var sw = entry.getValue();
+            if (sw != null) {
+                beforeSmallWindLockout.put(entry.getKey(), sw.state().lockoutReason());
+                beforeSmallWindVisual.put(entry.getKey(), sw.state().visualState());
+            }
+        }
+        HashMap<Long, LockoutReason> beforeLargeWindLockout = new HashMap<>();
+        HashMap<Long, PowerVisualState> beforeLargeWindVisual = new HashMap<>();
+        for (var entry : runtime.largeWindTurbines.entrySet()) {
+            var lw = entry.getValue();
+            if (lw != null) {
+                beforeLargeWindLockout.put(entry.getKey(), lw.state().lockoutReason());
+                beforeLargeWindVisual.put(entry.getKey(), lw.state().visualState());
+            }
+        }
 
         // Phase 4: Step mechanical rotor / fuel / diesel auto-sync before power-flow solve.
         if (!runtime.generators.isEmpty()) {
@@ -427,6 +538,25 @@ public final class PowerProtectionRuntime {
             }
         }
 
+        // Phase 5: Refresh solar & wind world environment every 20 ticks (or immediately on server start/load tick 0).
+        if (level != null && (nowTick % 20L == 0L)) {
+            for (var sp : runtime.solarPanels.values()) {
+                if (sp != null && !sp.isRemoved()) {
+                    sp.refreshEnvironmentFromWorld();
+                }
+            }
+            for (var sw : runtime.smallWindTurbines.values()) {
+                if (sw != null && !sw.isRemoved()) {
+                    sw.refreshWindFromWorld(nowTick);
+                }
+            }
+            for (var lw : runtime.largeWindTurbines.values()) {
+                if (lw != null && !lw.isRemoved()) {
+                    lw.refreshWindFromWorld(nowTick);
+                }
+            }
+        }
+
         // WP1: Topology-cached multi-voltage power flow & active FE push before protection evaluation.
         if (level != null) {
             PowerGridNetworkBridge.tickDimension(
@@ -437,12 +567,15 @@ public final class PowerProtectionRuntime {
                     runtime.bushings.values(),
                     runtime.generators.values(),
                     runtime.storages.values(),
+                    runtime.solarPanels.values(),
+                    runtime.smallWindTurbines.values(),
+                    runtime.largeWindTurbines.values(),
                     runtime.frequencyDynamics);
         }
 
         double effectiveHz = frequencyProvider != null
                 ? frequencyProvider.getGridFrequencyHz()
-                : (!runtime.generators.isEmpty() ? runtime.frequencyDynamics.getGridFrequencyHz() : hz);
+                : (hasActiveDynamicGrid(runtime) ? runtime.frequencyDynamics.getGridFrequencyHz() : hz);
 
         List<GridProtectionSolver.LoadSample> samples = collectSamples(runtime);
         runtime.solver.tick(nowTick, effectiveHz, samples);
@@ -561,6 +694,49 @@ public final class PowerProtectionRuntime {
                 }
             }
         }
+
+        // Phase 5: Wind turbine obstruction / overspeed protection & solar visual diff-sync.
+        if (!runtime.smallWindTurbines.isEmpty() || !runtime.largeWindTurbines.isEmpty()) {
+            List<Long> swKeys = new ArrayList<>(runtime.smallWindTurbines.keySet());
+            swKeys.sort(Long::compareTo);
+            for (Long key : swKeys) {
+                runtime.windProtection.evaluate(key, nowTick, runtime.solver.scheduler());
+            }
+            List<Long> lwKeys = new ArrayList<>(runtime.largeWindTurbines.keySet());
+            lwKeys.sort(Long::compareTo);
+            for (Long key : lwKeys) {
+                runtime.windProtection.evaluate(key, nowTick, runtime.solver.scheduler());
+            }
+            runtime.windProtection.applyDueTrips(nowTick, runtime.solver.scheduler());
+            for (Long key : swKeys) {
+                var sw = runtime.smallWindTurbines.get(key);
+                if (sw == null) {
+                    continue;
+                }
+                if (sw.state().lockoutReason() != beforeSmallWindLockout.get(key)) {
+                    sw.markDirtyAndSync();
+                } else if (sw.state().visualState() != beforeSmallWindVisual.get(key)) {
+                    sw.syncVisualAndClients();
+                }
+            }
+            for (Long key : lwKeys) {
+                var lw = runtime.largeWindTurbines.get(key);
+                if (lw == null) {
+                    continue;
+                }
+                if (lw.state().lockoutReason() != beforeLargeWindLockout.get(key)) {
+                    lw.markDirtyAndSync();
+                } else if (lw.state().visualState() != beforeLargeWindVisual.get(key)) {
+                    lw.syncVisualAndClients();
+                }
+            }
+        }
+        for (var entry : runtime.solarPanels.entrySet()) {
+            var sp = entry.getValue();
+            if (sp != null && sp.state().visualState() != beforeSolarVisual.get(entry.getKey())) {
+                sp.syncVisualAndClients();
+            }
+        }
     }
 
     /** Deterministic load samples of one dimension, sorted by node position. */
@@ -620,6 +796,16 @@ public final class PowerProtectionRuntime {
             for (var entry : dim.storages.entrySet()) {
                 if (entry.getValue() != null) {
                     dim.storageProtection.monitor(entry.getKey(), entry.getValue().state());
+                }
+            }
+            for (var entry : dim.smallWindTurbines.entrySet()) {
+                if (entry.getValue() != null) {
+                    dim.windProtection.monitor(entry.getKey(), entry.getValue().state());
+                }
+            }
+            for (var entry : dim.largeWindTurbines.entrySet()) {
+                if (entry.getValue() != null) {
+                    dim.windProtection.monitor(entry.getKey(), entry.getValue().state());
                 }
             }
         }

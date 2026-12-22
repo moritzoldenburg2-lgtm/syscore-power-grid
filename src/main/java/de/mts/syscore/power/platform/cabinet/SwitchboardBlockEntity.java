@@ -197,6 +197,11 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
         return ok;
     }
 
+    private double effectiveGridFrequencyHz() {
+        double fallback = currentGridFrequencyHz(50.0);
+        return level != null ? PowerProtectionRuntime.gridFrequencyHz(level.dimension(), fallback) : fallback;
+    }
+
     // ---- ITelemetryProvider ----
 
     @Override
@@ -207,7 +212,7 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
                 liveAmps,
                 liveWatts,
                 bay.wattTripLimit(),
-                currentGridFrequencyHz(),
+                effectiveGridFrequencyHz(),
                 bay.wattTripLimit() <= 0 ? 0.0 : Math.min(100.0, liveWatts / bay.wattTripLimit() * 100.0),
                 n1Redundant,
                 reason == null ? LockoutReason.NONE : reason);
@@ -252,7 +257,7 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
                         liveAmps,
                         liveWatts,
                         bay.wattTripLimit(),
-                        currentGridFrequencyHz(),
+                        effectiveGridFrequencyHz(),
                         n1Badge,
                         statusBadge);
                 net.minecraft.network.chat.Component msg = net.minecraft.network.chat.Component.literal(line);
@@ -573,7 +578,7 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
                 liveAmps,
                 liveWatts,
                 bay.tier().nominalWatts(),
-                currentGridFrequencyHz(),
+                effectiveGridFrequencyHz(),
                 bay.wattTripLimit() <= 0 ? 0.0
                         : Math.min(100.0, liveWatts / bay.wattTripLimit() * 100.0),
                 n1Redundant,

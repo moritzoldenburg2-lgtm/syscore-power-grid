@@ -64,6 +64,10 @@ public final class PowerMultiblockBlueprints {
     public static final String BESS_RACK_BLOCK = NS + ":bess_rack_block";
     public static final String SMES_CRYO_CASING = NS + ":smes_cryo_casing";
 
+    // Phase 5: Large wind turbine structure block IDs
+    public static final String WIND_TURBINE_TOWER = NS + ":wind_turbine_tower";
+    public static final String WIND_TURBINE_NACELLE = NS + ":wind_turbine_nacelle";
+
     public static final List<String> ALL_BUSHINGS = List.of(
             BUSHING_230V, BUSHING_600V, BUSHING_1KV, BUSHING_20KV, BUSHING_110KV, BUSHING_380KV);
 
@@ -81,6 +85,7 @@ public final class PowerMultiblockBlueprints {
     private static final Map<Integer, IMultiblockBlueprint> SYNC_TURBINES;
     private static final Map<Integer, IMultiblockBlueprint> BESS_UNITS;
     private static final Map<Integer, IMultiblockBlueprint> SMES_UNITS;
+    private static final Map<Integer, IMultiblockBlueprint> LARGE_WIND_TURBINES;
     private static final List<IMultiblockBlueprint> ALL;
 
     static {
@@ -89,7 +94,8 @@ public final class PowerMultiblockBlueprints {
         Map<Integer, IMultiblockBlueprint> tb = new LinkedHashMap<>();
         Map<Integer, IMultiblockBlueprint> bs = new LinkedHashMap<>();
         Map<Integer, IMultiblockBlueprint> sm = new LinkedHashMap<>();
-        List<IMultiblockBlueprint> all = new ArrayList<>(25);
+        Map<Integer, IMultiblockBlueprint> wt = new LinkedHashMap<>();
+        List<IMultiblockBlueprint> all = new ArrayList<>(28);
 
         for (int lvl = 1; lvl <= 8; lvl++) {
             IPowerTier tier = PowerTiers.byLevel(lvl).orElseThrow();
@@ -118,12 +124,19 @@ public final class PowerMultiblockBlueprints {
             sm.put(lvl, smBp);
             all.add(smBp);
         }
+        for (int lvl = 3; lvl <= 5; lvl++) {
+            IPowerTier tier = PowerTiers.byLevel(lvl).orElseThrow();
+            IMultiblockBlueprint wtBp = buildLargeWindTurbineBlueprint(tier);
+            wt.put(lvl, wtBp);
+            all.add(wtBp);
+        }
 
         TRANSFORMERS = Collections.unmodifiableMap(tr);
         CONVERTERS = Collections.unmodifiableMap(cv);
         SYNC_TURBINES = Collections.unmodifiableMap(tb);
         BESS_UNITS = Collections.unmodifiableMap(bs);
         SMES_UNITS = Collections.unmodifiableMap(sm);
+        LARGE_WIND_TURBINES = Collections.unmodifiableMap(wt);
         ALL = Collections.unmodifiableList(all);
     }
 
@@ -148,6 +161,10 @@ public final class PowerMultiblockBlueprints {
 
     public static String smesControllerId(int tierLevel) {
         return NS + ":smes_controller_pt" + tierLevel;
+    }
+
+    public static String largeWindTurbineControllerId(int tierLevel) {
+        return NS + ":large_wind_turbine_controller_pt" + tierLevel;
     }
 
     public static String bushingIdFor(VoltageTier voltage) {
@@ -201,6 +218,14 @@ public final class PowerMultiblockBlueprints {
         return new NodePos(0, 2, 0);
     }
 
+    public static NodePos windTurbineGridBushingOffset() {
+        return new NodePos(0, 0, 2);
+    }
+
+    public static NodePos windTurbineRotorHubOffset() {
+        return new NodePos(0, 4, 0);
+    }
+
     public static IMultiblockBlueprint transformer(int tierLevel) {
         IMultiblockBlueprint bp = TRANSFORMERS.get(tierLevel);
         if (bp == null) {
@@ -241,11 +266,19 @@ public final class PowerMultiblockBlueprints {
         return bp;
     }
 
+    public static IMultiblockBlueprint largeWindTurbine(int tierLevel) {
+        IMultiblockBlueprint bp = LARGE_WIND_TURBINES.get(tierLevel);
+        if (bp == null) {
+            throw new IllegalArgumentException("Unknown large wind turbine tier: PT" + tierLevel);
+        }
+        return bp;
+    }
+
     public static List<IMultiblockBlueprint> all() {
         return ALL;
     }
 
-    /** Idempotently registers all 25 blueprints into the given registry. */
+    /** Idempotently registers all 28 blueprints into the given registry. */
     public static void registerAll(MultiblockBlueprintRegistry registry) {
         for (IMultiblockBlueprint bp : ALL) {
             if (registry.get(bp.id()).isEmpty()) {
@@ -538,6 +571,38 @@ public final class PowerMultiblockBlueprints {
         reqs.add(req(0, 2, 2, SMES_CRYO_CASING, false, false));
 
         MultiblockPattern pattern = new MultiblockPattern(id.toString(), 3, 3, 3, reqs);
+        return new SimpleBlueprint(id, pattern, MultiblockValidator.PATTERN_ONLY, DefaultArBuildProvider.INSTANCE);
+    }
+
+    private static IMultiblockBlueprint buildLargeWindTurbineBlueprint(IPowerTier tier) {
+        int lvl = tier.tierLevel();
+        String controllerId = largeWindTurbineControllerId(lvl);
+        Key id = new Key(NS, "large_wind_turbine_pt" + lvl);
+        Set<String> allowedBushings = acceptedBushingsUpTo(tier.defaultVoltage().nominalVolts());
+        String displayBushing = bushingIdFor(tier.defaultVoltage());
+
+        List<PatternRequirement> reqs = new ArrayList<>();
+        // 3x5x3: y=0 3x3 base (controller at (0,0,0), bushing at (0,0,2)),
+        //        y=1..3 mast at (0,y,1),
+        //        y=4 nacelle at (0,4,1) and rotor hub at (0,4,0).
+        for (int z = 0; z <= 2; z++) {
+            for (int x = -1; x <= 1; x++) {
+                if (x == 0 && z == 0) {
+                    reqs.add(req(0, 0, 0, controllerId, true, false));
+                } else if (x == 0 && z == 2) {
+                    reqs.add(bushingReq(0, 0, 2, allowedBushings, displayBushing));
+                } else {
+                    reqs.add(req(x, 0, z, WIND_TURBINE_TOWER, false, false));
+                }
+            }
+        }
+        for (int y = 1; y <= 3; y++) {
+            reqs.add(req(0, y, 1, WIND_TURBINE_TOWER, false, false));
+        }
+        reqs.add(req(0, 4, 1, WIND_TURBINE_NACELLE, false, false));
+        reqs.add(req(0, 4, 0, WIND_TURBINE_NACELLE, false, false));
+
+        MultiblockPattern pattern = new MultiblockPattern(id.toString(), 3, 5, 3, reqs);
         return new SimpleBlueprint(id, pattern, MultiblockValidator.PATTERN_ONLY, DefaultArBuildProvider.INSTANCE);
     }
 

@@ -22,6 +22,14 @@ public interface GridPowerSink {
     VoltageTier voltageTier();
 
     /**
+     * True for real/firm consumer loads counted toward grid frequency & UFLS demand.
+     * Opportunistic energy storage charging returns {@code false}.
+     */
+    default boolean isFirmLoad() {
+        return true;
+    }
+
+    /**
      * Highest {@code SourcePriority.rank()} allowed to feed this sink.
      * Charging storages restrict this strictly below storage/UPS discharge ranks
      * so storages never discharge into each other.
@@ -118,6 +126,11 @@ public interface GridPowerSink {
             @Override
             public VoltageTier voltageTier() {
                 return state.gridVoltage();
+            }
+
+            @Override
+            public boolean isFirmLoad() {
+                return false;
             }
 
             @Override

@@ -1,0 +1,32 @@
+{
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "syscore_power:block/solar_led_overload",
+    "tex": "syscore_power:block/solar_led_overload"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        6.04,
+        0
+      ],
+      "to": [
+        16,
+        6.05,
+        16
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#tex"
+        }
+      }
+    }
+  ]
+}

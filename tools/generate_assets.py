@@ -1707,6 +1707,7 @@ def main():
 
     generate_phase3(lang_en, lang_de)
     generate_phase4(lang_en, lang_de)
+    generate_phase5(lang_en, lang_de)
 
     write_json(os.path.join(ASSETS, "lang", "en_us.json"), dict(sorted(lang_en.items())))
     write_json(os.path.join(ASSETS, "lang", "de_de.json"), dict(sorted(lang_de.items())))
@@ -2665,5 +2666,401 @@ def generate_phase4(lang_en, lang_de):
     write_json(pickaxe_path, pickaxe_data)
 
 
+# ──────────────────────────────────────────────────────────────────────
+# Phase 5: Solar Park (T1..T4) & Wind Turbines (1x3x1 + 3x5x3 PT3..PT5)
+# ──────────────────────────────────────────────────────────────────────
+
+def _draw_solar_top_tex(name, cell_hex, grid_hex, frame_hex, hv_warn):
+    """Opaque 16x16 top face texture for a solar panel module (zero #000000)."""
+    img = Image.new("RGBA", (16, 16), rgba(cell_hex))
+    px = img.load()
+    cr = ramp(cell_hex)
+    gr = ramp(grid_hex)
+    fr = ramp(frame_hex)
+    # Subtle wafer cell shading + conductor grid lines (no outer border baked in; borders are multipart overlays).
+    for y in range(16):
+        for x in range(16):
+            if (x % 4 == 0) or (y % 4 == 0):
+                px[x, y] = gr[2 if (x + y) % 2 == 0 else 1]
+            elif (x + y) % 5 == 0:
+                px[x, y] = cr[3]
+            else:
+                px[x, y] = cr[2]
+    # Diagonal specular glints (top-left light source)
+    for (gx, gy) in ((2, 2), (3, 1), (6, 2), (2, 6)):
+        px[gx, gy] = cr[4]
+    if hv_warn:
+        # T4: subtle signal-blue busbar strips + HV warning corner pips
+        for x in range(16):
+            px[x, 0] = rgba(0x3B8DF8)
+            px[x, 15] = rgba(0x3B8DF8)
+        for (wx, wy) in ((1, 14), (2, 14), (13, 14), (14, 14)):
+            px[wx, wy] = rgba(0xE0A82E if wx % 2 == 1 else 0x191F28)
+    _save_opaque_block_png(name, img)
+
+
+def _draw_solar_side_tex(name, frame_hex, accent_hex, hv_warn):
+    """Opaque 16x16 side housing texture for the 6 px solar panel block."""
+    img = Image.new("RGBA", (16, 16), rgba(frame_hex))
+    px = img.load()
+    fr = ramp(frame_hex)
+    ar = ramp(accent_hex)
+    for y in range(16):
+        for x in range(16):
+            if y < 10:
+                px[x, y] = rgba(0x333D4D)
+            elif y == 10:
+                px[x, y] = fr[3]
+            elif y in (11, 12):
+                px[x, y] = ar[2] if not hv_warn else rgba(0xE0A82E if (x // 2) % 2 == 0 else 0x191F28)
+            elif y == 15:
+                px[x, y] = fr[0]
+            else:
+                px[x, y] = fr[2]
+    _save_opaque_block_png(name, img)
+
+
+def _draw_solar_border_overlay(name, edge, frame_hex, accent_hex):
+    """Transparent 16x16 top-face border strip for one disconnected side."""
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    px = img.load()
+    fr = rgba(frame_hex)
+    ac = rgba(accent_hex)
+    if edge == "north":
+        for x in range(16):
+            px[x, 0] = fr
+            px[x, 1] = ac if x % 4 == 0 else fr
+    elif edge == "south":
+        for x in range(16):
+            px[x, 15] = fr
+            px[x, 14] = ac if x % 4 == 0 else fr
+    elif edge == "west":
+        for y in range(16):
+            px[0, y] = fr
+            px[1, y] = ac if y % 4 == 0 else fr
+    elif edge == "east":
+        for y in range(16):
+            px[15, y] = fr
+            px[14, y] = ac if y % 4 == 0 else fr
+    _save_block_image(name, img)
+
+
+def _write_solar_up_overlay(model_name, tex_name, y0, y1):
+    write_json(os.path.join(ASSETS, "models", "block", model_name + ".json"), {
+        "render_type": "minecraft:cutout",
+        "textures": {"particle": f"{NS}:block/{tex_name}", "tex": f"{NS}:block/{tex_name}"},
+        "elements": [{
+            "from": [0, y0, 0], "to": [16, y1, 16],
+            "faces": {"up": {"uv": [0, 0, 16, 16], "texture": "#tex"}},
+        }],
+    })
+
+
+def _write_solar_panel(tier, cell_hex, grid_hex, frame_hex, hv_warn):
+    bid = f"solar_panel_t{tier}"
+    top_tex = f"{bid}_top"
+    side_tex = f"{bid}_side"
+    _draw_solar_top_tex(top_tex, cell_hex, grid_hex, frame_hex, hv_warn)
+    _draw_solar_side_tex(side_tex, frame_hex, grid_hex, hv_warn)
+
+    write_json(os.path.join(ASSETS, "models", "block", bid + "_base.json"), {
+        "textures": {
+            "particle": f"{NS}:block/{top_tex}",
+            "top": f"{NS}:block/{top_tex}",
+            "side": f"{NS}:block/{side_tex}",
+        },
+        "elements": [{
+            "from": [0, 0, 0], "to": [16, 6, 16],
+            "faces": {
+                "up": {"uv": [0, 0, 16, 16], "texture": "#top"},
+                "down": {"uv": [0, 0, 16, 16], "texture": "#side"},
+                "north": {"uv": [0, 10, 16, 16], "texture": "#side"},
+                "south": {"uv": [0, 10, 16, 16], "texture": "#side"},
+                "east": {"uv": [0, 10, 16, 16], "texture": "#side"},
+                "west": {"uv": [0, 10, 16, 16], "texture": "#side"},
+            },
+        }],
+    })
+
+    parts = [{"apply": {"model": f"{NS}:block/{bid}_base"}}]
+    for edge in ("north", "east", "south", "west"):
+        tex_name = f"solar_border_t{tier}_{edge}"
+        _draw_solar_border_overlay(tex_name, edge, frame_hex, 0x3B8DF8 if hv_warn else grid_hex)
+        _write_solar_up_overlay(tex_name, tex_name, 6.02, 6.03)
+        parts.append({"when": {edge: "false"}, "apply": {"model": f"{NS}:block/{tex_name}"}})
+    for led in ("off", "idle", "online", "overload", "lockout"):
+        parts.append({"when": {"power_visual_state": led},
+                      "apply": {"model": f"{NS}:block/solar_led_{led}"}})
+    parts.append({"when": {"loto_locked": "true"}, "apply": {"model": f"{NS}:block/solar_loto_locked"}})
+    write_json(os.path.join(ASSETS, "blockstates", bid + ".json"), {"multipart": parts})
+
+    write_json(os.path.join(ASSETS, "items", bid + ".json"),
+               {"model": {"type": "minecraft:model", "model": f"{NS}:item/{bid}"}})
+    write_json(os.path.join(ASSETS, "models", "item", bid + ".json"),
+               {"parent": f"{NS}:block/{bid}_base", "textures": {"particle": f"{NS}:block/{top_tex}"}})
+    loot_self(bid)
+
+
+def _draw_wind_textures():
+    # Small turbine base (opaque)
+    img = Image.new("RGBA", (16, 16), rgba(0x333D4D))
+    px = img.load()
+    for i in range(16):
+        px[i, 0] = rgba(0x536073)
+        px[i, 15] = rgba(0x191F28)
+        px[0, i] = rgba(0x536073)
+        px[15, i] = rgba(0x27303E)
+    for x in range(3, 13):
+        px[x, 3] = rgba(0xC87A42)
+        px[x, 4] = rgba(0xE0A82E)
+    for x in range(4, 12):
+        for y in range(6, 12):
+            px[x, y] = rgba(0x414D61)
+    _save_opaque_block_png("small_wind_base", img)
+
+    # Steel mast (opaque)
+    img = Image.new("RGBA", (16, 16), rgba(0x65768F))
+    px = img.load()
+    for y in range(16):
+        for x in range(16):
+            if x < 4:
+                px[x, y] = rgba(0x93A6C0)
+            elif x > 11:
+                px[x, y] = rgba(0x414E61)
+            elif y % 8 == 0:
+                px[x, y] = rgba(0x27303E)
+    _save_opaque_block_png("wind_mast_steel", img)
+
+    # Rotor blade texture with 2 px warning tip (#CBD9EB / #93A6C0 + #E0A82E)
+    img = Image.new("RGBA", (16, 16), rgba(0xCBD9EB))
+    px = img.load()
+    for y in range(16):
+        for x in range(16):
+            if y < 2 or y > 13:
+                px[x, y] = rgba(0xE0A82E)
+            elif x in (0, 15):
+                px[x, y] = rgba(0x93A6C0)
+            elif x < 5:
+                px[x, y] = rgba(0xDDE5EE)
+            else:
+                px[x, y] = rgba(0xCBD9EB)
+    _save_opaque_block_png("wind_blade_tex", img)
+
+    # Large wind turbine tower (opaque)
+    img = Image.new("RGBA", (16, 16), rgba(0x93A6C0))
+    px = img.load()
+    for y in range(16):
+        for x in range(16):
+            if x == 0 or y in (0, 15):
+                px[x, y] = rgba(0x414E61)
+            elif x < 4:
+                px[x, y] = rgba(0xCBD9EB)
+            elif x > 12:
+                px[x, y] = rgba(0x65768F)
+            elif y == 7 and x in (3, 12):
+                px[x, y] = rgba(0x27303E)
+    _save_opaque_block_png("wind_turbine_tower", img)
+
+    # Large wind turbine nacelle (opaque)
+    img = Image.new("RGBA", (16, 16), rgba(0xCBD9EB))
+    px = img.load()
+    for i in range(16):
+        px[i, 0] = rgba(0xDDE5EE)
+        px[i, 15] = rgba(0x414E61)
+        px[0, i] = rgba(0x93A6C0)
+        px[15, i] = rgba(0x414E61)
+    for x in range(2, 14):
+        px[x, 3] = rgba(0x333D4D)
+        px[x, 11] = rgba(0xE0A82E if (x // 2) % 2 == 0 else 0x191F28)
+        px[x, 12] = rgba(0x191F28 if (x // 2) % 2 == 0 else 0xE0A82E)
+    _save_opaque_block_png("wind_turbine_nacelle", img)
+
+
+def _write_small_wind_turbine():
+    # Base model
+    _quad_model("small_wind_turbine_base", [((2, 0, 2), (14, 16, 14), "small_wind_base")])
+    # Mast model
+    _quad_model("small_wind_turbine_mast", [((5, 0, 5), (11, 16, 11), "wind_mast_steel")])
+    # Rotor model (3D Darrieus blade cage with warning tips)
+    write_json(os.path.join(ASSETS, "models", "block", "small_wind_turbine_rotor.json"), {
+        "textures": {
+            "particle": f"{NS}:block/wind_blade_tex",
+            "mast": f"{NS}:block/wind_mast_steel",
+            "blade": f"{NS}:block/wind_blade_tex",
+        },
+        "elements": [
+            {"from": [6.5, 0, 6.5], "to": [9.5, 16, 9.5],
+             "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#mast"}
+                       for f in ("north", "south", "east", "west", "up", "down")}},
+            {"from": [2, 2, 7], "to": [4, 14, 9],
+             "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#blade"}
+                       for f in ("north", "south", "east", "west", "up", "down")}},
+            {"from": [12, 2, 7], "to": [14, 14, 9],
+             "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#blade"}
+                       for f in ("north", "south", "east", "west", "up", "down")}},
+            {"from": [4, 7, 7], "to": [12, 9, 9],
+             "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#mast"}
+                       for f in ("north", "south", "east", "west", "up", "down")}},
+            {"from": [7, 2, 2], "to": [9, 14, 4],
+             "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#blade"}
+                       for f in ("north", "south", "east", "west", "up", "down")}},
+            {"from": [7, 2, 12], "to": [9, 14, 14],
+             "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#blade"}
+                       for f in ("north", "south", "east", "west", "up", "down")}},
+            {"from": [7, 7, 4], "to": [9, 9, 12],
+             "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#mast"}
+                       for f in ("north", "south", "east", "west", "up", "down")}},
+        ],
+    })
+    # Inset LED & LOTO overlays on north face of base (z=1.95)
+    for led in ("off", "idle", "online", "overload", "lockout"):
+        _north_overlay_model(f"small_wind_led_{led}", 1.94, 1.95, f"switchboard_led_{led}")
+    _north_overlay_model("small_wind_loto_locked", 1.90, 1.91, "switchboard_loto_locked")
+
+    parts = []
+    parts += _facing_parts(f"{NS}:block/small_wind_turbine_base", {"part": "base"})
+    parts += _facing_parts(f"{NS}:block/small_wind_turbine_mast", {"part": "mast"})
+    parts += _facing_parts(f"{NS}:block/small_wind_turbine_rotor", {"part": "rotor"})
+    for led in ("off", "idle", "online", "overload", "lockout"):
+        parts += _facing_parts(f"{NS}:block/small_wind_led_{led}", {"part": "base", "power_visual_state": led})
+    parts += _facing_parts(f"{NS}:block/small_wind_loto_locked", {"part": "base", "loto_locked": "true"})
+    write_json(os.path.join(ASSETS, "blockstates", "small_wind_turbine.json"), {"multipart": parts})
+
+    write_json(os.path.join(ASSETS, "items", "small_wind_turbine.json"),
+               {"model": {"type": "minecraft:model", "model": f"{NS}:item/small_wind_turbine"}})
+    write_json(os.path.join(ASSETS, "models", "item", "small_wind_turbine.json"),
+               {"parent": f"{NS}:block/small_wind_turbine_rotor",
+                "textures": {"particle": f"{NS}:block/wind_blade_tex"}})
+
+    # Conditional loot table: ONLY part=base drops the item (no dupes on mast/rotor break).
+    write_json(os.path.join(DATA, NS, "loot_table", "blocks", "small_wind_turbine.json"), {
+        "type": "minecraft:block",
+        "pools": [{
+            "rolls": 1,
+            "conditions": [{
+                "condition": "minecraft:block_state_property",
+                "block": f"{NS}:small_wind_turbine",
+                "properties": {"part": "base"},
+            }],
+            "entries": [{"type": "minecraft:item", "name": f"{NS}:small_wind_turbine"}],
+        }],
+    })
+
+
+def generate_phase5(lang_en, lang_de):
+    # Shared solar top LED & LOTO overlays (reusing switchboard LED / LOTO colors cleanly)
+    for led in ("off", "idle", "online", "overload", "lockout"):
+        led_img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+        col_map = {"off": 0x5B6B85, "idle": 0x5B6B85, "online": 0x36B34E,
+                   "overload": 0xE0A82E, "lockout": 0xE54845}
+        lp = led_img.load()
+        c = rgba(col_map[led])
+        b = rgba(0x191F28)
+        for y in (11, 14):
+            for x in range(11, 15):
+                lp[x, y] = b
+        for y in (12, 13):
+            lp[11, y] = b
+            lp[14, y] = b
+            lp[12, y] = c
+            lp[13, y] = c
+        _save_block_image(f"solar_led_{led}", led_img)
+        _write_solar_up_overlay(f"solar_led_{led}", f"solar_led_{led}", 6.04, 6.05)
+
+    loto_img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    lp = loto_img.load()
+    for y in range(2, 6):
+        for x in range(2, 6):
+            lp[x, y] = rgba(0xE0A82E if (x + y) % 2 == 0 else 0xE54845)
+    _save_block_image("solar_loto_locked", loto_img)
+    _write_solar_up_overlay("solar_loto_locked", "solar_loto_locked", 6.06, 6.07)
+
+    # Solar panels T1..T4 (exact §2.D palette)
+    solar_specs = [
+        (1, 0x233247, 0xC87A42, 0x536073, False, "T1 Solar Panel", "T1-Solarmodul"),
+        (2, 0x1A2638, 0x93A6C0, 0x7B8EA6, False, "T2 Solar Panel", "T2-Solarmodul"),
+        (3, 0x1B2038, 0xD6A832, 0x28303D, False, "T3 MPPT Solar Panel", "T3-MPPT-Solarmodul"),
+        (4, 0x151929, 0x3B8DF8, 0x1B2230, True, "T4 Multi-Junction Solar Panel", "T4-Mehrfach-Solarmodul"),
+    ]
+    solar_ids = []
+    for tier, cell_h, grid_h, frame_h, hv, en, de in solar_specs:
+        _write_solar_panel(tier, cell_h, grid_h, frame_h, hv)
+        bid = f"solar_panel_t{tier}"
+        solar_ids.append(bid)
+        lang_en[f"block.{NS}.{bid}"] = en
+        lang_de[f"block.{NS}.{bid}"] = de
+
+    # Wind turbines & structures
+    _draw_wind_textures()
+    _write_small_wind_turbine()
+    _write_cube_block("wind_turbine_tower")
+    _write_cube_block("wind_turbine_nacelle")
+    lang_en[f"block.{NS}.small_wind_turbine"] = "Small Vertical Wind Turbine (PT1)"
+    lang_de[f"block.{NS}.small_wind_turbine"] = "Vertikale Kleinwindanlage (PT1)"
+    lang_en[f"block.{NS}.wind_turbine_tower"] = "Wind Turbine Tower Segment"
+    lang_de[f"block.{NS}.wind_turbine_tower"] = "Windturbinen-Turmsegment"
+    lang_en[f"block.{NS}.wind_turbine_nacelle"] = "Wind Turbine Nacelle"
+    lang_de[f"block.{NS}.wind_turbine_nacelle"] = "Windturbinen-Gondel"
+
+    wind_ctrl_ids = []
+    for lvl, col, tip in ((3, 0xD6A832, 51), (4, 0xD96B27, 52), (5, 0xC93B3B, 53)):
+        bid = f"large_wind_turbine_controller_pt{lvl}"
+        _write_phase4_generator_block(bid, lvl, col, lvl >= 4, tip, is_multiblock=True)
+        wind_ctrl_ids.append(bid)
+        lang_en[f"block.{NS}.{bid}"] = f"PT{lvl} Large Wind Turbine Controller"
+        lang_de[f"block.{NS}.{bid}"] = f"PT{lvl}-Grosswindanlagen-Steuerung"
+
+    # Phase 5 translations (EN/DE parity, zero emojis)
+    p5_lang = {
+        f"block.{NS}.renewable.hv_shock": (
+            "Electric shock! Use insulated tools on live HV renewable equipment.",
+            "Elektrischer Schlag! Isoliertes Werkzeug an spannungsfuehrenden HS-Erzeugern nutzen."),
+        f"hmi.{NS}.renewable.solar_title": ("SOLAR PANEL", "SOLARMODUL"),
+        f"hmi.{NS}.renewable.wind_title": ("WIND TURBINE", "WINDTURBINE"),
+        f"hmi.{NS}.renewable.telemetry": ("TELEMETRY", "TELEMETRIE"),
+        f"hmi.{NS}.renewable.controls": ("CONTROLS", "STEUERUNG"),
+        f"hmi.{NS}.renewable.formed": ("[FORMED]", "[FORMIERT]"),
+        f"hmi.{NS}.renewable.incomplete": ("[INCOMPLETE]", "[UNVOLLST.]"),
+        f"hmi.{NS}.renewable.sky_ok": ("Sky: CLEAR", "Himmel: FREI"),
+        f"hmi.{NS}.renewable.sky_blocked": ("Sky: BLOCKED", "Himmel: VERDECKT"),
+        f"hmi.{NS}.renewable.rotor_ok": ("Rotor: CLEAR", "Rotor: FREI"),
+        f"hmi.{NS}.renewable.rotor_blocked": ("Rotor: BLOCKED", "Rotor: BLOCKIERT"),
+        f"hmi.{NS}.renewable.feed_on": ("FEED: ON", "EINSPEIS.: EIN"),
+        f"hmi.{NS}.renewable.feed_off": ("FEED: OFF", "EINSPEIS.: AUS"),
+        f"hmi.{NS}.renewable.brake_on": ("STORM BRAKE: ON", "STURMBREMSE: EIN"),
+        f"hmi.{NS}.renewable.brake_off": ("STORM BRAKE: OFF", "STURMBREMSE: AUS"),
+        f"hmi.{NS}.renewable.reset": ("RESET LOCKOUT", "SPERRE RESET"),
+        f"hmi.{NS}.renewable.loto_locked": ("[LOTO] LOCKED", "[LOTO] GESPERRT"),
+        f"hmi.{NS}.renewable.loto_unlocked": ("[LOTO] UNLOCKED", "[LOTO] FREI"),
+        f"hmi.{NS}.renewable.revalidate": ("REVALIDATE", "PRUEFEN"),
+        f"hmi.{NS}.renewable.lockout": ("Lockout: %s", "Sperre: %s"),
+    }
+    for k, (en, de) in p5_lang.items():
+        lang_en[k] = en
+        lang_de[k] = de
+
+    # Phase 5 tags
+    wind_all = ["small_wind_turbine", "wind_turbine_tower", "wind_turbine_nacelle"] + wind_ctrl_ids
+    write_json(os.path.join(DATA, NS, "tags", "block", "solar_panels.json"),
+               {"replace": False, "values": [f"{NS}:{v}" for v in solar_ids]})
+    write_json(os.path.join(DATA, NS, "tags", "item", "solar_panels.json"),
+               {"replace": False, "values": [f"{NS}:{v}" for v in solar_ids]})
+    write_json(os.path.join(DATA, NS, "tags", "block", "wind_turbines.json"),
+               {"replace": False, "values": [f"{NS}:{v}" for v in wind_all]})
+    write_json(os.path.join(DATA, NS, "tags", "item", "wind_turbines.json"),
+               {"replace": False, "values": [f"{NS}:{v}" for v in wind_all]})
+
+    # Append Phase 5 blocks to mineable/pickaxe.json
+    pickaxe_path = os.path.join(DATA, "minecraft", "tags", "block", "mineable", "pickaxe.json")
+    with open(pickaxe_path, "r", encoding="utf-8") as f:
+        pickaxe_data = json.load(f)
+    for v in solar_ids + wind_all:
+        entry = f"{NS}:{v}"
+        if entry not in pickaxe_data["values"]:
+            pickaxe_data["values"].append(entry)
+    write_json(pickaxe_path, pickaxe_data)
+
+
 if __name__ == "__main__":
     main()
+

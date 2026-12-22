@@ -30,7 +30,8 @@ public class TransformerBushingBlockEntity extends BlockEntity implements IPower
         TRANSFORMER_SECONDARY,
         CONVERTER_GRID,
         GENERATOR_GRID,
-        STORAGE_GRID
+        STORAGE_GRID,
+        WIND_TURBINE_GRID
     }
 
     @Nullable
@@ -104,6 +105,9 @@ public class TransformerBushingBlockEntity extends BlockEntity implements IPower
         if (be instanceof de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity st) {
             return st.isLotoLocked();
         }
+        if (be instanceof de.mts.syscore.power.platform.renewable.LargeWindTurbineControllerBlockEntity wt) {
+            return wt.isLotoLocked();
+        }
         return false;
     }
 
@@ -131,10 +135,13 @@ public class TransformerBushingBlockEntity extends BlockEntity implements IPower
         if (be instanceof de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity st) {
             return st.isEnergized();
         }
+        if (be instanceof de.mts.syscore.power.platform.renewable.LargeWindTurbineControllerBlockEntity wt) {
+            return wt.isEnergized();
+        }
         return false;
     }
 
-    /** Exposes {@link IPowerSource} when bound to an FE_TO_GRID converter, generator, or storage controller. */
+    /** Exposes {@link IPowerSource} when bound to an FE_TO_GRID converter, generator, storage, or wind turbine controller. */
     public @Nullable IPowerSource asPowerSource() {
         if (level == null || boundControllerPos == null) {
             return null;
@@ -147,6 +154,10 @@ public class TransformerBushingBlockEntity extends BlockEntity implements IPower
         if (role == BushingRole.STORAGE_GRID
                 && level.getBlockEntity(boundControllerPos) instanceof de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity st) {
             return st.asPowerSource();
+        }
+        if (role == BushingRole.WIND_TURBINE_GRID
+                && level.getBlockEntity(boundControllerPos) instanceof de.mts.syscore.power.platform.renewable.LargeWindTurbineControllerBlockEntity wt) {
+            return wt.asPowerSource();
         }
         if (role != BushingRole.CONVERTER_GRID) {
             return null;
@@ -231,6 +242,9 @@ public class TransformerBushingBlockEntity extends BlockEntity implements IPower
         if (be instanceof de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity st) {
             return st.state().canOperate();
         }
+        if (be instanceof de.mts.syscore.power.platform.renewable.LargeWindTurbineControllerBlockEntity wt) {
+            return wt.state().canOperate();
+        }
         return false;
     }
 
@@ -251,6 +265,9 @@ public class TransformerBushingBlockEntity extends BlockEntity implements IPower
         }
         if (be instanceof de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity st) {
             return st.maxRatedWatts();
+        }
+        if (be instanceof de.mts.syscore.power.platform.renewable.LargeWindTurbineControllerBlockEntity wt) {
+            return wt.maxRatedWatts();
         }
         return voltageTier().maxWatts();
     }
@@ -274,6 +291,9 @@ public class TransformerBushingBlockEntity extends BlockEntity implements IPower
         }
         if (be instanceof de.mts.syscore.power.platform.storage.EnergyStorageBlockEntity st) {
             return st.currentLoadWatts();
+        }
+        if (be instanceof de.mts.syscore.power.platform.renewable.LargeWindTurbineControllerBlockEntity wt) {
+            return wt.currentLoadWatts();
         }
         return 0L;
     }

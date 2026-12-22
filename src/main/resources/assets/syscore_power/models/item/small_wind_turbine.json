@@ -1,0 +1,6 @@
+{
+  "parent": "syscore_power:block/small_wind_turbine_rotor",
+  "textures": {
+    "particle": "syscore_power:block/wind_blade_tex"
+  }
+}

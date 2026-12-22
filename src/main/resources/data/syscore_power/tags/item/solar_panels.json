@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "syscore_power:solar_panel_t1",
+    "syscore_power:solar_panel_t2",
+    "syscore_power:solar_panel_t3",
+    "syscore_power:solar_panel_t4"
+  ]
+}

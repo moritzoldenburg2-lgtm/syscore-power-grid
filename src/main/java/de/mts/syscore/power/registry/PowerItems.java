@@ -59,6 +59,9 @@ public final class PowerItems {
     /** Phase-4 block items (generators, condenser, structures, storage single & multiblock controllers). */
     public static final java.util.List<DeferredItem<BlockItem>> PHASE4_BLOCK_ITEMS = new java.util.ArrayList<>();
 
+    /** Phase-5 block items (solar panels T1..T4, small wind turbine, wind structures & large controllers). */
+    public static final java.util.List<DeferredItem<BlockItem>> PHASE5_BLOCK_ITEMS = new java.util.ArrayList<>();
+
     static {
         for (String id : PowerGridContent.simpleItems()) {
             SIMPLE.put(id, ITEMS.registerSimpleItem(id));
@@ -200,6 +203,22 @@ public final class PowerItems {
                 PowerBlocks.CABINET_BATTERY_PT2, Item.Properties::new));
         PHASE4_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("cabinet_battery_pt3",
                 PowerBlocks.CABINET_BATTERY_PT3, Item.Properties::new));
+
+        // Phase 5 block items (solar park T1..T4 & wind turbines).
+        for (int tier = 1; tier <= 4; tier++) {
+            PHASE5_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("solar_panel_t" + tier,
+                    PowerBlocks.SOLAR_PANELS.get(tier), Item.Properties::new));
+        }
+        PHASE5_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("small_wind_turbine",
+                PowerBlocks.SMALL_WIND_TURBINE, Item.Properties::new));
+        PHASE5_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("wind_turbine_tower",
+                PowerBlocks.WIND_TURBINE_TOWER, Item.Properties::new));
+        PHASE5_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("wind_turbine_nacelle",
+                PowerBlocks.WIND_TURBINE_NACELLE, Item.Properties::new));
+        for (int lvl = 3; lvl <= 5; lvl++) {
+            PHASE5_BLOCK_ITEMS.add(ITEMS.registerSimpleBlockItem("large_wind_turbine_controller_pt" + lvl,
+                    PowerBlocks.LARGE_WIND_TURBINE_CONTROLLERS.get(lvl), Item.Properties::new));
+        }
     }
 
     private PowerItems() {

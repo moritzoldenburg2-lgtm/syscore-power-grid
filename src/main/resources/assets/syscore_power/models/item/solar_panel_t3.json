@@ -1,0 +1,6 @@
+{
+  "parent": "syscore_power:block/solar_panel_t3_base",
+  "textures": {
+    "particle": "syscore_power:block/solar_panel_t3_top"
+  }
+}

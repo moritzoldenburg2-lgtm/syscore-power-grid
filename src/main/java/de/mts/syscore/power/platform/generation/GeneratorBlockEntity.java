@@ -36,6 +36,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -45,6 +46,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -70,6 +72,7 @@ public class GeneratorBlockEntity extends BlockEntity
     private BlockPos boundGridBushing;
     private double liveBusVolts;
     private double liveBusFrequencyHz = GeneratorSpec.NOMINAL_HZ;
+    private String lastFuelFluidId = "";
 
     private final SnapshotJournal<Integer> fuelJournal = new SnapshotJournal<>() {
         @Override
@@ -100,6 +103,15 @@ public class GeneratorBlockEntity extends BlockEntity
         public FluidResource getResource(int index) {
             if (index != 0 || state.fuelAmountMb() <= 0) {
                 return FluidResource.EMPTY;
+            }
+            if (!lastFuelFluidId.isEmpty()) {
+                Identifier id = Identifier.tryParse(lastFuelFluidId);
+                if (id != null) {
+                    Fluid resolved = BuiltInRegistries.FLUID.getValue(id);
+                    if (resolved != null && resolved != Fluids.EMPTY) {
+                        return FluidResource.of(resolved);
+                    }
+                }
             }
             PowerFluids.Entry oil = PowerFluids.entries().get("transformer_oil");
             return oil == null ? FluidResource.EMPTY : FluidResource.of(oil.source().get());
@@ -135,6 +147,10 @@ public class GeneratorBlockEntity extends BlockEntity
             }
             fuelJournal.updateSnapshots(transaction);
             state.addFuelMb(accepted);
+            Identifier id = BuiltInRegistries.FLUID.getKey(resource.getFluid());
+            if (id != null) {
+                lastFuelFluidId = id.toString();
+            }
             return accepted;
         }
 
@@ -420,8 +436,22 @@ public class GeneratorBlockEntity extends BlockEntity
 
     // ---- Commands ----
 
+    public String lastFuelFluidId() {
+        return lastFuelFluidId;
+    }
+
     public void addFuelMb(int amountMb) {
+        addFuelMb(amountMb, null);
+    }
+
+    public void addFuelMb(int amountMb, @Nullable Fluid fluid) {
         if (state.addFuelMb(amountMb) > 0) {
+            if (fluid != null && fluid != Fluids.EMPTY) {
+                Identifier id = BuiltInRegistries.FLUID.getKey(fluid);
+                if (id != null) {
+                    lastFuelFluidId = id.toString();
+                }
+            }
             markDirtyAndSync();
         }
     }
@@ -479,6 +509,9 @@ public class GeneratorBlockEntity extends BlockEntity
         output.putBoolean("loto", state.isLotoLocked());
         output.putBoolean("autoSync", state.isAutoSyncEnabled());
         output.putInt("fuelMb", state.fuelAmountMb());
+        if (state.fuelAmountMb() > 0 && !lastFuelFluidId.isEmpty()) {
+            output.putString("fuelFluidId", lastFuelFluidId);
+        }
         output.putDouble("rotorHz", state.rotorHz());
         output.putDouble("trimHz", state.speedTrimHz());
         UUID actor = state.lotoActorId();
@@ -501,6 +534,7 @@ public class GeneratorBlockEntity extends BlockEntity
             }
         });
         state.setFuelAmountMb(input.getIntOr("fuelMb", 0));
+        this.lastFuelFluidId = state.fuelAmountMb() > 0 ? input.getStringOr("fuelFluidId", "") : "";
         state.setRotorHz(input.getDoubleOr("rotorHz", 0.0));
         state.setSpeedTrimHz(input.getDoubleOr("trimHz", 0.0));
         state.setAutoSyncEnabled(input.getBooleanOr("autoSync",
