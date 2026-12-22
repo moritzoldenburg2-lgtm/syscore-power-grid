@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "P P",
+    "PBP",
+    "PCP"
+  ],
+  "key": {
+    "P": "syscore_power:hv_porcelain_disc",
+    "B": "#c:plates/steel",
+    "C": "syscore_power:tungsten_copper_contact"
+  },
+  "result": {
+    "id": "syscore_power:arc_chute",
+    "count": 1
+  }
+}

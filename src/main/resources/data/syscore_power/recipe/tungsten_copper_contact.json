@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "TC",
+    "CT"
+  ],
+  "key": {
+    "T": "#c:ingots/tungsten",
+    "C": "#c:ingots/copper"
+  },
+  "result": {
+    "id": "syscore_power:tungsten_copper_contact",
+    "count": 2
+  }
+}

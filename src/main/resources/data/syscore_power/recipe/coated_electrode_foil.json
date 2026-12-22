@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "AGA",
+    " L "
+  ],
+  "key": {
+    "A": "#c:foils/aluminum",
+    "G": "#c:dusts/graphite",
+    "L": "syscore:lithium_pellet"
+  },
+  "result": {
+    "id": "syscore_power:coated_electrode_foil",
+    "count": 2
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ATA",
+    "CMC",
+    "ATA"
+  ],
+  "key": {
+    "A": "syscore_power:anti_reflective_optics",
+    "T": "syscore_power:tandem_solar_cell",
+    "C": "#c:circuits/hv",
+    "M": "syscore:ptfe_quantum_board"
+  },
+  "result": {
+    "id": "syscore_power:multi_junction_cell",
+    "count": 2
+  }
+}

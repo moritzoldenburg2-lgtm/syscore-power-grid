@@ -92,7 +92,7 @@ public final class GridFrequencyDynamics implements IGridFrequencyProvider {
             boolean hasActiveStorageOrFeInfeed
     ) {
         stepFrequencyInternal(generators, 0.0, totalDemandWatts, totalAvailableSyncSupplyWatts,
-                hasActiveStorageOrFeInfeed, false);
+                0.0, hasActiveStorageOrFeInfeed, false);
     }
 
     /**
@@ -106,7 +106,24 @@ public final class GridFrequencyDynamics implements IGridFrequencyProvider {
             double totalAvailableSupplyWatts,
             boolean hasActiveInverterOrStorageSupply
     ) {
-        stepFrequencyInternal(generators, extraRenewableInertia, totalFirmDemandWatts, totalAvailableSupplyWatts,
+        stepFrequencyInternal(generators, extraRenewableInertia, totalFirmDemandWatts,
+                totalAvailableSupplyWatts, 0.0, hasActiveInverterOrStorageSupply, true);
+    }
+
+    /**
+     * Phase-6 overload: tracks rotating/renewable supply separately from storage discharge and FE-infeed
+     * supply so solar+BESS/UPS islands hold 50.00 Hz while supplied and peak-shaving avoids false dips.
+     */
+    public void stepFrequency(
+            Collection<GeneratorState> generators,
+            double extraRenewableInertia,
+            double totalFirmDemandWatts,
+            double totalRotatingAndRenewableSupplyWatts,
+            double availableStorageAndInfeedWatts,
+            boolean hasActiveInverterOrStorageSupply
+    ) {
+        stepFrequencyInternal(generators, extraRenewableInertia, totalFirmDemandWatts,
+                totalRotatingAndRenewableSupplyWatts, availableStorageAndInfeedWatts,
                 hasActiveInverterOrStorageSupply, true);
     }
 
@@ -114,7 +131,8 @@ public final class GridFrequencyDynamics implements IGridFrequencyProvider {
             Collection<GeneratorState> generators,
             double extraRenewableInertia,
             double totalDemandWatts,
-            double totalAvailableSupplyWatts,
+            double totalRotatingAndRenewableSupplyWatts,
+            double availableStorageAndInfeedWatts,
             boolean hasActiveStorageOrFeInfeed,
             boolean enforceInverterAdequacy
     ) {
@@ -140,10 +158,15 @@ public final class GridFrequencyDynamics implements IGridFrequencyProvider {
         this.totalInertia = inertiaSum;
 
         double demand = Double.isFinite(totalDemandWatts) ? Math.max(0.0, totalDemandWatts) : 0.0;
-        double supply = Double.isFinite(totalAvailableSupplyWatts) ? Math.max(0.0, totalAvailableSupplyWatts) : 0.0;
+        double rotSupply = Double.isFinite(totalRotatingAndRenewableSupplyWatts)
+                ? Math.max(0.0, totalRotatingAndRenewableSupplyWatts) : 0.0;
+        double auxSupply = Double.isFinite(availableStorageAndInfeedWatts)
+                ? Math.max(0.0, availableStorageAndInfeedWatts) : 0.0;
+        double totalAdequacySupply = rotSupply + auxSupply;
 
         if (!hasCoupledActiveGenerator) {
-            boolean adequate = !enforceInverterAdequacy || supply + EPS >= demand;
+            boolean adequate = !enforceInverterAdequacy
+                    || (totalAdequacySupply + EPS >= demand && (totalAdequacySupply > EPS || demand <= EPS));
             if (hasActiveStorageOrFeInfeed && adequate) {
                 this.frequencyHz = GeneratorSpec.NOMINAL_HZ;
                 this.blackout = false;
@@ -155,11 +178,12 @@ public final class GridFrequencyDynamics implements IGridFrequencyProvider {
         }
 
         double effInertia = Math.max(1.0, inertiaSum);
+        double rotDemand = Math.max(0.0, demand - auxSupply);
 
         // First energized tick (blackstart / recovery from blackout).
         if (blackout || frequencyHz <= EPS) {
-            if (demand <= supply + EPS) {
-                double loadRatio = supply > EPS ? Math.min(1.0, demand / supply) : 0.0;
+            if (demand <= totalAdequacySupply + EPS) {
+                double loadRatio = rotSupply > EPS ? Math.min(1.0, rotDemand / rotSupply) : 0.0;
                 this.frequencyHz = hasIsochronousMaster
                         ? GeneratorSpec.NOMINAL_HZ
                         : GeneratorSpec.NOMINAL_HZ - DROOP_FULL_LOAD_DROP_HZ * loadRatio;
@@ -170,12 +194,12 @@ public final class GridFrequencyDynamics implements IGridFrequencyProvider {
             this.blackout = false;
         }
 
-        if (demand > supply + EPS) {
-            double deficitRatio = (demand - supply) / Math.max(1.0, supply);
+        if (demand > totalAdequacySupply + EPS) {
+            double deficitRatio = (demand - totalAdequacySupply) / Math.max(1.0, totalAdequacySupply);
             double drop = Math.min(MAX_DROP_HZ_PER_STEP, (deficitRatio * DEFICIT_DROP_GAIN) / effInertia);
             this.frequencyHz = Math.max(0.0, this.frequencyHz - drop);
         } else {
-            double loadRatio = supply > EPS ? Math.min(1.0, demand / supply) : 0.0;
+            double loadRatio = rotSupply > EPS ? Math.min(1.0, rotDemand / rotSupply) : 0.0;
             // Full droop load settles at 49.60 Hz, keeping it safely above UFLS P4 (49.50 Hz).
             double targetHz = hasIsochronousMaster
                     ? GeneratorSpec.NOMINAL_HZ

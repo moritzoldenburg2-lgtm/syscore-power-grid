@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " S ",
+    "ERE",
+    " G "
+  ],
+  "key": {
+    "S": "syscore_power:stator_segment",
+    "E": "syscore_power:electrical_steel_plate",
+    "R": "#c:rods/steel",
+    "G": "syscore:ball_bearing"
+  },
+  "result": {
+    "id": "syscore_power:rotor_assembly",
+    "count": 1
+  }
+}

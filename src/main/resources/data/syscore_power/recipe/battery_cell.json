@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " E ",
+    "CSB",
+    " E "
+  ],
+  "key": {
+    "E": "syscore_power:coated_electrode_foil",
+    "C": "#c:plates/copper",
+    "S": "syscore_power:cell_separator",
+    "B": "#c:plates/steel"
+  },
+  "result": {
+    "id": "syscore_power:battery_cell",
+    "count": 2
+  }
+}

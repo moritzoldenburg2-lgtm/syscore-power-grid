@@ -255,6 +255,7 @@ public class LargeWindTurbineControllerBlockEntity extends BlockEntity
     public boolean setLotoLocked(boolean locked, @Nullable UUID actorId) {
         boolean ok = state.setLotoLocked(locked, actorId);
         if (ok) {
+            de.mts.syscore.power.platform.effects.PowerEffectsHelper.playLotoLatch(level, worldPosition, locked);
             markDirtyAndSync();
         }
         return ok;
@@ -442,7 +443,6 @@ public class LargeWindTurbineControllerBlockEntity extends BlockEntity
         if (level != null && !level.isClientSide()) {
             PowerMultiblockManager.registerController(level, this);
             PowerProtectionRuntime.registerLargeWindTurbine(level.dimension(), worldPosition.asLong(), this);
-            revalidateStructure();
         }
     }
 

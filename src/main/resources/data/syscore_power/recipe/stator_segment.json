@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CLC",
+    "ELE",
+    "CLC"
+  ],
+  "key": {
+    "C": "#c:coils/copper",
+    "L": "syscore_power:laminated_core_stack",
+    "E": "syscore_power:electrical_steel_plate"
+  },
+  "result": {
+    "id": "syscore_power:stator_segment",
+    "count": 1
+  }
+}

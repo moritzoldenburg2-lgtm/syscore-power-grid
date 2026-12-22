@@ -30,10 +30,20 @@ import java.util.List;
 @Mod(value = SysCorePowerConstants.MOD_ID, dist = Dist.CLIENT)
 public final class SysCorePowerClient {
 
-    public SysCorePowerClient(IEventBus modEventBus) {
+    public SysCorePowerClient(IEventBus modEventBus, net.neoforged.fml.ModContainer modContainer) {
+        modContainer.registerConfig(
+                net.neoforged.fml.config.ModConfig.Type.CLIENT,
+                SysCorePowerClientConfig.SPEC,
+                "syscore_power-client.toml");
+        de.mts.syscore.power.platform.effects.PowerEffectsHelper.setParticlesEnabledSupplier(
+                SysCorePowerClientConfig::industrialParticlesEnabled);
+
         modEventBus.addListener(this::onRegisterFluidModels);
         modEventBus.addListener(this::onRegisterClientExtensions);
         modEventBus.addListener(this::onRegisterMenuScreens);
+        modEventBus.addListener(this::onRegisterRenderers);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(this::onPlaySound);
+
         // Client-side sync handler bridge: the payload registration itself lives in
         // the common PowerSwitchboardNetwork (dedicated-server safe, no client imports).
         PowerSwitchboardNetwork.setClientSyncHandler(SysCorePowerClient::onSwitchboardSync);
@@ -52,6 +62,118 @@ public final class SysCorePowerClient {
         de.mts.syscore.power.platform.network.PowerPhase5Network.setRenewableSyncHandler(
                 payload -> de.mts.syscore.power.client.screen.RenewableClientData.set(
                         de.mts.syscore.power.client.screen.RenewableClientData.fromPayload(payload)));
+    }
+
+    private void onRegisterRenderers(
+            net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(
+                de.mts.syscore.power.registry.PowerBlockEntities.LARGE_WIND_TURBINE_BE.get(),
+                de.mts.syscore.power.client.render.LargeWindTurbineRenderer::new);
+        event.registerBlockEntityRenderer(
+                de.mts.syscore.power.registry.PowerBlockEntities.SMALL_WIND_TURBINE_BE.get(),
+                de.mts.syscore.power.client.render.SmallWindTurbineRenderer::new);
+        event.registerBlockEntityRenderer(
+                de.mts.syscore.power.registry.PowerBlockEntities.GENERATOR_BE.get(),
+                de.mts.syscore.power.client.render.GeneratorKineticRenderer::new);
+        event.registerBlockEntityRenderer(
+                de.mts.syscore.power.registry.PowerBlockEntities.SWITCHBOARD_DOOR_BE.get(),
+                de.mts.syscore.power.client.render.SwitchboardDoorRenderer::new);
+    }
+
+    private void onPlaySound(net.neoforged.neoforge.client.event.sound.PlaySoundEvent event) {
+        net.minecraft.client.resources.sounds.SoundInstance s = event.getSound();
+        if (s == null || s.getIdentifier() == null) {
+            return;
+        }
+        if (!SysCorePowerConstants.MOD_ID.equals(s.getIdentifier().getNamespace())) {
+            return;
+        }
+        double scale = SysCorePowerClientConfig.soundscapeVolume();
+        if (scale <= 0.001) {
+            event.setSound(null);
+            return;
+        }
+        if (scale < 0.999) {
+            final net.minecraft.client.resources.sounds.SoundInstance delegate = s;
+            final float factor = (float) scale;
+            event.setSound(new net.minecraft.client.resources.sounds.SoundInstance() {
+                @Override
+                public Identifier getIdentifier() {
+                    return delegate.getIdentifier();
+                }
+
+                @Override
+                public net.minecraft.client.sounds.WeighedSoundEvents resolve(
+                        net.minecraft.client.sounds.SoundManager soundManager) {
+                    return delegate.resolve(soundManager);
+                }
+
+                @Override
+                public net.minecraft.client.resources.sounds.Sound getSound() {
+                    return delegate.getSound();
+                }
+
+                @Override
+                public net.minecraft.sounds.SoundSource getSource() {
+                    return delegate.getSource();
+                }
+
+                @Override
+                public boolean isLooping() {
+                    return delegate.isLooping();
+                }
+
+                @Override
+                public boolean isRelative() {
+                    return delegate.isRelative();
+                }
+
+                @Override
+                public int getDelay() {
+                    return delegate.getDelay();
+                }
+
+                @Override
+                public float getVolume() {
+                    return delegate.getVolume() * factor;
+                }
+
+                @Override
+                public float getPitch() {
+                    return delegate.getPitch();
+                }
+
+                @Override
+                public double getX() {
+                    return delegate.getX();
+                }
+
+                @Override
+                public double getY() {
+                    return delegate.getY();
+                }
+
+                @Override
+                public double getZ() {
+                    return delegate.getZ();
+                }
+
+                @Override
+                public Attenuation getAttenuation() {
+                    return delegate.getAttenuation();
+                }
+
+                @Override
+                public boolean canStartSilent() {
+                    return delegate.canStartSilent();
+                }
+
+                @Override
+                public boolean canPlaySound() {
+                    return delegate.canPlaySound();
+                }
+            });
+        }
     }
 
     /** Applies an incoming switchboard sync snapshot to the client data bridge. */

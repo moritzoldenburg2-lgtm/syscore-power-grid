@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CTC",
+    "TIT",
+    "CTC"
+  ],
+  "key": {
+    "C": "#c:coils/copper",
+    "T": "syscore_power:hv_insulation_tape",
+    "I": "syscore_power:laminated_core_stack"
+  },
+  "result": {
+    "id": "syscore_power:wound_transformer_coil",
+    "count": 1
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "TTT",
+    "TGT",
+    "TTT"
+  ],
+  "key": {
+    "T": "syscore_power:tandem_solar_cell",
+    "G": "#c:wires/gold"
+  },
+  "result": {
+    "id": "syscore_power:solar_cell_matrix_t3",
+    "count": 1
+  }
+}

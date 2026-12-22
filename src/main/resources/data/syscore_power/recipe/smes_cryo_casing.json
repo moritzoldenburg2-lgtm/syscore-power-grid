@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PTP",
+    "SHS",
+    "PTP"
+  ],
+  "key": {
+    "P": "#c:plates/titanium",
+    "T": "syscore:ptfe_sheet",
+    "S": "syscore_power:bess_casing",
+    "H": "syscore:liquid_helium_bucket"
+  },
+  "result": {
+    "id": "syscore_power:smes_cryo_casing",
+    "count": 4
+  }
+}

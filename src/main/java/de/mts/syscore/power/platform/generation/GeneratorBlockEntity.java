@@ -359,6 +359,7 @@ public class GeneratorBlockEntity extends BlockEntity
     public boolean setLotoLocked(boolean locked, @Nullable UUID actorId) {
         boolean ok = state.setLotoLocked(locked, actorId);
         if (ok) {
+            de.mts.syscore.power.platform.effects.PowerEffectsHelper.playLotoLatch(level, worldPosition, locked);
             markDirtyAndSync();
         }
         return ok;
@@ -468,12 +469,25 @@ public class GeneratorBlockEntity extends BlockEntity
     }
 
     public void tryCouple() {
-        state.tryCouple(liveBusVolts, liveBusFrequencyHz);
+        boolean wasCoupled = state.isCoupled();
+        LockoutReason prevLockout = state.lockoutReason();
+        boolean ok = state.tryCouple(liveBusVolts, liveBusFrequencyHz);
+        if (ok && !wasCoupled) {
+            de.mts.syscore.power.platform.effects.PowerEffectsHelper.playSyncEngage(level, worldPosition);
+        } else if (state.lockoutReason() == de.mts.syscore.power.core.lockout.PowerGridLockouts.SYNC_FAULT
+                && prevLockout != de.mts.syscore.power.core.lockout.PowerGridLockouts.SYNC_FAULT) {
+            de.mts.syscore.power.platform.effects.PowerEffectsHelper.playArcFlashWithSparks(level, worldPosition);
+        }
         markDirtyAndSync();
     }
 
     public void decouple() {
+        boolean wasCoupled = state.isCoupled();
         state.decouple();
+        if (wasCoupled) {
+            de.mts.syscore.power.platform.effects.PowerEffectsHelper.playBreakerToggle(
+                    level, worldPosition, state.tier().tierLevel() >= 4);
+        }
         markDirtyAndSync();
     }
 

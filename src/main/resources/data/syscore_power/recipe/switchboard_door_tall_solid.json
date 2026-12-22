@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "D",
+    "P",
+    "D"
+  ],
+  "key": {
+    "D": "syscore_power:switchboard_door_small_solid",
+    "P": "#c:plates/steel"
+  },
+  "result": {
+    "id": "syscore_power:switchboard_door_tall_solid",
+    "count": 1
+  }
+}

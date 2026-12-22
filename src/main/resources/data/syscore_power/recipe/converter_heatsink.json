@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "APA",
+    "APA",
+    "APA"
+  ],
+  "key": {
+    "A": "#c:plates/aluminum",
+    "P": "#c:rods/aluminum"
+  },
+  "result": {
+    "id": "syscore_power:converter_heatsink",
+    "count": 2
+  }
+}

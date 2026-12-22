@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "QCQ",
+    "SFS",
+    " B "
+  ],
+  "key": {
+    "Q": "syscore:quartz_oscillator",
+    "C": "syscore_power:current_sensor_coil",
+    "S": "#c:wires/silver",
+    "F": "syscore_power:feed_through_clamp",
+    "B": "syscore:phenolic_board"
+  },
+  "result": {
+    "id": "syscore_power:metering_clamp",
+    "count": 1
+  }
+}

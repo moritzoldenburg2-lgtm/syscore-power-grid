@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "P P",
+    "CFC",
+    " L "
+  ],
+  "key": {
+    "P": "syscore_power:hv_porcelain_disc",
+    "C": "syscore_power:tungsten_copper_contact",
+    "F": "syscore_power:hv_feed_through_clamp",
+    "L": "minecraft:lever"
+  },
+  "result": {
+    "id": "syscore_power:isolator_loto_clamp",
+    "count": 1
+  }
+}

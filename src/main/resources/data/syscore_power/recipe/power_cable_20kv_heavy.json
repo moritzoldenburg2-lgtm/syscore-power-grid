@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "III",
+    "CBC",
+    "III"
+  ],
+  "key": {
+    "I": "syscore_power:hv_insulation_tape",
+    "C": "syscore_power:power_cable_20kv",
+    "B": "syscore_power:copper_busbar"
+  },
+  "result": {
+    "id": "syscore_power:power_cable_20kv_heavy",
+    "count": 2
+  }
+}

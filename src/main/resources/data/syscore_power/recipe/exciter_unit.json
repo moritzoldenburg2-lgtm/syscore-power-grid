@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "RCR",
+    "QMQ",
+    " B "
+  ],
+  "key": {
+    "R": "syscore:resistor",
+    "C": "syscore:capacitor",
+    "Q": "syscore:quartz_oscillator",
+    "M": "#c:coils/cupronickel",
+    "B": "syscore:copper_clad_board"
+  },
+  "result": {
+    "id": "syscore_power:exciter_unit",
+    "count": 1
+  }
+}

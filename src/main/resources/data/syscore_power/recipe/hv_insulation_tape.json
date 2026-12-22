@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "RDR",
+    " S ",
+    "RDR"
+  ],
+  "key": {
+    "R": "syscore:rubber_sheet",
+    "D": "syscore:dielectric_compound",
+    "S": "syscore:silicone_sheet"
+  },
+  "result": {
+    "id": "syscore_power:hv_insulation_tape",
+    "count": 4
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PAP",
+    "ASA",
+    "PAP"
+  ],
+  "key": {
+    "P": "#c:plates/aluminum",
+    "A": "syscore_power:electrical_steel_plate",
+    "S": "#c:screws/steel"
+  },
+  "result": {
+    "id": "syscore_power:converter_casing",
+    "count": 4
+  }
+}

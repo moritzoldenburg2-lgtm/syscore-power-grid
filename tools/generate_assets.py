@@ -1708,6 +1708,7 @@ def main():
     generate_phase3(lang_en, lang_de)
     generate_phase4(lang_en, lang_de)
     generate_phase5(lang_en, lang_de)
+    generate_phase6(lang_en, lang_de)
 
     write_json(os.path.join(ASSETS, "lang", "en_us.json"), dict(sorted(lang_en.items())))
     write_json(os.path.join(ASSETS, "lang", "de_de.json"), dict(sorted(lang_de.items())))
@@ -3021,10 +3022,10 @@ def generate_phase5(lang_en, lang_de):
         f"hmi.{NS}.renewable.controls": ("CONTROLS", "STEUERUNG"),
         f"hmi.{NS}.renewable.formed": ("[FORMED]", "[FORMIERT]"),
         f"hmi.{NS}.renewable.incomplete": ("[INCOMPLETE]", "[UNVOLLST.]"),
-        f"hmi.{NS}.renewable.sky_ok": ("Sky: CLEAR", "Himmel: FREI"),
-        f"hmi.{NS}.renewable.sky_blocked": ("Sky: BLOCKED", "Himmel: VERDECKT"),
-        f"hmi.{NS}.renewable.rotor_ok": ("Rotor: CLEAR", "Rotor: FREI"),
-        f"hmi.{NS}.renewable.rotor_blocked": ("Rotor: BLOCKED", "Rotor: BLOCKIERT"),
+        f"hmi.{NS}.renewable.sky_ok": ("Sky: OK", "Himmel: OK"),
+        f"hmi.{NS}.renewable.sky_blocked": ("Sky: NO", "Himmel: ZU"),
+        f"hmi.{NS}.renewable.rotor_ok": ("Rotor: OK", "Rotor: OK"),
+        f"hmi.{NS}.renewable.rotor_blocked": ("Rotor: BLOCK", "Rotor: ZU"),
         f"hmi.{NS}.renewable.feed_on": ("FEED: ON", "EINSPEIS.: EIN"),
         f"hmi.{NS}.renewable.feed_off": ("FEED: OFF", "EINSPEIS.: AUS"),
         f"hmi.{NS}.renewable.brake_on": ("STORM BRAKE: ON", "STURMBREMSE: EIN"),
@@ -3061,6 +3062,639 @@ def generate_phase5(lang_en, lang_de):
     write_json(pickaxe_path, pickaxe_data)
 
 
+# ──────────────────────────────────────────────────────────────────────
+# Phase 6: Kinetic white texture, soundscape, subtitles & survival recipes
+# ──────────────────────────────────────────────────────────────────────
+
+PHASE6_SOUNDS = {
+    "breaker_click_lv": ("minecraft:block.lever.click", "LV breaker click", "NS-Schalter klickt"),
+    "breaker_clunk_hv": ("minecraft:block.iron_trapdoor.close", "HV breaker clunks", "HS-Schalter schaltet"),
+    "cabinet_door_open": ("minecraft:block.copper_door.open", "Cabinet door opens", "Schaltschranktuer oeffnet"),
+    "cabinet_door_close": ("minecraft:block.copper_door.close", "Cabinet door closes", "Schaltschranktuer schliesst"),
+    "loto_lock": ("minecraft:block.chain.place", "LOTO padlock latches", "LOTO-Schloss rastet ein"),
+    "sync_engage_thump": ("minecraft:block.anvil.land", "Generator synchronizes", "Generator synchronisiert"),
+    "arc_flash_bang": ("minecraft:entity.firework_rocket.large_blast", "Arc flash discharges", "Lichtbogen entlaedt sich"),
+    "trip_alarm": ("minecraft:block.note_block.bit", "Protection trip alarm", "Schutz-Ausloesealarm"),
+    "transformer_hum": ("minecraft:block.beacon.ambient", "Transformer hums", "Transformator brummt"),
+    "corona_crackle": ("minecraft:block.conduit.ambient.short", "HV corona crackles", "HS-Korona knistert"),
+    "generator_spin": ("minecraft:block.blastfurnace.fire_crackle", "Generator runs", "Generator laeuft"),
+    "wind_blade_whoosh": ("minecraft:item.elytra.flying", "Wind turbine rotates", "Windrad rotiert"),
+    "solar_inverter_hum": ("minecraft:block.beacon.ambient", "Solar inverter hums", "Solar-Wechselrichter brummt"),
+}
+
+
+def generate_phase6_recipes():
+    recipe_dir = os.path.join(DATA, NS, "recipe")
+    if os.path.isdir(recipe_dir):
+        for fn in os.listdir(recipe_dir):
+            if fn.endswith(".json"):
+                os.remove(os.path.join(recipe_dir, fn))
+    os.makedirs(recipe_dir, exist_ok=True)
+
+    emitted_results = set()
+
+    def P(item_id):
+        return f"{NS}:{item_id}"
+
+    def shaped(name, pattern, key, result_id, count=1, category="misc"):
+        write_json(os.path.join(recipe_dir, name + ".json"), {
+            "type": "minecraft:crafting_shaped",
+            "category": category,
+            "pattern": pattern,
+            "key": key,
+            "result": {"id": result_id, "count": count},
+        })
+        if result_id.startswith(NS + ":"):
+            emitted_results.add(result_id.split(":", 1)[1])
+
+    def shapeless(name, ingredients, result_id, count=1, category="misc"):
+        write_json(os.path.join(recipe_dir, name + ".json"), {
+            "type": "minecraft:crafting_shapeless",
+            "category": category,
+            "ingredients": ingredients,
+            "result": {"id": result_id, "count": count},
+        })
+        if result_id.startswith(NS + ":"):
+            emitted_results.add(result_id.split(":", 1)[1])
+
+    def smelting(name, ingredient, result_id, exp=0.7, time=200):
+        write_json(os.path.join(recipe_dir, name + ".json"), {
+            "type": "minecraft:smelting",
+            "category": "misc",
+            "ingredient": ingredient,
+            "result": {"id": result_id},
+            "experience": exp,
+            "cookingtime": time,
+        })
+        if result_id.startswith(NS + ":"):
+            emitted_results.add(result_id.split(":", 1)[1])
+
+    def blasting(name, ingredient, result_id, exp=0.7, time=100):
+        write_json(os.path.join(recipe_dir, name + ".json"), {
+            "type": "minecraft:blasting",
+            "category": "misc",
+            "ingredient": ingredient,
+            "result": {"id": result_id},
+            "experience": exp,
+            "cookingtime": time,
+        })
+        if result_id.startswith(NS + ":"):
+            emitted_results.add(result_id.split(":", 1)[1])
+
+    # ---- 1. Materials (10 items) ----
+    shapeless("electrical_steel_dust",
+              ["#c:dusts/steel", "#c:dusts/silicon", "minecraft:coal"],
+              P("electrical_steel_dust"), 2)
+    smelting("electrical_steel_ingot_smelting", P("electrical_steel_dust"), P("electrical_steel_ingot"), 0.8, 200)
+    blasting("electrical_steel_ingot_blasting", P("electrical_steel_dust"), P("electrical_steel_ingot"), 0.8, 100)
+    shaped("electrical_steel_plate", ["EE"], {"E": P("electrical_steel_ingot")}, P("electrical_steel_plate"), 1)
+    shaped("electrical_steel_foil", ["PP"], {"P": P("electrical_steel_plate")}, P("electrical_steel_foil"), 4)
+    shaped("hv_porcelain_disc",
+           ["CQ", "QC"],
+           {"C": "minecraft:clay_ball", "Q": "#c:dusts/quartz"},
+           P("hv_porcelain_disc"), 4)
+    shaped("hv_insulation_tape",
+           ["RDR", " S ", "RDR"],
+           {"R": "syscore:rubber_sheet", "D": "syscore:dielectric_compound", "S": "syscore:silicone_sheet"},
+           P("hv_insulation_tape"), 4)
+    shaped("tungsten_copper_contact",
+           ["TC", "CT"],
+           {"T": "#c:ingots/tungsten", "C": "#c:ingots/copper"},
+           P("tungsten_copper_contact"), 2)
+    shaped("nbti_superconductor_ingot",
+           ["NTN", "TCT", "NTN"],
+           {"N": "#c:ingots/niobium", "T": "#c:ingots/titanium", "C": "minecraft:copper_ingot"},
+           P("nbti_superconductor_ingot"), 2)
+    shaped("nbti_superconductor_wire",
+           ["I", "I"],
+           {"I": P("nbti_superconductor_ingot")},
+           P("nbti_superconductor_wire"), 4)
+    shaped("nbti_superconductor_coil",
+           ["WWW", "WPW", "WWW"],
+           {"W": P("nbti_superconductor_wire"), "P": "syscore:ptfe_sheet"},
+           P("nbti_superconductor_coil"), 1)
+
+    # ---- 2. Fluids / Buckets (5 buckets) ----
+    shapeless("molten_electrical_steel_bucket",
+              ["minecraft:bucket", P("electrical_steel_dust"), P("electrical_steel_dust"),
+               "minecraft:blaze_powder", "minecraft:coal"],
+              P("molten_electrical_steel_bucket"), 1)
+    shapeless("transformer_oil_bucket",
+              ["minecraft:bucket", "syscore:raw_latex_bucket", "syscore:industrial_grease",
+               "minecraft:coal", "syscore:dielectric_compound"],
+              P("transformer_oil_bucket"), 1)
+    shapeless("sf6_gas_bucket",
+              ["minecraft:bucket", "syscore:liquid_fluorine_bucket", "#c:dusts/sulfur",
+               "syscore:gas_canister"],
+              P("sf6_gas_bucket"), 1)
+    shapeless("battery_acid_bucket",
+              ["minecraft:bucket", "syscore:sulfuric_acid_bucket", "minecraft:water_bucket",
+               "#c:dusts/sulfur"],
+              P("battery_acid_bucket"), 1)
+    shapeless("lithium_electrolyte_bucket",
+              ["minecraft:bucket", "syscore:lithium_pellet", "syscore:lithium_pellet",
+               "syscore:dielectric_compound", "minecraft:water_bucket"],
+              P("lithium_electrolyte_bucket"), 1)
+
+    # ---- 3. Assemblies (18 items) ----
+    shapeless("varnished_core_lamination",
+              [P("electrical_steel_foil"), "syscore:dielectric_compound"],
+              P("varnished_core_lamination"), 2)
+    shaped("laminated_core_stack",
+           ["LLL", "LSL", "LLL"],
+           {"L": P("varnished_core_lamination"), "S": "#c:screws/steel"},
+           P("laminated_core_stack"), 1)
+    shaped("wound_transformer_coil",
+           ["CTC", "TIT", "CTC"],
+           {"C": "#c:coils/copper", "T": P("hv_insulation_tape"), "I": P("laminated_core_stack")},
+           P("wound_transformer_coil"), 1)
+    shaped("arc_chute",
+           ["P P", "PBP", "PCP"],
+           {"P": P("hv_porcelain_disc"), "B": "#c:plates/steel", "C": P("tungsten_copper_contact")},
+           P("arc_chute"), 1)
+    shaped("spring_trip_actuator",
+           ["SRS", "PMP", " B "],
+           {"S": "#c:springs/steel", "R": "#c:rods/steel", "P": "#c:plates/steel",
+            "M": "syscore:motor_lv", "B": "#c:bolts/steel"},
+           P("spring_trip_actuator"), 1)
+    shaped("current_sensor_coil",
+           [" W ", "WRW", " W "],
+           {"W": "#c:wires/red_alloy", "R": "syscore:resistor"},
+           P("current_sensor_coil"), 1)
+    shaped("trip_relay_unit",
+           ["SCS", "ABA", " D "],
+           {"S": P("current_sensor_coil"), "C": "#c:circuits/lv", "A": P("spring_trip_actuator"),
+            "B": "syscore:red_alloy_bus", "D": "syscore:dielectric_compound"},
+           P("trip_relay_unit"), 1)
+    shaped("stator_segment",
+           ["CLC", "ELE", "CLC"],
+           {"C": "#c:coils/copper", "L": P("laminated_core_stack"), "E": P("electrical_steel_plate")},
+           P("stator_segment"), 1)
+    shaped("rotor_assembly",
+           [" S ", "ERE", " G "],
+           {"S": P("stator_segment"), "E": P("electrical_steel_plate"),
+            "R": "#c:rods/steel", "G": "syscore:ball_bearing"},
+           P("rotor_assembly"), 1)
+    shaped("exciter_unit",
+           ["RCR", "QMQ", " B "],
+           {"R": "syscore:resistor", "C": "syscore:capacitor", "Q": "syscore:quartz_oscillator",
+            "M": "#c:coils/cupronickel", "B": "syscore:copper_clad_board"},
+           P("exciter_unit"), 1)
+    shaped("sync_governor_module",
+           ["QCT", "EBE", " S "],
+           {"Q": "syscore:quartz_oscillator", "C": "#c:circuits/mv", "T": P("trip_relay_unit"),
+            "E": P("exciter_unit"), "B": "syscore:control_panel_lv", "S": "#c:screws/steel"},
+           P("sync_governor_module"), 1)
+    shaped("coated_electrode_foil",
+           ["AGA", " L "],
+           {"A": "#c:foils/aluminum", "G": "#c:dusts/graphite", "L": "syscore:lithium_pellet"},
+           P("coated_electrode_foil"), 2)
+    shaped("cell_separator",
+           ["RRR", "DDD"],
+           {"R": "syscore:rubber_sheet", "D": "syscore:dielectric_compound"},
+           P("cell_separator"), 4)
+    shaped("battery_cell",
+           [" E ", "CSB", " E "],
+           {"E": P("coated_electrode_foil"), "C": "#c:plates/copper",
+            "S": P("cell_separator"), "B": "#c:plates/steel"},
+           P("battery_cell"), 2)
+    shaped("bms_controller_board",
+           ["QCR", "PBP", " T "],
+           {"Q": "syscore:quartz_oscillator", "C": "#c:circuits/lv", "R": "syscore:resistor",
+            "P": "syscore:capacitor", "B": "syscore:phenolic_board", "T": P("current_sensor_coil")},
+           P("bms_controller_board"), 1)
+    shaped("copper_busbar",
+           ["CCC", "BBB"],
+           {"C": "#c:plates/copper", "B": "#c:bolts/brass"},
+           P("copper_busbar"), 2)
+    shaped("battery_module",
+           ["CBC", "MSM", "CBC"],
+           {"C": P("battery_cell"), "B": P("copper_busbar"),
+            "M": P("bms_controller_board"), "S": "#c:plates/steel"},
+           P("battery_module"), 1)
+    shaped("battery_rack_unit",
+           ["PMP", "MBM", "PMP"],
+           {"P": "#c:plates/steel", "M": P("battery_module"), "B": P("copper_busbar")},
+           P("battery_rack_unit"), 1)
+
+    # ---- 4. Solar Chain (13 items) ----
+    shaped("crude_solar_cell",
+           ["GCG", "QSQ", "R R"],
+           {"G": "#c:glass_panes", "C": "#c:wires/copper", "Q": "#c:dusts/quartz",
+            "S": "#c:dusts/silicon", "R": "minecraft:redstone"},
+           P("crude_solar_cell"), 2)
+    shaped("solar_cell_matrix_t1",
+           ["CCC", "CBC", "CCC"],
+           {"C": P("crude_solar_cell"), "B": "syscore:red_alloy_bus"},
+           P("solar_cell_matrix_t1"), 1)
+    shaped("junction_box_lv",
+           ["PCP", "RWR", "PSP"],
+           {"P": "#c:plates/iron", "C": "syscore:lapis_capacitor",
+            "R": "syscore:rubber_ring", "W": "syscore:insulated_copper_cable", "S": "#c:screws/iron"},
+           P("junction_box_lv"), 1)
+    shaped("doped_silicon_cell",
+           ["GLG", "RWR", "CSC"],
+           {"G": "#c:glass_panes", "L": "#c:dusts/lapis", "R": "minecraft:redstone",
+            "W": "#c:wafers/silicon", "C": "#c:foils/silver", "S": "#c:dusts/silicon"},
+           P("doped_silicon_cell"), 2)
+    shaped("solar_cell_matrix_t2",
+           ["DDD", "DWD", "DDD"],
+           {"D": P("doped_silicon_cell"), "W": "syscore:insulated_silver_cable"},
+           P("solar_cell_matrix_t2"), 1)
+    shaped("tempered_solar_glass",
+           ["GQG", "QSQ", "GQG"],
+           {"G": "#c:glass_blocks", "Q": "#c:dusts/quartz", "S": "#c:plates/silicone"},
+           P("tempered_solar_glass"), 4)
+    shaped("junction_box_mv",
+           ["PCP", "TWT", "PBP"],
+           {"P": "#c:plates/aluminum", "C": "syscore:capacitor", "T": P("hv_insulation_tape"),
+            "W": "syscore:insulated_gold_cable", "B": P("junction_box_lv")},
+           P("junction_box_mv"), 1)
+    shaped("tandem_solar_cell",
+           ["TWT", "GDC", "TWT"],
+           {"T": P("tempered_solar_glass"), "W": "#c:wafers/germanium", "G": "#c:foils/gold",
+            "D": P("doped_silicon_cell"), "C": "#c:circuits/mv"},
+           P("tandem_solar_cell"), 2)
+    shaped("solar_cell_matrix_t3",
+           ["TTT", "TGT", "TTT"],
+           {"T": P("tandem_solar_cell"), "G": "#c:wires/gold"},
+           P("solar_cell_matrix_t3"), 1)
+    shaped("mppt_micro_inverter",
+           ["QCT", "EBE", "S S"],
+           {"Q": "syscore:quartz_oscillator", "C": "#c:circuits/mv", "T": "syscore:tantalum_capacitor",
+            "E": P("junction_box_mv"), "B": "syscore:copper_clad_board", "S": "#c:foils/silver"},
+           P("mppt_micro_inverter"), 1)
+    shaped("multi_junction_cell",
+           ["ATA", "CMC", "ATA"],
+           {"A": P("anti_reflective_optics"), "T": P("tandem_solar_cell"),
+            "C": "#c:circuits/hv", "M": "syscore:ptfe_quantum_board"},
+           P("multi_junction_cell"), 2)
+    shaped("solar_cell_matrix_t4",
+           ["MMM", "MNM", "MMM"],
+           {"M": P("multi_junction_cell"), "N": P("nbti_superconductor_wire")},
+           P("solar_cell_matrix_t4"), 1)
+    shaped("anti_reflective_optics",
+           ["PQP", "QTQ", "PQP"],
+           {"P": "syscore:ptfe_sheet", "Q": "minecraft:quartz", "T": P("tempered_solar_glass")},
+           P("anti_reflective_optics"), 2)
+
+    # ---- 5. Power Cables (7 cables) ----
+    shaped("power_cable_600v",
+           ["RRR", "CCC", "RRR"],
+           {"R": "syscore:rubber_sheet", "C": "syscore:power_cable_230v"},
+           P("power_cable_600v"), 2)
+    shaped("power_cable_1kv",
+           ["RRR", "CTC", "RRR"],
+           {"R": "syscore:rubber_sheet", "C": P("power_cable_600v"), "T": "#c:wires/tin"},
+           P("power_cable_1kv"), 2)
+    shaped("power_cable_20kv",
+           ["ITI", "SCS", "ITI"],
+           {"I": P("hv_insulation_tape"), "T": "syscore:silicone_sheet",
+            "S": "#c:wires/silver", "C": P("power_cable_1kv")},
+           P("power_cable_20kv"), 2)
+    shaped("power_cable_20kv_heavy",
+           ["III", "CBC", "III"],
+           {"I": P("hv_insulation_tape"), "C": P("power_cable_20kv"), "B": P("copper_busbar")},
+           P("power_cable_20kv_heavy"), 2)
+    shaped("power_cable_110kv",
+           ["IPI", "ACA", "IPI"],
+           {"I": P("hv_insulation_tape"), "P": "syscore:ptfe_sheet",
+            "A": "#c:wires/aluminum", "C": P("power_cable_20kv_heavy")},
+           P("power_cable_110kv"), 2)
+    shaped("power_cable_380kv",
+           ["IPI", "NCN", "IPI"],
+           {"I": P("hv_insulation_tape"), "P": P("hv_porcelain_disc"),
+            "N": P("nbti_superconductor_wire"), "C": P("power_cable_110kv")},
+           P("power_cable_380kv"), 2)
+    shaped("power_cable_380kv_ultra",
+           ["PQP", "NCN", "PQP"],
+           {"P": "syscore:ptfe_sheet", "Q": "syscore:liquid_helium_bucket",
+            "N": P("nbti_superconductor_coil"), "C": P("power_cable_380kv")},
+           P("power_cable_380kv_ultra"), 2)
+
+    # ---- 6. Terminal Clamps (8 items) ----
+    shaped("feed_through_clamp",
+           [" B ", "PCP", " S "],
+           {"B": "#c:bolts/brass", "P": "#c:plates/copper", "C": "syscore:power_cable_230v", "S": "#c:screws/iron"},
+           P("feed_through_clamp"), 2)
+    shaped("breaker_clamp",
+           ["RTR", "ACA", " S "],
+           {"R": "syscore:red_alloy_bus", "T": P("trip_relay_unit"),
+            "A": P("spring_trip_actuator"), "C": P("feed_through_clamp"), "S": "#c:screws/steel"},
+           P("breaker_clamp"), 1)
+    shaped("metering_clamp",
+           ["QCQ", "SFS", " B "],
+           {"Q": "syscore:quartz_oscillator", "C": P("current_sensor_coil"),
+            "S": "#c:wires/silver", "F": P("feed_through_clamp"), "B": "syscore:phenolic_board"},
+           P("metering_clamp"), 1)
+    shaped("it_ups_feed_clamp",
+           ["BUB", "DFD", " C "],
+           {"B": "syscore:red_alloy_bus", "U": "syscore:psu_lv",
+            "D": "syscore:dielectric_compound", "F": P("feed_through_clamp"), "C": "#c:circuits/lv"},
+           P("it_ups_feed_clamp"), 1)
+    shaped("exotic_48v_converter_clamp",
+           ["RCR", "DFD", " B "],
+           {"R": "syscore:resistor", "C": "syscore:capacitor",
+            "D": "syscore:dielectric_compound", "F": P("feed_through_clamp"), "B": "syscore:copper_clad_board"},
+           P("exotic_48v_converter_clamp"), 1)
+    shaped("hv_feed_through_clamp",
+           ["PIP", "BFB", " T "],
+           {"P": P("hv_porcelain_disc"), "I": P("hv_insulation_tape"),
+            "B": P("copper_busbar"), "F": P("feed_through_clamp"), "T": "#c:bolts/steel"},
+           P("hv_feed_through_clamp"), 1)
+    shaped("hv_breaker_clamp",
+           ["ATA", "CFC", " R "],
+           {"A": P("arc_chute"), "T": P("trip_relay_unit"),
+            "C": P("tungsten_copper_contact"), "F": P("hv_feed_through_clamp"), "R": P("spring_trip_actuator")},
+           P("hv_breaker_clamp"), 1)
+    shaped("isolator_loto_clamp",
+           ["P P", "CFC", " L "],
+           {"P": P("hv_porcelain_disc"), "C": P("tungsten_copper_contact"),
+            "F": P("hv_feed_through_clamp"), "L": "minecraft:lever"},
+           P("isolator_loto_clamp"), 1)
+
+    # ---- 7. Doors & E-Stop (5 items) ----
+    shaped("switchboard_door_small_solid",
+           ["PP", "PP", "SB"],
+           {"P": "#c:plates/steel", "S": "#c:screws/steel", "B": "#c:bolts/steel"},
+           P("switchboard_door_small_solid"), 1)
+    shaped("switchboard_door_small_windowed",
+           ["PP", "PG", "SB"],
+           {"P": "#c:plates/steel", "G": "#c:glass_panes", "S": "#c:screws/steel", "B": "#c:bolts/steel"},
+           P("switchboard_door_small_windowed"), 1)
+    shaped("switchboard_door_tall_solid",
+           ["D", "P", "D"],
+           {"D": P("switchboard_door_small_solid"), "P": "#c:plates/steel"},
+           P("switchboard_door_tall_solid"), 1)
+    shaped("switchboard_door_tall_windowed",
+           ["D", "G", "D"],
+           {"D": P("switchboard_door_small_windowed"), "G": "#c:glass_panes"},
+           P("switchboard_door_tall_windowed"), 1)
+    shaped("e_stop_pillar",
+           [" R ", "PSP", " B "],
+           {"R": "minecraft:redstone_block", "P": "#c:plates/steel",
+            "S": "syscore:red_alloy_bus", "B": "minecraft:lever"},
+           P("e_stop_pillar"), 1)
+
+    # ---- 8. Switchboards PT1..PT8 (8 blocks) ----
+    sb_mats = [
+        (1, "syscore:machine_frame_lv", "#c:plates/iron", P("feed_through_clamp"), "syscore:power_cable_230v", "#c:circuits/primitive"),
+        (2, "syscore:machine_frame_lv", "#c:plates/steel", P("breaker_clamp"), P("power_cable_600v"), "#c:circuits/lv"),
+        (3, "syscore:machine_frame_mv", "#c:plates/steel", P("breaker_clamp"), P("power_cable_1kv"), "#c:circuits/lv"),
+        (4, "syscore:machine_frame_mv", "#c:plates/aluminum", P("hv_breaker_clamp"), P("power_cable_20kv"), "#c:circuits/mv"),
+        (5, "syscore:machine_frame_hv", "#c:plates/aluminum", P("hv_breaker_clamp"), P("power_cable_20kv_heavy"), "#c:circuits/mv"),
+        (6, "syscore:machine_frame_hv", "#c:plates/titanium", P("hv_breaker_clamp"), P("power_cable_110kv"), "#c:circuits/hv"),
+        (7, "syscore:machine_frame_ev", "#c:plates/titanium", P("isolator_loto_clamp"), P("power_cable_380kv"), "#c:circuits/ev"),
+        (8, "syscore:machine_frame_ev", "#c:plates/tungsten", P("isolator_loto_clamp"), P("power_cable_380kv_ultra"), "#c:circuits/ev"),
+    ]
+    for lvl, frame, plate, clamp, cable, circ in sb_mats:
+        shaped(f"switchboard_pt{lvl}",
+               ["PCP", "KFK", "PBP"],
+               {"P": plate, "C": circ, "K": clamp, "F": frame, "B": cable},
+               P(f"switchboard_pt{lvl}"), 1)
+
+    # ---- 9. Transformer Structure Blocks & Bushings (10 blocks) ----
+    shaped("transformer_tank_casing",
+           ["PEP", "ESE", "PEP"],
+           {"P": "#c:plates/steel", "E": P("electrical_steel_plate"), "S": "#c:screws/steel"},
+           P("transformer_tank_casing"), 4)
+    shaped("transformer_core_block",
+           ["LLL", "LBL", "LLL"],
+           {"L": P("laminated_core_stack"), "B": P("copper_busbar")},
+           P("transformer_core_block"), 2)
+    shaped("transformer_radiator",
+           ["PIP", "RIR", "PIP"],
+           {"P": "#c:plates/steel", "I": "minecraft:iron_bars", "R": "syscore:rubber_hose"},
+           P("transformer_radiator"), 2)
+    shaped("transformer_conservator",
+           [" P ", "GTG", " P "],
+           {"P": P("transformer_tank_casing"), "G": "#c:glass_blocks", "T": "syscore:rubber_hose"},
+           P("transformer_conservator"), 1)
+    bushings = [
+        ("transformer_bushing_230v", "syscore:rubber_ring", "syscore:power_cable_230v", "#c:rods/copper"),
+        ("transformer_bushing_600v", "syscore:rubber_sheet", P("power_cable_600v"), "#c:rods/copper"),
+        ("transformer_bushing_1kv", "syscore:silicone_ring", P("power_cable_1kv"), "#c:rods/steel"),
+        ("transformer_bushing_20kv", P("hv_porcelain_disc"), P("power_cable_20kv"), "#c:rods/aluminum"),
+        ("transformer_bushing_110kv", P("hv_porcelain_disc"), P("power_cable_110kv"), "#c:rods/titanium"),
+        ("transformer_bushing_380kv", P("hv_porcelain_disc"), P("power_cable_380kv"), "#c:rods/tungsten"),
+    ]
+    for bid, ins, cab, rod in bushings:
+        shaped(bid,
+               [" R ", "ICI", " B "],
+               {"R": rod, "I": ins, "C": cab, "B": P("copper_busbar")},
+               P(bid), 2)
+
+    # ---- 10. Transformer Controllers PT1..PT8 (8 blocks) ----
+    tr_specs = [
+        (1, P("switchboard_pt1"), P("transformer_bushing_230v"), P("wound_transformer_coil"), "#c:circuits/primitive"),
+        (2, P("switchboard_pt2"), P("transformer_bushing_600v"), P("wound_transformer_coil"), "#c:circuits/lv"),
+        (3, P("switchboard_pt3"), P("transformer_bushing_1kv"), P("wound_transformer_coil"), "#c:circuits/lv"),
+        (4, P("switchboard_pt4"), P("transformer_bushing_20kv"), P("transformer_core_block"), "#c:circuits/mv"),
+        (5, P("switchboard_pt5"), P("transformer_bushing_20kv"), P("transformer_core_block"), "#c:circuits/mv"),
+        (6, P("switchboard_pt6"), P("transformer_bushing_110kv"), P("transformer_core_block"), "#c:circuits/hv"),
+        (7, P("switchboard_pt7"), P("transformer_bushing_380kv"), P("nbti_superconductor_coil"), "#c:circuits/ev"),
+        (8, P("switchboard_pt8"), P("transformer_bushing_380kv"), P("nbti_superconductor_coil"), "#c:circuits/ev"),
+    ]
+    for lvl, sb, bush, coil, circ in tr_specs:
+        shaped(f"transformer_controller_pt{lvl}",
+               ["BCT", "KSK", "WFW"],
+               {"B": bush, "C": circ, "T": P("trip_relay_unit"), "K": P("transformer_tank_casing"),
+                "S": sb, "W": coil, "F": "syscore:control_panel_lv"},
+               P(f"transformer_controller_pt{lvl}"), 1)
+
+    # ---- 11. FE Converter Structure Blocks & Controllers PT1..PT8 (12 blocks) ----
+    shaped("converter_casing",
+           ["PAP", "ASA", "PAP"],
+           {"P": "#c:plates/aluminum", "A": P("electrical_steel_plate"), "S": "#c:screws/steel"},
+           P("converter_casing"), 4)
+    shaped("converter_power_module",
+           ["QCT", "EBE", " C "],
+           {"Q": "syscore:quartz_oscillator", "C": "#c:circuits/lv", "T": "syscore:capacitor",
+            "E": P("copper_busbar"), "B": "syscore:copper_clad_board"},
+           P("converter_power_module"), 2)
+    shaped("converter_heatsink",
+           ["APA", "APA", "APA"],
+           {"A": "#c:plates/aluminum", "P": "#c:rods/aluminum"},
+           P("converter_heatsink"), 2)
+    shaped("fe_converter_port",
+           ["PBP", "RCR", "PBP"],
+           {"P": P("converter_casing"), "B": P("copper_busbar"),
+            "R": "syscore:red_alloy_bus", "C": "syscore:cable_harness_lv"},
+           P("fe_converter_port"), 1)
+    for lvl in range(1, 9):
+        circ = ("#c:circuits/primitive" if lvl == 1
+                else "#c:circuits/lv" if lvl <= 3
+                else "#c:circuits/mv" if lvl <= 5
+                else "#c:circuits/hv" if lvl == 6
+                else "#c:circuits/ev")
+        core = P("nbti_superconductor_coil") if lvl >= 7 else P("converter_power_module")
+        shaped(f"fe_converter_controller_pt{lvl}",
+               ["MCH", "KSK", "PFP"],
+               {"M": core, "C": circ, "H": P("converter_heatsink"), "K": P("converter_casing"),
+                "S": P(f"switchboard_pt{lvl}"), "P": P("fe_converter_port"), "F": "syscore:control_panel_lv"},
+               P(f"fe_converter_controller_pt{lvl}"), 1)
+
+    # ---- 12. Generators, Turbines & Condenser (9 blocks) ----
+    shaped("turbine_casing",
+           ["PSP", "EFE", "PSP"],
+           {"P": "#c:plates/steel", "S": "#c:screws/steel",
+            "E": P("electrical_steel_plate"), "F": "syscore:machine_frame_mv"},
+           P("turbine_casing"), 4)
+    shaped("turbine_rotor_housing",
+           ["CGC", "SRS", "CGC"],
+           {"C": P("turbine_casing"), "G": "syscore:precision_gearbox",
+            "S": P("stator_segment"), "R": P("rotor_assembly")},
+           P("turbine_rotor_housing"), 2)
+    shaped("diesel_generator_pt1",
+           ["PSP", "MRM", "EFE"],
+           {"P": "syscore:piston_lv", "S": P("stator_segment"), "M": "syscore:motor_lv",
+            "R": P("rotor_assembly"), "E": P("exciter_unit"), "F": "syscore:machine_frame_lv"},
+           P("diesel_generator_pt1"), 1)
+    shaped("diesel_generator_pt2",
+           ["PGP", "SDE", "BFB"],
+           {"P": "syscore:pump_lv", "G": "syscore:precision_gearbox", "S": P("sync_governor_module"),
+            "D": P("diesel_generator_pt1"), "E": P("exciter_unit"), "B": P("copper_busbar"),
+            "F": "syscore:machine_frame_mv"},
+           P("diesel_generator_pt2"), 1)
+    shaped("synchronous_condenser_pt4",
+           ["SGS", "RFR", "ECE"],
+           {"S": P("stator_segment"), "G": P("sync_governor_module"), "R": P("rotor_assembly"),
+            "F": "syscore:heavy_chassis_t1b", "E": P("exciter_unit"), "C": P("switchboard_pt4")},
+           P("synchronous_condenser_pt4"), 1)
+    for lvl in (3, 4, 5, 6):
+        circ = "#c:circuits/lv" if lvl == 3 else ("#c:circuits/mv" if lvl <= 5 else "#c:circuits/hv")
+        shaped(f"sync_turbine_controller_pt{lvl}",
+               ["GCG", "TSK", "EWE"],
+               {"G": P("sync_governor_module"), "C": circ, "T": P("turbine_rotor_housing"),
+                "S": P(f"switchboard_pt{lvl}"), "K": P("turbine_casing"),
+                "E": P("exciter_unit"), "W": P("wound_transformer_coil")},
+               P(f"sync_turbine_controller_pt{lvl}"), 1)
+
+    # ---- 13. Energy Storage Blocks & Controllers (12 blocks) ----
+    shaped("bess_casing",
+           ["PSP", "ERE", "PSP"],
+           {"P": "#c:plates/steel", "S": "#c:screws/steel",
+            "E": "#c:plates/aluminum", "R": "syscore:rubber_sheet"},
+           P("bess_casing"), 4)
+    shaped("bess_rack_block",
+           ["CBC", "RMR", "CBC"],
+           {"C": P("bess_casing"), "B": P("copper_busbar"),
+            "R": P("battery_rack_unit"), "M": P("bms_controller_board")},
+           P("bess_rack_block"), 2)
+    shaped("smes_cryo_casing",
+           ["PTP", "SHS", "PTP"],
+           {"P": "#c:plates/titanium", "T": "syscore:ptfe_sheet",
+            "S": P("bess_casing"), "H": "syscore:liquid_helium_bucket"},
+           P("smes_cryo_casing"), 4)
+    shaped("online_ups_230v",
+           ["PMP", "BSB", "FCF"],
+           {"P": "#c:plates/steel", "M": P("bms_controller_board"), "B": P("battery_module"),
+            "S": "syscore:psu_lv", "F": P("it_ups_feed_clamp"), "C": "#c:circuits/lv"},
+           P("online_ups_230v"), 1)
+    shaped("exotic_ups_48v",
+           ["PMP", "BSB", "FCF"],
+           {"P": "#c:plates/aluminum", "M": P("bms_controller_board"), "B": P("battery_cell"),
+            "S": "syscore:dielectric_compound", "F": P("exotic_48v_converter_clamp"), "C": "#c:circuits/primitive"},
+           P("exotic_ups_48v"), 1)
+    shaped("cabinet_battery_pt2",
+           ["PBP", "RSR", "PAP"],
+           {"P": "#c:plates/steel", "B": P("bms_controller_board"), "R": P("battery_module"),
+            "S": P("switchboard_pt2"), "A": P("battery_acid_bucket")},
+           P("cabinet_battery_pt2"), 1)
+    shaped("cabinet_battery_pt3",
+           ["PBP", "RSR", "PLP"],
+           {"P": "#c:plates/aluminum", "B": P("bms_controller_board"), "R": P("battery_rack_unit"),
+            "S": P("switchboard_pt3"), "L": P("lithium_electrolyte_bucket")},
+           P("cabinet_battery_pt3"), 1)
+    for lvl in (4, 5, 6):
+        circ = "#c:circuits/mv" if lvl <= 5 else "#c:circuits/hv"
+        shaped(f"bess_controller_pt{lvl}",
+               ["MCM", "RSR", "BKB"],
+               {"M": P("bms_controller_board"), "C": circ, "R": P("bess_rack_block"),
+                "S": P(f"switchboard_pt{lvl}"), "B": P("copper_busbar"), "K": P("bess_casing")},
+               P(f"bess_controller_pt{lvl}"), 1)
+    for lvl in (7, 8):
+        shaped(f"smes_controller_pt{lvl}",
+               ["NCN", "KSK", "BMB"],
+               {"N": P("nbti_superconductor_coil"), "C": "#c:circuits/ev", "K": P("smes_cryo_casing"),
+                "S": P(f"switchboard_pt{lvl}"), "B": P("copper_busbar"), "M": P("bms_controller_board")},
+               P(f"smes_controller_pt{lvl}"), 1)
+
+    # ---- 14. Solar Panels T1..T4 & Wind Turbines (10 blocks) ----
+    shaped("solar_panel_t1",
+           ["GGG", "MMM", "PJP"],
+           {"G": "#c:glass_panes", "M": P("solar_cell_matrix_t1"),
+            "P": "#c:plates/iron", "J": P("junction_box_lv")},
+           P("solar_panel_t1"), 1)
+    shaped("solar_panel_t2",
+           ["TTT", "MMM", "PJP"],
+           {"T": P("tempered_solar_glass"), "M": P("solar_cell_matrix_t2"),
+            "P": "#c:plates/aluminum", "J": P("junction_box_lv")},
+           P("solar_panel_t2"), 1)
+    shaped("solar_panel_t3",
+           ["TTT", "MMM", "IJI"],
+           {"T": P("tempered_solar_glass"), "M": P("solar_cell_matrix_t3"),
+            "I": P("mppt_micro_inverter"), "J": P("junction_box_mv")},
+           P("solar_panel_t3"), 1)
+    shaped("solar_panel_t4",
+           ["AAA", "MMM", "IJI"],
+           {"A": P("anti_reflective_optics"), "M": P("solar_cell_matrix_t4"),
+            "I": P("mppt_micro_inverter"), "J": P("switchboard_pt4")},
+           P("solar_panel_t4"), 1)
+    shaped("small_wind_turbine",
+           [" P ", "PRP", "GBG"],
+           {"P": "#c:plates/aluminum", "R": P("rotor_assembly"),
+            "G": "syscore:basic_gearbox", "B": "syscore:machine_frame_lv"},
+           P("small_wind_turbine"), 1)
+    shaped("wind_turbine_tower",
+           ["P P", "PSP", "P P"],
+           {"P": "#c:plates/steel", "S": "#c:rods/steel"},
+           P("wind_turbine_tower"), 4)
+    shaped("wind_turbine_nacelle",
+           ["TGT", "SRS", "PMP"],
+           {"T": P("wind_turbine_tower"), "G": "syscore:heavy_gearbox_mv",
+            "S": P("stator_segment"), "R": P("rotor_assembly"),
+            "P": "#c:plates/aluminum", "M": "syscore:motor_mv"},
+           P("wind_turbine_nacelle"), 1)
+    for lvl in (3, 4, 5):
+        circ = "#c:circuits/lv" if lvl == 3 else "#c:circuits/mv"
+        shaped(f"large_wind_turbine_controller_pt{lvl}",
+               ["GCG", "NSN", "TWT"],
+               {"G": P("sync_governor_module"), "C": circ, "N": P("wind_turbine_nacelle"),
+                "S": P(f"switchboard_pt{lvl}"), "T": P("wind_turbine_tower"), "W": P("trip_relay_unit")},
+               P(f"large_wind_turbine_controller_pt{lvl}"), 1)
+
+    # Assert 100% coverage over every client item JSON.
+    items_dir = os.path.join(ASSETS, "items")
+    all_items = {os.path.splitext(fn)[0] for fn in os.listdir(items_dir) if fn.endswith(".json")}
+    missing = sorted(all_items - emitted_results)
+    if missing:
+        raise RuntimeError(f"Phase 6 recipes missing for items: {missing}")
+    print(f"Generated {len(emitted_results)} unique item recipes covering 100% of {len(all_items)} items.")
+
+
+def generate_phase6(lang_en, lang_de):
+    # Opaque 16x16 white texture for BER kinetic geometry (vertex tinting, zero #000000).
+    white = Image.new("RGBA", (16, 16), (255, 255, 255, 255))
+    _save_opaque_block_png("kinetic_white", white)
+
+    # sounds.json mapped strictly to verified vanilla MC 26.1.2 SoundEvents (no missing .ogg files).
+    sounds_json = {}
+    for sid, (vanilla_event, sub_en, sub_de) in PHASE6_SOUNDS.items():
+        sounds_json[sid] = {
+            "subtitle": f"subtitles.{NS}.{sid}",
+            "sounds": [
+                {"name": vanilla_event, "type": "event"}
+            ],
+        }
+        lang_en[f"subtitles.{NS}.{sid}"] = sub_en
+        lang_de[f"subtitles.{NS}.{sid}"] = sub_de
+    write_json(os.path.join(ASSETS, "sounds.json"), dict(sorted(sounds_json.items())))
+
+    generate_phase6_recipes()
+
+
 if __name__ == "__main__":
     main()
+
 

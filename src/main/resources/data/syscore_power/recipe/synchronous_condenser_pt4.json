@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SGS",
+    "RFR",
+    "ECE"
+  ],
+  "key": {
+    "S": "syscore_power:stator_segment",
+    "G": "syscore_power:sync_governor_module",
+    "R": "syscore_power:rotor_assembly",
+    "F": "syscore:heavy_chassis_t1b",
+    "E": "syscore_power:exciter_unit",
+    "C": "syscore_power:switchboard_pt4"
+  },
+  "result": {
+    "id": "syscore_power:synchronous_condenser_pt4",
+    "count": 1
+  }
+}

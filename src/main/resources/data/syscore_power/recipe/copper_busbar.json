@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CCC",
+    "BBB"
+  ],
+  "key": {
+    "C": "#c:plates/copper",
+    "B": "#c:bolts/brass"
+  },
+  "result": {
+    "id": "syscore_power:copper_busbar",
+    "count": 2
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CBC",
+    "RMR",
+    "CBC"
+  ],
+  "key": {
+    "C": "syscore_power:bess_casing",
+    "B": "syscore_power:copper_busbar",
+    "R": "syscore_power:battery_rack_unit",
+    "M": "syscore_power:bms_controller_board"
+  },
+  "result": {
+    "id": "syscore_power:bess_rack_block",
+    "count": 2
+  }
+}

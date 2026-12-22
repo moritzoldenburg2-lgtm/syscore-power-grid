@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GLG",
+    "RWR",
+    "CSC"
+  ],
+  "key": {
+    "G": "#c:glass_panes",
+    "L": "#c:dusts/lapis",
+    "R": "minecraft:redstone",
+    "W": "#c:wafers/silicon",
+    "C": "#c:foils/silver",
+    "S": "#c:dusts/silicon"
+  },
+  "result": {
+    "id": "syscore_power:doped_silicon_cell",
+    "count": 2
+  }
+}

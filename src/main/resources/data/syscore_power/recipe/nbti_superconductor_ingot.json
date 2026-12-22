@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "NTN",
+    "TCT",
+    "NTN"
+  ],
+  "key": {
+    "N": "#c:ingots/niobium",
+    "T": "#c:ingots/titanium",
+    "C": "minecraft:copper_ingot"
+  },
+  "result": {
+    "id": "syscore_power:nbti_superconductor_ingot",
+    "count": 2
+  }
+}

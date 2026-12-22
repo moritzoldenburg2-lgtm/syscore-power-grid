@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ITI",
+    "SCS",
+    "ITI"
+  ],
+  "key": {
+    "I": "syscore_power:hv_insulation_tape",
+    "T": "syscore:silicone_sheet",
+    "S": "#c:wires/silver",
+    "C": "syscore_power:power_cable_1kv"
+  },
+  "result": {
+    "id": "syscore_power:power_cable_20kv",
+    "count": 2
+  }
+}

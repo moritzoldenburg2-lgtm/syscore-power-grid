@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "QCT",
+    "EBE",
+    "S S"
+  ],
+  "key": {
+    "Q": "syscore:quartz_oscillator",
+    "C": "#c:circuits/mv",
+    "T": "syscore:tantalum_capacitor",
+    "E": "syscore_power:junction_box_mv",
+    "B": "syscore:copper_clad_board",
+    "S": "#c:foils/silver"
+  },
+  "result": {
+    "id": "syscore_power:mppt_micro_inverter",
+    "count": 1
+  }
+}

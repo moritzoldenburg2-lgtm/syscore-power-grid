@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PSP",
+    "ERE",
+    "PSP"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "S": "#c:screws/steel",
+    "E": "#c:plates/aluminum",
+    "R": "syscore:rubber_sheet"
+  },
+  "result": {
+    "id": "syscore_power:bess_casing",
+    "count": 4
+  }
+}

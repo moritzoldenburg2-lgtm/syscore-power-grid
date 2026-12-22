@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " W ",
+    "WRW",
+    " W "
+  ],
+  "key": {
+    "W": "#c:wires/red_alloy",
+    "R": "syscore:resistor"
+  },
+  "result": {
+    "id": "syscore_power:current_sensor_coil",
+    "count": 1
+  }
+}

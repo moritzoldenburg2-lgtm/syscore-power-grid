@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PBP",
+    "RSR",
+    "PLP"
+  ],
+  "key": {
+    "P": "#c:plates/aluminum",
+    "B": "syscore_power:bms_controller_board",
+    "R": "syscore_power:battery_rack_unit",
+    "S": "syscore_power:switchboard_pt3",
+    "L": "syscore_power:lithium_electrolyte_bucket"
+  },
+  "result": {
+    "id": "syscore_power:cabinet_battery_pt3",
+    "count": 1
+  }
+}

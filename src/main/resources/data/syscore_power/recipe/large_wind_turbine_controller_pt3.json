@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GCG",
+    "NSN",
+    "TWT"
+  ],
+  "key": {
+    "G": "syscore_power:sync_governor_module",
+    "C": "#c:circuits/lv",
+    "N": "syscore_power:wind_turbine_nacelle",
+    "S": "syscore_power:switchboard_pt3",
+    "T": "syscore_power:wind_turbine_tower",
+    "W": "syscore_power:trip_relay_unit"
+  },
+  "result": {
+    "id": "syscore_power:large_wind_turbine_controller_pt3",
+    "count": 1
+  }
+}

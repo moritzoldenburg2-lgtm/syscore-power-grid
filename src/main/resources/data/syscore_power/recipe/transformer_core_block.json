@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "LLL",
+    "LBL",
+    "LLL"
+  ],
+  "key": {
+    "L": "syscore_power:laminated_core_stack",
+    "B": "syscore_power:copper_busbar"
+  },
+  "result": {
+    "id": "syscore_power:transformer_core_block",
+    "count": 2
+  }
+}

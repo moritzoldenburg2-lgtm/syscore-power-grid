@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#c:dusts/steel",
+    "#c:dusts/silicon",
+    "minecraft:coal"
+  ],
+  "result": {
+    "id": "syscore_power:electrical_steel_dust",
+    "count": 2
+  }
+}

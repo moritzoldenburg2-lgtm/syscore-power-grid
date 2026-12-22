@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "TTT",
+    "MMM",
+    "IJI"
+  ],
+  "key": {
+    "T": "syscore_power:tempered_solar_glass",
+    "M": "syscore_power:solar_cell_matrix_t3",
+    "I": "syscore_power:mppt_micro_inverter",
+    "J": "syscore_power:junction_box_mv"
+  },
+  "result": {
+    "id": "syscore_power:solar_panel_t3",
+    "count": 1
+  }
+}

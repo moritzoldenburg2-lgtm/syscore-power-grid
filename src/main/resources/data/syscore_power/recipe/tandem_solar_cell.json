@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "TWT",
+    "GDC",
+    "TWT"
+  ],
+  "key": {
+    "T": "syscore_power:tempered_solar_glass",
+    "W": "#c:wafers/germanium",
+    "G": "#c:foils/gold",
+    "D": "syscore_power:doped_silicon_cell",
+    "C": "#c:circuits/mv"
+  },
+  "result": {
+    "id": "syscore_power:tandem_solar_cell",
+    "count": 2
+  }
+}

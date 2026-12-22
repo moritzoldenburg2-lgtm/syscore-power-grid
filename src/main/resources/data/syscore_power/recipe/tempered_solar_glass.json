@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GQG",
+    "QSQ",
+    "GQG"
+  ],
+  "key": {
+    "G": "#c:glass_blocks",
+    "Q": "#c:dusts/quartz",
+    "S": "#c:plates/silicone"
+  },
+  "result": {
+    "id": "syscore_power:tempered_solar_glass",
+    "count": 4
+  }
+}

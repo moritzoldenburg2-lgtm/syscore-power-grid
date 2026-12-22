@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BUB",
+    "DFD",
+    " C "
+  ],
+  "key": {
+    "B": "syscore:red_alloy_bus",
+    "U": "syscore:psu_lv",
+    "D": "syscore:dielectric_compound",
+    "F": "syscore_power:feed_through_clamp",
+    "C": "#c:circuits/lv"
+  },
+  "result": {
+    "id": "syscore_power:it_ups_feed_clamp",
+    "count": 1
+  }
+}

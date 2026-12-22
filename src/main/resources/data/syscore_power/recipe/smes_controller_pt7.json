@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "NCN",
+    "KSK",
+    "BMB"
+  ],
+  "key": {
+    "N": "syscore_power:nbti_superconductor_coil",
+    "C": "#c:circuits/ev",
+    "K": "syscore_power:smes_cryo_casing",
+    "S": "syscore_power:switchboard_pt7",
+    "B": "syscore_power:copper_busbar",
+    "M": "syscore_power:bms_controller_board"
+  },
+  "result": {
+    "id": "syscore_power:smes_controller_pt7",
+    "count": 1
+  }
+}

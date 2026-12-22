@@ -44,6 +44,7 @@ public class SolarPanelBlockEntity extends BlockEntity
         implements IPowerEndpoint, ILotoLockable, ITelemetryProvider, IToolInteractable {
 
     private final SolarPanelState state;
+    private boolean needsInitialRefresh = true;
 
     public SolarPanelBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState blockState) {
         this(type, pos, blockState, specOf(blockState));
@@ -52,6 +53,14 @@ public class SolarPanelBlockEntity extends BlockEntity
     public SolarPanelBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState blockState, SolarTierSpec spec) {
         super(type, pos, blockState);
         this.state = new SolarPanelState(spec);
+    }
+
+    public boolean consumeInitialRefresh() {
+        if (!needsInitialRefresh) {
+            return false;
+        }
+        needsInitialRefresh = false;
+        return true;
     }
 
     private static SolarTierSpec specOf(BlockState bs) {
@@ -159,6 +168,7 @@ public class SolarPanelBlockEntity extends BlockEntity
     public boolean setLotoLocked(boolean locked, @Nullable UUID actorId) {
         boolean ok = state.setLotoLocked(locked, actorId);
         if (ok) {
+            de.mts.syscore.power.platform.effects.PowerEffectsHelper.playLotoLatch(level, worldPosition, locked);
             markDirtyAndSync();
         }
         return ok;
@@ -324,9 +334,8 @@ public class SolarPanelBlockEntity extends BlockEntity
     public void onLoad() {
         super.onLoad();
         if (level != null && !level.isClientSide()) {
-            refreshEnvironmentFromWorld();
+            this.needsInitialRefresh = true;
             PowerProtectionRuntime.registerSolarPanel(level.dimension(), worldPosition.asLong(), this);
-            syncVisualAndClients();
         }
     }
 

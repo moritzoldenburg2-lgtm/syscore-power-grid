@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PCP",
+    "KFK",
+    "PBP"
+  ],
+  "key": {
+    "P": "#c:plates/aluminum",
+    "C": "#c:circuits/mv",
+    "K": "syscore_power:hv_breaker_clamp",
+    "F": "syscore:machine_frame_hv",
+    "B": "syscore_power:power_cable_20kv_heavy"
+  },
+  "result": {
+    "id": "syscore_power:switchboard_pt5",
+    "count": 1
+  }
+}

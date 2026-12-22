@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "DDD",
+    "DWD",
+    "DDD"
+  ],
+  "key": {
+    "D": "syscore_power:doped_silicon_cell",
+    "W": "syscore:insulated_silver_cable"
+  },
+  "result": {
+    "id": "syscore_power:solar_cell_matrix_t2",
+    "count": 1
+  }
+}

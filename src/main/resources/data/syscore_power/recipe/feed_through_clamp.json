@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " B ",
+    "PCP",
+    " S "
+  ],
+  "key": {
+    "B": "#c:bolts/brass",
+    "P": "#c:plates/copper",
+    "C": "syscore:power_cable_230v",
+    "S": "#c:screws/iron"
+  },
+  "result": {
+    "id": "syscore_power:feed_through_clamp",
+    "count": 2
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CCC",
+    "CBC",
+    "CCC"
+  ],
+  "key": {
+    "C": "syscore_power:crude_solar_cell",
+    "B": "syscore:red_alloy_bus"
+  },
+  "result": {
+    "id": "syscore_power:solar_cell_matrix_t1",
+    "count": 1
+  }
+}

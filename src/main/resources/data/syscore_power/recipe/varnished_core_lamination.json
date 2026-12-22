@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "syscore_power:electrical_steel_foil",
+    "syscore:dielectric_compound"
+  ],
+  "result": {
+    "id": "syscore_power:varnished_core_lamination",
+    "count": 2
+  }
+}

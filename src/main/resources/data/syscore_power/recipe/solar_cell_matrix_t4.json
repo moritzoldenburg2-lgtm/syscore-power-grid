@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "MMM",
+    "MNM",
+    "MMM"
+  ],
+  "key": {
+    "M": "syscore_power:multi_junction_cell",
+    "N": "syscore_power:nbti_superconductor_wire"
+  },
+  "result": {
+    "id": "syscore_power:solar_cell_matrix_t4",
+    "count": 1
+  }
+}

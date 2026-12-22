@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "RRR",
+    "CCC",
+    "RRR"
+  ],
+  "key": {
+    "R": "syscore:rubber_sheet",
+    "C": "syscore:power_cable_230v"
+  },
+  "result": {
+    "id": "syscore_power:power_cable_600v",
+    "count": 2
+  }
+}

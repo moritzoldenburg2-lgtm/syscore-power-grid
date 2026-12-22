@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PCP",
+    "TWT",
+    "PBP"
+  ],
+  "key": {
+    "P": "#c:plates/aluminum",
+    "C": "syscore:capacitor",
+    "T": "syscore_power:hv_insulation_tape",
+    "W": "syscore:insulated_gold_cable",
+    "B": "syscore_power:junction_box_lv"
+  },
+  "result": {
+    "id": "syscore_power:junction_box_mv",
+    "count": 1
+  }
+}

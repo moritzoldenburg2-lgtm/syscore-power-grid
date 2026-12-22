@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "QCT",
+    "EBE",
+    " C "
+  ],
+  "key": {
+    "Q": "syscore:quartz_oscillator",
+    "C": "#c:circuits/lv",
+    "T": "syscore:capacitor",
+    "E": "syscore_power:copper_busbar",
+    "B": "syscore:copper_clad_board"
+  },
+  "result": {
+    "id": "syscore_power:converter_power_module",
+    "count": 2
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BCT",
+    "KSK",
+    "WFW"
+  ],
+  "key": {
+    "B": "syscore_power:transformer_bushing_20kv",
+    "C": "#c:circuits/mv",
+    "T": "syscore_power:trip_relay_unit",
+    "K": "syscore_power:transformer_tank_casing",
+    "S": "syscore_power:switchboard_pt5",
+    "W": "syscore_power:transformer_core_block",
+    "F": "syscore:control_panel_lv"
+  },
+  "result": {
+    "id": "syscore_power:transformer_controller_pt5",
+    "count": 1
+  }
+}

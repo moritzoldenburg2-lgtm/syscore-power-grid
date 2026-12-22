@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:bucket",
+    "syscore:lithium_pellet",
+    "syscore:lithium_pellet",
+    "syscore:dielectric_compound",
+    "minecraft:water_bucket"
+  ],
+  "result": {
+    "id": "syscore_power:lithium_electrolyte_bucket",
+    "count": 1
+  }
+}

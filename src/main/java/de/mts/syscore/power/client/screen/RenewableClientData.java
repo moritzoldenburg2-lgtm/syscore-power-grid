@@ -69,6 +69,15 @@ public record RenewableClientData(
         }
     }
 
+    public static @Nullable RenewableClientData getIfPresent(@Nullable BlockPos pos) {
+        if (pos == null) {
+            return null;
+        }
+        synchronized (BY_POS) {
+            return BY_POS.get(pos);
+        }
+    }
+
     public static void set(RenewableClientData data) {
         if (data != null) {
             current = data;

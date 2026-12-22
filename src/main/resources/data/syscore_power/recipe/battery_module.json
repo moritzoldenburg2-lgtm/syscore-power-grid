@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CBC",
+    "MSM",
+    "CBC"
+  ],
+  "key": {
+    "C": "syscore_power:battery_cell",
+    "B": "syscore_power:copper_busbar",
+    "M": "syscore_power:bms_controller_board",
+    "S": "#c:plates/steel"
+  },
+  "result": {
+    "id": "syscore_power:battery_module",
+    "count": 1
+  }
+}

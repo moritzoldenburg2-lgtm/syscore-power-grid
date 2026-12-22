@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " R ",
+    "ICI",
+    " B "
+  ],
+  "key": {
+    "R": "#c:rods/steel",
+    "I": "syscore:silicone_ring",
+    "C": "syscore_power:power_cable_1kv",
+    "B": "syscore_power:copper_busbar"
+  },
+  "result": {
+    "id": "syscore_power:transformer_bushing_1kv",
+    "count": 2
+  }
+}

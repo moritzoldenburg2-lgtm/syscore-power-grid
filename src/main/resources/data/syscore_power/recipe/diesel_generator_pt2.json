@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PGP",
+    "SDE",
+    "BFB"
+  ],
+  "key": {
+    "P": "syscore:pump_lv",
+    "G": "syscore:precision_gearbox",
+    "S": "syscore_power:sync_governor_module",
+    "D": "syscore_power:diesel_generator_pt1",
+    "E": "syscore_power:exciter_unit",
+    "B": "syscore_power:copper_busbar",
+    "F": "syscore:machine_frame_mv"
+  },
+  "result": {
+    "id": "syscore_power:diesel_generator_pt2",
+    "count": 1
+  }
+}

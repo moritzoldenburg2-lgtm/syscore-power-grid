@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PBP",
+    "RSR",
+    "PAP"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "B": "syscore_power:bms_controller_board",
+    "R": "syscore_power:battery_module",
+    "S": "syscore_power:switchboard_pt2",
+    "A": "syscore_power:battery_acid_bucket"
+  },
+  "result": {
+    "id": "syscore_power:cabinet_battery_pt2",
+    "count": 1
+  }
+}

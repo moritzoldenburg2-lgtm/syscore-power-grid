@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PQP",
+    "QTQ",
+    "PQP"
+  ],
+  "key": {
+    "P": "syscore:ptfe_sheet",
+    "Q": "minecraft:quartz",
+    "T": "syscore_power:tempered_solar_glass"
+  },
+  "result": {
+    "id": "syscore_power:anti_reflective_optics",
+    "count": 2
+  }
+}

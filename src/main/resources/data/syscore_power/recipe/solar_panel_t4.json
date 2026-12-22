@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "AAA",
+    "MMM",
+    "IJI"
+  ],
+  "key": {
+    "A": "syscore_power:anti_reflective_optics",
+    "M": "syscore_power:solar_cell_matrix_t4",
+    "I": "syscore_power:mppt_micro_inverter",
+    "J": "syscore_power:switchboard_pt4"
+  },
+  "result": {
+    "id": "syscore_power:solar_panel_t4",
+    "count": 1
+  }
+}

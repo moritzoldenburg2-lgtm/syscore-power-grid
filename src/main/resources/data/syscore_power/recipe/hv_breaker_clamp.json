@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ATA",
+    "CFC",
+    " R "
+  ],
+  "key": {
+    "A": "syscore_power:arc_chute",
+    "T": "syscore_power:trip_relay_unit",
+    "C": "syscore_power:tungsten_copper_contact",
+    "F": "syscore_power:hv_feed_through_clamp",
+    "R": "syscore_power:spring_trip_actuator"
+  },
+  "result": {
+    "id": "syscore_power:hv_breaker_clamp",
+    "count": 1
+  }
+}

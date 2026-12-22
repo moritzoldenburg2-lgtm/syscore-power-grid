@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "RTR",
+    "ACA",
+    " S "
+  ],
+  "key": {
+    "R": "syscore:red_alloy_bus",
+    "T": "syscore_power:trip_relay_unit",
+    "A": "syscore_power:spring_trip_actuator",
+    "C": "syscore_power:feed_through_clamp",
+    "S": "#c:screws/steel"
+  },
+  "result": {
+    "id": "syscore_power:breaker_clamp",
+    "count": 1
+  }
+}

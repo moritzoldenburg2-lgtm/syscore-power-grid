@@ -192,6 +192,7 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
     public boolean setLotoLocked(boolean locked, @Nullable UUID actorId) {
         boolean ok = bay.setLotoLocked(locked, actorId);
         if (ok) {
+            de.mts.syscore.power.platform.effects.PowerEffectsHelper.playLotoLatch(level, worldPosition, locked);
             markDirtyAndSync();
         }
         return ok;
@@ -311,6 +312,8 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
         }
         boolean ok = bay.closeBreaker();
         if (ok) {
+            de.mts.syscore.power.platform.effects.PowerEffectsHelper.playBreakerToggle(
+                    level, worldPosition, bay.tierLevel() >= 4);
             markDirtyAndSync();
         }
         return ok;
@@ -322,6 +325,8 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
             return false;
         }
         bay.openBreaker();
+        de.mts.syscore.power.platform.effects.PowerEffectsHelper.playBreakerToggle(
+                level, worldPosition, bay.tierLevel() >= 4);
         markDirtyAndSync();
         return true;
     }
@@ -334,6 +339,8 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
         boolean ok = bay.resetTrip();
         if (ok) {
             bay.clearLockout();
+            de.mts.syscore.power.platform.effects.PowerEffectsHelper.playBreakerToggle(
+                    level, worldPosition, bay.tierLevel() >= 4);
             markDirtyAndSync();
         }
         return ok;
@@ -359,8 +366,13 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
 
     /** Sets the door variant/open state (LV cabinets) and syncs. */
     public void setDoor(DoorVariant variant, boolean open) {
+        boolean wasOpen = bay.isDoorOpen();
+        DoorVariant prevVariant = bay.doorVariant();
         bay.setDoorVariant(variant);
         bay.setDoorOpen(open);
+        if (variant != DoorVariant.NONE && (wasOpen != open || prevVariant == DoorVariant.NONE)) {
+            de.mts.syscore.power.platform.effects.PowerEffectsHelper.playDoorToggle(level, worldPosition, open);
+        }
         markDirtyAndSync();
     }
 

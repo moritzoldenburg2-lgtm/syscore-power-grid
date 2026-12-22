@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GCG",
+    "TSK",
+    "EWE"
+  ],
+  "key": {
+    "G": "syscore_power:sync_governor_module",
+    "C": "#c:circuits/mv",
+    "T": "syscore_power:turbine_rotor_housing",
+    "S": "syscore_power:switchboard_pt4",
+    "K": "syscore_power:turbine_casing",
+    "E": "syscore_power:exciter_unit",
+    "W": "syscore_power:wound_transformer_coil"
+  },
+  "result": {
+    "id": "syscore_power:sync_turbine_controller_pt4",
+    "count": 1
+  }
+}

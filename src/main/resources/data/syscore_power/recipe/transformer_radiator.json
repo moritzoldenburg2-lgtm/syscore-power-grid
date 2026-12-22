@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PIP",
+    "RIR",
+    "PIP"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "I": "minecraft:iron_bars",
+    "R": "syscore:rubber_hose"
+  },
+  "result": {
+    "id": "syscore_power:transformer_radiator",
+    "count": 2
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SCS",
+    "ABA",
+    " D "
+  ],
+  "key": {
+    "S": "syscore_power:current_sensor_coil",
+    "C": "#c:circuits/lv",
+    "A": "syscore_power:spring_trip_actuator",
+    "B": "syscore:red_alloy_bus",
+    "D": "syscore:dielectric_compound"
+  },
+  "result": {
+    "id": "syscore_power:trip_relay_unit",
+    "count": 1
+  }
+}

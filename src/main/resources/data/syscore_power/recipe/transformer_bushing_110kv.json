@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " R ",
+    "ICI",
+    " B "
+  ],
+  "key": {
+    "R": "#c:rods/titanium",
+    "I": "syscore_power:hv_porcelain_disc",
+    "C": "syscore_power:power_cable_110kv",
+    "B": "syscore_power:copper_busbar"
+  },
+  "result": {
+    "id": "syscore_power:transformer_bushing_110kv",
+    "count": 2
+  }
+}

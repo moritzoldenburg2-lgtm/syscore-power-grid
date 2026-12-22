@@ -434,6 +434,7 @@ public class FeConverterControllerBlockEntity extends BlockEntity
     public boolean setLotoLocked(boolean locked, @Nullable UUID actorId) {
         boolean ok = state.setLotoLocked(locked, actorId);
         if (ok) {
+            de.mts.syscore.power.platform.effects.PowerEffectsHelper.playLotoLatch(level, worldPosition, locked);
             markDirtyAndSync();
         }
         return ok;

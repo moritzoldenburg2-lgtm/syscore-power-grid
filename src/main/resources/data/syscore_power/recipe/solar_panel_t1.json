@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GGG",
+    "MMM",
+    "PJP"
+  ],
+  "key": {
+    "G": "#c:glass_panes",
+    "M": "syscore_power:solar_cell_matrix_t1",
+    "P": "#c:plates/iron",
+    "J": "syscore_power:junction_box_lv"
+  },
+  "result": {
+    "id": "syscore_power:solar_panel_t1",
+    "count": 1
+  }
+}

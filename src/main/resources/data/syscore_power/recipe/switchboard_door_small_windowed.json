@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PP",
+    "PG",
+    "SB"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "G": "#c:glass_panes",
+    "S": "#c:screws/steel",
+    "B": "#c:bolts/steel"
+  },
+  "result": {
+    "id": "syscore_power:switchboard_door_small_windowed",
+    "count": 1
+  }
+}

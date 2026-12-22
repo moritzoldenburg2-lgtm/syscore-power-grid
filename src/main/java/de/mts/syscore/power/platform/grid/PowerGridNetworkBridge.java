@@ -296,6 +296,7 @@ public final class PowerGridNetworkBridge {
         }
 
         boolean hasActiveStorageOrFeInfeed = false;
+        double inverterAndStorageSupplyWatts = 0.0;
         double totalDemandWatts = 0.0;
         double totalAvailableSyncSupplyWatts = 0.0;
         List<de.mts.syscore.power.core.generation.GeneratorState> genStates = new ArrayList<>();
@@ -316,8 +317,10 @@ public final class PowerGridNetworkBridge {
             String id = "fe_conv_" + cv.getBlockPos().getX() + "_" + cv.getBlockPos().getY() + "_" + cv.getBlockPos().getZ();
             ConverterDirection dir = cv.state().direction();
             if (dir == ConverterDirection.FE_TO_GRID) {
-                if (cv.state().availableGridOutputWatts() > 0.0) {
+                double availOut = cv.state().availableGridOutputWatts();
+                if (availOut > 0.0) {
                     hasActiveStorageOrFeInfeed = true;
+                    inverterAndStorageSupplyWatts += availOut;
                 }
                 builder.addSource(GridPowerSource.ofFeConverter(id, node, cv.state(), v -> {
                     cv.setLiveGridVolts(v);
@@ -401,7 +404,11 @@ public final class PowerGridNetworkBridge {
             NodePos node = PowerMultiblockManager.toNodePos(attachPos);
             String id = "storage_" + st.getBlockPos().asLong();
             if (st.state().canDischarge()) {
-                hasActiveStorageOrFeInfeed = true;
+                double availDis = st.state().availableDischargeWatts();
+                if (availDis > 0.0) {
+                    hasActiveStorageOrFeInfeed = true;
+                    inverterAndStorageSupplyWatts += availDis;
+                }
                 builder.addSource(GridPowerSource.ofStorage(id + "_src", node, st.state(), v -> {
                     if (bBe != null) {
                         bBe.setLiveVolts(v);
@@ -490,6 +497,8 @@ public final class PowerGridNetworkBridge {
             if (avail <= 0L) {
                 continue;
             }
+            hasActiveStorageOrFeInfeed = true;
+            inverterAndStorageSupplyWatts += avail;
             String id = "ext_src_" + srcPos.asLong();
             builder.addSource(new GridPowerSource() {
                 @Override
@@ -586,6 +595,7 @@ public final class PowerGridNetworkBridge {
                     windInertia,
                     solveSummary.energizedFirmDemandWatts(),
                     totalAvailableSyncSupplyWatts + renewableAvailableWatts,
+                    inverterAndStorageSupplyWatts,
                     hasActiveStorageOrFeInfeed);
             double solvedHz = frequencyDynamics.getGridFrequencyHz();
             for (var gen : generators) {

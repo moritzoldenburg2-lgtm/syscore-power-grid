@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PQP",
+    "NCN",
+    "PQP"
+  ],
+  "key": {
+    "P": "syscore:ptfe_sheet",
+    "Q": "syscore:liquid_helium_bucket",
+    "N": "syscore_power:nbti_superconductor_coil",
+    "C": "syscore_power:power_cable_380kv"
+  },
+  "result": {
+    "id": "syscore_power:power_cable_380kv_ultra",
+    "count": 2
+  }
+}

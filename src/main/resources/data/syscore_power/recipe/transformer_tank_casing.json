@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PEP",
+    "ESE",
+    "PEP"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "E": "syscore_power:electrical_steel_plate",
+    "S": "#c:screws/steel"
+  },
+  "result": {
+    "id": "syscore_power:transformer_tank_casing",
+    "count": 4
+  }
+}

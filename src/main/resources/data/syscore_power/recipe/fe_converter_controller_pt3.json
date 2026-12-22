@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "MCH",
+    "KSK",
+    "PFP"
+  ],
+  "key": {
+    "M": "syscore_power:converter_power_module",
+    "C": "#c:circuits/lv",
+    "H": "syscore_power:converter_heatsink",
+    "K": "syscore_power:converter_casing",
+    "S": "syscore_power:switchboard_pt3",
+    "P": "syscore_power:fe_converter_port",
+    "F": "syscore:control_panel_lv"
+  },
+  "result": {
+    "id": "syscore_power:fe_converter_controller_pt3",
+    "count": 1
+  }
+}

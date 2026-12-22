@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PSP",
+    "EFE",
+    "PSP"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "S": "#c:screws/steel",
+    "E": "syscore_power:electrical_steel_plate",
+    "F": "syscore:machine_frame_mv"
+  },
+  "result": {
+    "id": "syscore_power:turbine_casing",
+    "count": 4
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " P ",
+    "PRP",
+    "GBG"
+  ],
+  "key": {
+    "P": "#c:plates/aluminum",
+    "R": "syscore_power:rotor_assembly",
+    "G": "syscore:basic_gearbox",
+    "B": "syscore:machine_frame_lv"
+  },
+  "result": {
+    "id": "syscore_power:small_wind_turbine",
+    "count": 1
+  }
+}

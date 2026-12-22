@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "I",
+    "I"
+  ],
+  "key": {
+    "I": "syscore_power:nbti_superconductor_ingot"
+  },
+  "result": {
+    "id": "syscore_power:nbti_superconductor_wire",
+    "count": 4
+  }
+}

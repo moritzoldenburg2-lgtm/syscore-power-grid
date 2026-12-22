@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PSP",
+    "MRM",
+    "EFE"
+  ],
+  "key": {
+    "P": "syscore:piston_lv",
+    "S": "syscore_power:stator_segment",
+    "M": "syscore:motor_lv",
+    "R": "syscore_power:rotor_assembly",
+    "E": "syscore_power:exciter_unit",
+    "F": "syscore:machine_frame_lv"
+  },
+  "result": {
+    "id": "syscore_power:diesel_generator_pt1",
+    "count": 1
+  }
+}

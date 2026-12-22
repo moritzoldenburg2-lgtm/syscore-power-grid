@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IPI",
+    "NCN",
+    "IPI"
+  ],
+  "key": {
+    "I": "syscore_power:hv_insulation_tape",
+    "P": "syscore_power:hv_porcelain_disc",
+    "N": "syscore_power:nbti_superconductor_wire",
+    "C": "syscore_power:power_cable_110kv"
+  },
+  "result": {
+    "id": "syscore_power:power_cable_380kv",
+    "count": 2
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "QCR",
+    "PBP",
+    " T "
+  ],
+  "key": {
+    "Q": "syscore:quartz_oscillator",
+    "C": "#c:circuits/lv",
+    "R": "syscore:resistor",
+    "P": "syscore:capacitor",
+    "B": "syscore:phenolic_board",
+    "T": "syscore_power:current_sensor_coil"
+  },
+  "result": {
+    "id": "syscore_power:bms_controller_board",
+    "count": 1
+  }
+}

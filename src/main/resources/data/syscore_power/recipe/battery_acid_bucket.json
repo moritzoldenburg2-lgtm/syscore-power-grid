@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:bucket",
+    "syscore:sulfuric_acid_bucket",
+    "minecraft:water_bucket",
+    "#c:dusts/sulfur"
+  ],
+  "result": {
+    "id": "syscore_power:battery_acid_bucket",
+    "count": 1
+  }
+}

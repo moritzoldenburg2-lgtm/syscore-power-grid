@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GCG",
+    "QSQ",
+    "R R"
+  ],
+  "key": {
+    "G": "#c:glass_panes",
+    "C": "#c:wires/copper",
+    "Q": "#c:dusts/quartz",
+    "S": "#c:dusts/silicon",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "syscore_power:crude_solar_cell",
+    "count": 2
+  }
+}

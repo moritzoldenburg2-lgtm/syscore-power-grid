@@ -1,0 +1,119 @@
+{
+  "arc_flash_bang": {
+    "subtitle": "subtitles.syscore_power.arc_flash_bang",
+    "sounds": [
+      {
+        "name": "minecraft:entity.firework_rocket.large_blast",
+        "type": "event"
+      }
+    ]
+  },
+  "breaker_click_lv": {
+    "subtitle": "subtitles.syscore_power.breaker_click_lv",
+    "sounds": [
+      {
+        "name": "minecraft:block.lever.click",
+        "type": "event"
+      }
+    ]
+  },
+  "breaker_clunk_hv": {
+    "subtitle": "subtitles.syscore_power.breaker_clunk_hv",
+    "sounds": [
+      {
+        "name": "minecraft:block.iron_trapdoor.close",
+        "type": "event"
+      }
+    ]
+  },
+  "cabinet_door_close": {
+    "subtitle": "subtitles.syscore_power.cabinet_door_close",
+    "sounds": [
+      {
+        "name": "minecraft:block.copper_door.close",
+        "type": "event"
+      }
+    ]
+  },
+  "cabinet_door_open": {
+    "subtitle": "subtitles.syscore_power.cabinet_door_open",
+    "sounds": [
+      {
+        "name": "minecraft:block.copper_door.open",
+        "type": "event"
+      }
+    ]
+  },
+  "corona_crackle": {
+    "subtitle": "subtitles.syscore_power.corona_crackle",
+    "sounds": [
+      {
+        "name": "minecraft:block.conduit.ambient.short",
+        "type": "event"
+      }
+    ]
+  },
+  "generator_spin": {
+    "subtitle": "subtitles.syscore_power.generator_spin",
+    "sounds": [
+      {
+        "name": "minecraft:block.blastfurnace.fire_crackle",
+        "type": "event"
+      }
+    ]
+  },
+  "loto_lock": {
+    "subtitle": "subtitles.syscore_power.loto_lock",
+    "sounds": [
+      {
+        "name": "minecraft:block.chain.place",
+        "type": "event"
+      }
+    ]
+  },
+  "solar_inverter_hum": {
+    "subtitle": "subtitles.syscore_power.solar_inverter_hum",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.ambient",
+        "type": "event"
+      }
+    ]
+  },
+  "sync_engage_thump": {
+    "subtitle": "subtitles.syscore_power.sync_engage_thump",
+    "sounds": [
+      {
+        "name": "minecraft:block.anvil.land",
+        "type": "event"
+      }
+    ]
+  },
+  "transformer_hum": {
+    "subtitle": "subtitles.syscore_power.transformer_hum",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.ambient",
+        "type": "event"
+      }
+    ]
+  },
+  "trip_alarm": {
+    "subtitle": "subtitles.syscore_power.trip_alarm",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.bit",
+        "type": "event"
+      }
+    ]
+  },
+  "wind_blade_whoosh": {
+    "subtitle": "subtitles.syscore_power.wind_blade_whoosh",
+    "sounds": [
+      {
+        "name": "minecraft:item.elytra.flying",
+        "type": "event"
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PP"
+  ],
+  "key": {
+    "P": "syscore_power:electrical_steel_plate"
+  },
+  "result": {
+    "id": "syscore_power:electrical_steel_foil",
+    "count": 4
+  }
+}

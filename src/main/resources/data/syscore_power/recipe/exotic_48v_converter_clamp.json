@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "RCR",
+    "DFD",
+    " B "
+  ],
+  "key": {
+    "R": "syscore:resistor",
+    "C": "syscore:capacitor",
+    "D": "syscore:dielectric_compound",
+    "F": "syscore_power:feed_through_clamp",
+    "B": "syscore:copper_clad_board"
+  },
+  "result": {
+    "id": "syscore_power:exotic_48v_converter_clamp",
+    "count": 1
+  }
+}

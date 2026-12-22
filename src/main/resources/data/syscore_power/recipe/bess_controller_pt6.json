@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "MCM",
+    "RSR",
+    "BKB"
+  ],
+  "key": {
+    "M": "syscore_power:bms_controller_board",
+    "C": "#c:circuits/hv",
+    "R": "syscore_power:bess_rack_block",
+    "S": "syscore_power:switchboard_pt6",
+    "B": "syscore_power:copper_busbar",
+    "K": "syscore_power:bess_casing"
+  },
+  "result": {
+    "id": "syscore_power:bess_controller_pt6",
+    "count": 1
+  }
+}

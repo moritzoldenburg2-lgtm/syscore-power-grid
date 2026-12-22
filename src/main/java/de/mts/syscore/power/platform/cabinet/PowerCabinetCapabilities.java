@@ -86,9 +86,22 @@ public final class PowerCabinetCapabilities {
         event.registerBlockEntity(SysCoreCapabilities.POWER_ENDPOINT, smallWindBe, (be, side) -> be);
         event.registerBlockEntity(SysCoreCapabilities.POWER_SOURCE, smallWindBe,
                 (be, side) -> be != null ? be.asPowerSource() : null);
-        event.registerBlockEntity(SysCoreCapabilities.LOTO_LOCKABLE, smallWindBe, (be, side) -> be);
-        event.registerBlockEntity(SysCoreCapabilities.TELEMETRY_PROVIDER, smallWindBe, (be, side) -> be);
-        event.registerBlockEntity(SysCoreCapabilities.TOOL_INTERACTABLE, smallWindBe, (be, side) -> be);
+        var smallWindBlock = PowerBlocks.SMALL_WIND_TURBINE.get();
+        event.registerBlock(SysCoreCapabilities.LOTO_LOCKABLE, (lvl, pos, state, be, side) -> {
+            var basePos = de.mts.syscore.power.platform.renewable.SmallWindTurbineBlock.basePosOf(pos, state);
+            return lvl.getBlockEntity(basePos) instanceof de.mts.syscore.power.platform.renewable.SmallWindTurbineBlockEntity sw
+                    ? sw : null;
+        }, smallWindBlock);
+        event.registerBlock(SysCoreCapabilities.TELEMETRY_PROVIDER, (lvl, pos, state, be, side) -> {
+            var basePos = de.mts.syscore.power.platform.renewable.SmallWindTurbineBlock.basePosOf(pos, state);
+            return lvl.getBlockEntity(basePos) instanceof de.mts.syscore.power.platform.renewable.SmallWindTurbineBlockEntity sw
+                    ? sw : null;
+        }, smallWindBlock);
+        event.registerBlock(SysCoreCapabilities.TOOL_INTERACTABLE, (lvl, pos, state, be, side) -> {
+            var basePos = de.mts.syscore.power.platform.renewable.SmallWindTurbineBlock.basePosOf(pos, state);
+            return lvl.getBlockEntity(basePos) instanceof de.mts.syscore.power.platform.renewable.SmallWindTurbineBlockEntity sw
+                    ? sw : null;
+        }, smallWindBlock);
 
         var largeWindBe = de.mts.syscore.power.registry.PowerBlockEntities.LARGE_WIND_TURBINE_BE.get();
         event.registerBlockEntity(SysCoreCapabilities.LOTO_LOCKABLE, largeWindBe, (be, side) -> be);

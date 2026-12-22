@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "LLL",
+    "LSL",
+    "LLL"
+  ],
+  "key": {
+    "L": "syscore_power:varnished_core_lamination",
+    "S": "#c:screws/steel"
+  },
+  "result": {
+    "id": "syscore_power:laminated_core_stack",
+    "count": 1
+  }
+}

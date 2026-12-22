@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "EE"
+  ],
+  "key": {
+    "E": "syscore_power:electrical_steel_ingot"
+  },
+  "result": {
+    "id": "syscore_power:electrical_steel_plate",
+    "count": 1
+  }
+}

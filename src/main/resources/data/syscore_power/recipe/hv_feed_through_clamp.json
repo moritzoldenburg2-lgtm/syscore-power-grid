@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PIP",
+    "BFB",
+    " T "
+  ],
+  "key": {
+    "P": "syscore_power:hv_porcelain_disc",
+    "I": "syscore_power:hv_insulation_tape",
+    "B": "syscore_power:copper_busbar",
+    "F": "syscore_power:feed_through_clamp",
+    "T": "#c:bolts/steel"
+  },
+  "result": {
+    "id": "syscore_power:hv_feed_through_clamp",
+    "count": 1
+  }
+}

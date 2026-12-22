@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "RRR",
+    "DDD"
+  ],
+  "key": {
+    "R": "syscore:rubber_sheet",
+    "D": "syscore:dielectric_compound"
+  },
+  "result": {
+    "id": "syscore_power:cell_separator",
+    "count": 4
+  }
+}

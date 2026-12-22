@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PBP",
+    "RCR",
+    "PBP"
+  ],
+  "key": {
+    "P": "syscore_power:converter_casing",
+    "B": "syscore_power:copper_busbar",
+    "R": "syscore:red_alloy_bus",
+    "C": "syscore:cable_harness_lv"
+  },
+  "result": {
+    "id": "syscore_power:fe_converter_port",
+    "count": 1
+  }
+}

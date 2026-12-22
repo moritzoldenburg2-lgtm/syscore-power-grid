@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IPI",
+    "ACA",
+    "IPI"
+  ],
+  "key": {
+    "I": "syscore_power:hv_insulation_tape",
+    "P": "syscore:ptfe_sheet",
+    "A": "#c:wires/aluminum",
+    "C": "syscore_power:power_cable_20kv_heavy"
+  },
+  "result": {
+    "id": "syscore_power:power_cable_110kv",
+    "count": 2
+  }
+}

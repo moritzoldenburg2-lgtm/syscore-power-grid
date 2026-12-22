@@ -280,6 +280,7 @@ public class SwitchboardDoorBlock extends Block implements net.minecraft.world.l
             }
         }
 
+        de.mts.syscore.power.platform.effects.PowerEffectsHelper.playDoorToggle(level, pos, targetOpen);
         return net.minecraft.world.InteractionResult.SUCCESS_SERVER;
     }
 }

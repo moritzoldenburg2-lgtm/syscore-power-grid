@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PMP",
+    "BSB",
+    "FCF"
+  ],
+  "key": {
+    "P": "#c:plates/aluminum",
+    "M": "syscore_power:bms_controller_board",
+    "B": "syscore_power:battery_cell",
+    "S": "syscore:dielectric_compound",
+    "F": "syscore_power:exotic_48v_converter_clamp",
+    "C": "#c:circuits/primitive"
+  },
+  "result": {
+    "id": "syscore_power:exotic_ups_48v",
+    "count": 1
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:bucket",
+    "syscore:liquid_fluorine_bucket",
+    "#c:dusts/sulfur",
+    "syscore:gas_canister"
+  ],
+  "result": {
+    "id": "syscore_power:sf6_gas_bucket",
+    "count": 1
+  }
+}

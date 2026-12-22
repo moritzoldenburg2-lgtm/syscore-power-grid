@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "P P",
+    "PSP",
+    "P P"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "S": "#c:rods/steel"
+  },
+  "result": {
+    "id": "syscore_power:wind_turbine_tower",
+    "count": 4
+  }
+}

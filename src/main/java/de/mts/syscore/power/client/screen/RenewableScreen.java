@@ -161,26 +161,7 @@ public class RenewableScreen extends BasePowerHmiScreen<RenewableMenu> {
             rebuildRects();
         }
 
-        List<String> lines = new ArrayList<>();
-        if (d.kind().isMultiblock()) {
-            lines.add(d.formed() ? LBL_FORMED.getString() : LBL_INCOMPLETE.getString());
-        }
-        lines.add(d.skyAccess() ? LBL_SKY_OK.getString() : LBL_SKY_BLOCKED.getString());
-        if (d.kind().isWind()) {
-            lines.add(d.rotorClear() ? LBL_ROTOR_OK.getString() : LBL_ROTOR_BLOCKED.getString());
-            lines.add(String.format(Locale.ROOT, "RPM: %.1f / %.1f", d.rotorRpm(), d.nominalRpm()));
-            lines.add(String.format(Locale.ROOT, "Y: %d | H: %.1f", d.hubAltitudeY(), d.inertia()));
-        } else {
-            lines.add(String.format(Locale.ROOT, "Eff: %.0f%%", d.effectiveFactor() * 100.0));
-        }
-        lines.add(String.format(Locale.ROOT, "Avail: %.0f W", d.availableWatts()));
-        lines.add(String.format(Locale.ROOT, "Out: %.0f W", d.suppliedWatts()));
-        lines.add(String.format(Locale.ROOT, "Peak: %d W", d.nominalWatts()));
-        lines.add(String.format(Locale.ROOT, "Grid: %.2f Hz", d.busFrequencyHz()));
-        if (d.lockoutReason() != null && d.lockoutReason() != LockoutReason.NONE) {
-            lines.add(Component.translatable("hmi.syscore_power.renewable.lockout",
-                    HmiLockoutFormatter.format(d.lockoutReason())).getString());
-        }
+        List<String> lines = buildTelemetryLines(d);
         SysCoreHmiWidgets.drawTelemetryHudBox(gui, font, panelX + PANEL_PADDING, contentY,
                 LBL_TELEMETRY.getString(), lines.toArray(new String[0]));
 
@@ -224,6 +205,36 @@ public class RenewableScreen extends BasePowerHmiScreen<RenewableMenu> {
                 }
             }
         }
+    }
+
+    /**
+     * Builds the compact telemetry lines rendered inside {@link SysCoreHmiWidgets#drawTelemetryHudBox}.
+     * Guaranteed to emit at most 8 lines even for {@link RenewableKind#LARGE_WIND} with an active lockout,
+     * preserving at least 8 px clearance above the output bar at {@code contentY + 136}.
+     */
+    public static List<String> buildTelemetryLines(RenewableClientData d) {
+        List<String> lines = new ArrayList<>(8);
+        if (d.kind().isMultiblock()) {
+            lines.add(d.formed() ? LBL_FORMED.getString() : LBL_INCOMPLETE.getString());
+        }
+        if (d.kind().isWind()) {
+            String sky = d.skyAccess() ? LBL_SKY_OK.getString() : LBL_SKY_BLOCKED.getString();
+            String rotor = d.rotorClear() ? LBL_ROTOR_OK.getString() : LBL_ROTOR_BLOCKED.getString();
+            lines.add(sky + " | " + rotor);
+            lines.add(String.format(Locale.ROOT, "RPM: %.1f / %.1f", d.rotorRpm(), d.nominalRpm()));
+            lines.add(String.format(Locale.ROOT, "Y: %d | H: %.1f", d.hubAltitudeY(), d.inertia()));
+        } else {
+            lines.add(d.skyAccess() ? LBL_SKY_OK.getString() : LBL_SKY_BLOCKED.getString());
+            lines.add(String.format(Locale.ROOT, "Eff: %.0f%%", d.effectiveFactor() * 100.0));
+        }
+        lines.add(String.format(Locale.ROOT, "Avail: %.0f W", d.availableWatts()));
+        lines.add(String.format(Locale.ROOT, "P: %.0f / %d W", d.suppliedWatts(), d.nominalWatts()));
+        lines.add(String.format(Locale.ROOT, "Grid: %.2f Hz", d.busFrequencyHz()));
+        if (d.lockoutReason() != null && d.lockoutReason() != LockoutReason.NONE) {
+            lines.add(Component.translatable("hmi.syscore_power.renewable.lockout",
+                    HmiLockoutFormatter.format(d.lockoutReason())).getString());
+        }
+        return lines;
     }
 
     private void drawSlateButton(GuiGraphicsExtractor gui, int x, int y, int w, int h,

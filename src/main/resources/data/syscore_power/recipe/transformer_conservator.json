@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " P ",
+    "GTG",
+    " P "
+  ],
+  "key": {
+    "P": "syscore_power:transformer_tank_casing",
+    "G": "#c:glass_blocks",
+    "T": "syscore:rubber_hose"
+  },
+  "result": {
+    "id": "syscore_power:transformer_conservator",
+    "count": 1
+  }
+}

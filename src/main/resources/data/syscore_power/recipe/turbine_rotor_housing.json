@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CGC",
+    "SRS",
+    "CGC"
+  ],
+  "key": {
+    "C": "syscore_power:turbine_casing",
+    "G": "syscore:precision_gearbox",
+    "S": "syscore_power:stator_segment",
+    "R": "syscore_power:rotor_assembly"
+  },
+  "result": {
+    "id": "syscore_power:turbine_rotor_housing",
+    "count": 2
+  }
+}

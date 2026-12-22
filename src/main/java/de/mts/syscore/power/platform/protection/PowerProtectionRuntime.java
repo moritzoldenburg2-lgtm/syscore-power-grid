@@ -538,21 +538,32 @@ public final class PowerProtectionRuntime {
             }
         }
 
-        // Phase 5: Refresh solar & wind world environment every 20 ticks (or immediately on server start/load tick 0).
-        if (level != null && (nowTick % 20L == 0L)) {
+        // Phase 5: Refresh solar & wind world environment every 20 ticks (or once on first loaded tick after chunk load).
+        if (level != null) {
+            boolean periodic = (nowTick % 20L == 0L);
             for (var sp : runtime.solarPanels.values()) {
-                if (sp != null && !sp.isRemoved()) {
+                if (sp != null && !sp.isRemoved() && level.isLoaded(sp.getBlockPos())
+                        && (periodic || sp.consumeInitialRefresh())) {
+                    if (periodic) {
+                        sp.consumeInitialRefresh();
+                    }
                     sp.refreshEnvironmentFromWorld();
                 }
             }
             for (var sw : runtime.smallWindTurbines.values()) {
-                if (sw != null && !sw.isRemoved()) {
+                if (sw != null && !sw.isRemoved() && level.isLoaded(sw.getBlockPos())
+                        && (periodic || sw.consumeInitialRefresh())) {
+                    if (periodic) {
+                        sw.consumeInitialRefresh();
+                    }
                     sw.refreshWindFromWorld(nowTick);
                 }
             }
-            for (var lw : runtime.largeWindTurbines.values()) {
-                if (lw != null && !lw.isRemoved()) {
-                    lw.refreshWindFromWorld(nowTick);
+            if (periodic) {
+                for (var lw : runtime.largeWindTurbines.values()) {
+                    if (lw != null && !lw.isRemoved() && level.isLoaded(lw.getBlockPos())) {
+                        lw.refreshWindFromWorld(nowTick);
+                    }
                 }
             }
         }
@@ -589,6 +600,10 @@ public final class PowerProtectionRuntime {
             BreakerPosition beforeB = beforeBreaker.get(entry.getKey());
             LockoutReason beforeL = beforeLockout.get(entry.getKey());
             if (be.bay().breakerPosition() != beforeB || be.bay().lockoutReason() != beforeL) {
+                LockoutReason afterL = be.bay().lockoutReason();
+                if (level != null && isNewLockout(beforeL, afterL)) {
+                    emitLockoutSound(level, be.getBlockPos(), afterL);
+                }
                 be.markDirtyAndSync();
             } else {
                 PowerVisualState afterV = be.bay().visualState(be.currentLoadWatts(), be.telemetry().volts());
@@ -616,6 +631,9 @@ public final class PowerProtectionRuntime {
                     continue;
                 }
                 if (tr.state().lockoutReason() != beforeTrLockout.get(key)) {
+                    if (level != null && isNewLockout(beforeTrLockout.get(key), tr.state().lockoutReason())) {
+                        emitLockoutSound(level, tr.getBlockPos(), tr.state().lockoutReason());
+                    }
                     tr.markDirtyAndSync();
                 } else if (tr.state().visualState() != beforeTrVisual.get(key)) {
                     tr.syncVisualAndClients();
@@ -641,6 +659,9 @@ public final class PowerProtectionRuntime {
                     continue;
                 }
                 if (cv.state().lockoutReason() != beforeCvLockout.get(key)) {
+                    if (level != null && isNewLockout(beforeCvLockout.get(key), cv.state().lockoutReason())) {
+                        emitLockoutSound(level, cv.getBlockPos(), cv.state().lockoutReason());
+                    }
                     cv.markDirtyAndSync();
                 } else if (cv.state().visualState() != beforeCvVisual.get(key)) {
                     cv.syncVisualAndClients();
@@ -664,6 +685,9 @@ public final class PowerProtectionRuntime {
                 boolean stateChanged = gen.state().lockoutReason() != beforeGenLockout.get(key)
                         || gen.state().isCoupled() != Boolean.TRUE.equals(beforeGenCoupled.get(key));
                 if (stateChanged) {
+                    if (level != null && isNewLockout(beforeGenLockout.get(key), gen.state().lockoutReason())) {
+                        emitLockoutSound(level, gen.getBlockPos(), gen.state().lockoutReason());
+                    }
                     gen.markDirtyAndSync();
                 } else if (gen.state().visualState() != beforeGenVisual.get(key)) {
                     gen.syncVisualAndClients();
@@ -688,6 +712,9 @@ public final class PowerProtectionRuntime {
                 boolean visualOrSocChanged = st.state().visualState() != beforeStVisual.get(key)
                         || !Objects.equals(st.state().socLevel(), beforeStSoc.get(key));
                 if (lockoutChanged) {
+                    if (level != null && isNewLockout(beforeStLockout.get(key), st.state().lockoutReason())) {
+                        emitLockoutSound(level, st.getBlockPos(), st.state().lockoutReason());
+                    }
                     st.markDirtyAndSync();
                 } else if (visualOrSocChanged) {
                     st.syncVisualAndClients();
@@ -714,6 +741,9 @@ public final class PowerProtectionRuntime {
                     continue;
                 }
                 if (sw.state().lockoutReason() != beforeSmallWindLockout.get(key)) {
+                    if (level != null && isNewLockout(beforeSmallWindLockout.get(key), sw.state().lockoutReason())) {
+                        emitLockoutSound(level, sw.getBlockPos(), sw.state().lockoutReason());
+                    }
                     sw.markDirtyAndSync();
                 } else if (sw.state().visualState() != beforeSmallWindVisual.get(key)) {
                     sw.syncVisualAndClients();
@@ -725,6 +755,9 @@ public final class PowerProtectionRuntime {
                     continue;
                 }
                 if (lw.state().lockoutReason() != beforeLargeWindLockout.get(key)) {
+                    if (level != null && isNewLockout(beforeLargeWindLockout.get(key), lw.state().lockoutReason())) {
+                        emitLockoutSound(level, lw.getBlockPos(), lw.state().lockoutReason());
+                    }
                     lw.markDirtyAndSync();
                 } else if (lw.state().visualState() != beforeLargeWindVisual.get(key)) {
                     lw.syncVisualAndClients();
@@ -735,6 +768,112 @@ public final class PowerProtectionRuntime {
             var sp = entry.getValue();
             if (sp != null && sp.state().visualState() != beforeSolarVisual.get(entry.getKey())) {
                 sp.syncVisualAndClients();
+            }
+        }
+
+        // Phase 6: Staggered, proximity-culled (<= 32 blocks) ambient industrial audio & particles.
+        if (level != null) {
+            emitAmbientEffects(level, runtime, nowTick);
+        }
+    }
+
+    private static boolean isNewLockout(@Nullable LockoutReason before, @Nullable LockoutReason after) {
+        return after != null && after != LockoutReason.NONE && after != before;
+    }
+
+    private static void emitLockoutSound(ServerLevel level, net.minecraft.core.BlockPos pos, LockoutReason reason) {
+        if (reason == de.mts.syscore.power.core.lockout.PowerGridLockouts.ARC_FLASH
+                || reason == de.mts.syscore.power.core.lockout.PowerGridLockouts.SYNC_FAULT) {
+            de.mts.syscore.power.platform.effects.PowerEffectsHelper.playArcFlashWithSparks(level, pos);
+        } else {
+            de.mts.syscore.power.platform.effects.PowerEffectsHelper.playTripAlarm(level, pos);
+        }
+    }
+
+    private static void emitAmbientEffects(ServerLevel level, DimensionRuntime runtime, long nowTick) {
+        if (nowTick % 45L == 0L) {
+            boolean wet = level.isRaining() || level.isThundering();
+            if (wet) {
+                for (var b : runtime.bushings.values()) {
+                    if (b == null || b.isRemoved() || b.liveVolts() < 100_000.0) {
+                        continue;
+                    }
+                    de.mts.syscore.power.platform.effects.PowerEffectsHelper.emitCoronaSparks(level, b.getBlockPos());
+                }
+            }
+            for (var tr : runtime.transformers.values()) {
+                if (tr == null || tr.isRemoved() || !tr.state().canOperate()) {
+                    continue;
+                }
+                if (tr.state().lastOutputWatts() > 0.0) {
+                    de.mts.syscore.power.platform.effects.PowerEffectsHelper.playAmbientSound(
+                            level, tr.getBlockPos(),
+                            de.mts.syscore.power.registry.PowerSounds.TRANSFORMER_HUM.get(), 0.22f, 0.72f);
+                }
+                if (tr.state().coreTempC() >= 85.0) {
+                    de.mts.syscore.power.platform.effects.PowerEffectsHelper.emitThermalSmoke(level, tr.getBlockPos());
+                }
+            }
+        }
+        if (nowTick % 50L == 0L) {
+            for (var cv : runtime.converters.values()) {
+                if (cv != null && !cv.isRemoved() && cv.state().tempC() >= 85.0) {
+                    de.mts.syscore.power.platform.effects.PowerEffectsHelper.emitThermalSmoke(level, cv.getBlockPos());
+                }
+            }
+            for (var gen : runtime.generators.values()) {
+                if (gen == null || gen.isRemoved() || !gen.state().isRunning()) {
+                    continue;
+                }
+                de.mts.syscore.power.platform.effects.PowerEffectsHelper.playAmbientSound(
+                        level, gen.getBlockPos(),
+                        de.mts.syscore.power.registry.PowerSounds.GENERATOR_SPIN.get(), 0.24f, 0.85f);
+                var fam = gen.state().spec().family();
+                if (fam == de.mts.syscore.power.core.generation.GeneratorFamily.DIESEL_GENSET) {
+                    de.mts.syscore.power.platform.effects.PowerEffectsHelper.emitExhaustSmoke(level, gen.getBlockPos());
+                } else if (fam == de.mts.syscore.power.core.generation.GeneratorFamily.SYNC_TURBINE) {
+                    de.mts.syscore.power.platform.effects.PowerEffectsHelper.emitSteamPlume(level, gen.getBlockPos());
+                }
+            }
+            for (var st : runtime.storages.values()) {
+                if (st == null || st.isRemoved()) {
+                    continue;
+                }
+                if (st.state().tempC() >= 85.0) {
+                    de.mts.syscore.power.platform.effects.PowerEffectsHelper.emitThermalSmoke(level, st.getBlockPos());
+                }
+                if (st.state().spec().family() == de.mts.syscore.power.core.storage.StorageFamily.SMES_MULTIBLOCK
+                        && st.state().isFormed() && st.state().canOperate()) {
+                    de.mts.syscore.power.platform.effects.PowerEffectsHelper.emitCryoMist(level, st.getBlockPos());
+                }
+            }
+        }
+        if (nowTick % 60L == 0L) {
+            for (var sw : runtime.smallWindTurbines.values()) {
+                if (sw != null && !sw.isRemoved() && sw.state().rotorRpm() > 2.0) {
+                    de.mts.syscore.power.platform.effects.PowerEffectsHelper.playAmbientSound(
+                            level, sw.getBlockPos().above(2),
+                            de.mts.syscore.power.registry.PowerSounds.WIND_BLADE_WHOOSH.get(), 0.16f, 0.9f);
+                }
+            }
+            for (var lw : runtime.largeWindTurbines.values()) {
+                if (lw != null && !lw.isRemoved() && lw.state().isFormed() && lw.state().rotorRpm() > 2.0) {
+                    de.mts.syscore.power.platform.effects.PowerEffectsHelper.playAmbientSound(
+                            level, lw.resolveRotorHubPos(),
+                            de.mts.syscore.power.registry.PowerSounds.WIND_BLADE_WHOOSH.get(), 0.25f, 0.65f);
+                }
+            }
+            int solarHumEmitted = 0;
+            for (var sp : runtime.solarPanels.values()) {
+                if (solarHumEmitted >= 2) {
+                    break;
+                }
+                if (sp != null && !sp.isRemoved() && sp.state().availableOutputWatts() > 0.0) {
+                    de.mts.syscore.power.platform.effects.PowerEffectsHelper.playAmbientSound(
+                            level, sp.getBlockPos(),
+                            de.mts.syscore.power.registry.PowerSounds.SOLAR_INVERTER_HUM.get(), 0.10f, 1.35f);
+                    solarHumEmitted++;
+                }
             }
         }
     }

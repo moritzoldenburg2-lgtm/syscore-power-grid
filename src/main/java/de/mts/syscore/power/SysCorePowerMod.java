@@ -29,6 +29,7 @@ public final class SysCorePowerMod {
         PowerFluids.FLUIDS.register(modEventBus);
         PowerCreativeTabs.TABS.register(modEventBus);
         PowerBlockEntities.BLOCK_ENTITIES.register(modEventBus);
+        de.mts.syscore.power.registry.PowerSounds.SOUNDS.register(modEventBus);
         de.mts.syscore.power.platform.menu.SwitchboardMenu.MENU_TYPES.register(modEventBus);
         de.mts.syscore.power.platform.menu.TransformerMenu.bootstrap();
         de.mts.syscore.power.platform.menu.FeConverterMenu.bootstrap();

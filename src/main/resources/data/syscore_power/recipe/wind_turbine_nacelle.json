@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "TGT",
+    "SRS",
+    "PMP"
+  ],
+  "key": {
+    "T": "syscore_power:wind_turbine_tower",
+    "G": "syscore:heavy_gearbox_mv",
+    "S": "syscore_power:stator_segment",
+    "R": "syscore_power:rotor_assembly",
+    "P": "#c:plates/aluminum",
+    "M": "syscore:motor_mv"
+  },
+  "result": {
+    "id": "syscore_power:wind_turbine_nacelle",
+    "count": 1
+  }
+}

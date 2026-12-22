@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " R ",
+    "PSP",
+    " B "
+  ],
+  "key": {
+    "R": "minecraft:redstone_block",
+    "P": "#c:plates/steel",
+    "S": "syscore:red_alloy_bus",
+    "B": "minecraft:lever"
+  },
+  "result": {
+    "id": "syscore_power:e_stop_pillar",
+    "count": 1
+  }
+}

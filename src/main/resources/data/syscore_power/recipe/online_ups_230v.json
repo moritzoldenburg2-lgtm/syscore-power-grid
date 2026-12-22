@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PMP",
+    "BSB",
+    "FCF"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "M": "syscore_power:bms_controller_board",
+    "B": "syscore_power:battery_module",
+    "S": "syscore:psu_lv",
+    "F": "syscore_power:it_ups_feed_clamp",
+    "C": "#c:circuits/lv"
+  },
+  "result": {
+    "id": "syscore_power:online_ups_230v",
+    "count": 1
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "WWW",
+    "WPW",
+    "WWW"
+  ],
+  "key": {
+    "W": "syscore_power:nbti_superconductor_wire",
+    "P": "syscore:ptfe_sheet"
+  },
+  "result": {
+    "id": "syscore_power:nbti_superconductor_coil",
+    "count": 1
+  }
+}

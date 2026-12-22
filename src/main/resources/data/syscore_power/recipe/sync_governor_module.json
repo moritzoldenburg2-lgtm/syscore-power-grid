@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "QCT",
+    "EBE",
+    " S "
+  ],
+  "key": {
+    "Q": "syscore:quartz_oscillator",
+    "C": "#c:circuits/mv",
+    "T": "syscore_power:trip_relay_unit",
+    "E": "syscore_power:exciter_unit",
+    "B": "syscore:control_panel_lv",
+    "S": "#c:screws/steel"
+  },
+  "result": {
+    "id": "syscore_power:sync_governor_module",
+    "count": 1
+  }
+}

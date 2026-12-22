@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "D",
+    "G",
+    "D"
+  ],
+  "key": {
+    "D": "syscore_power:switchboard_door_small_windowed",
+    "G": "#c:glass_panes"
+  },
+  "result": {
+    "id": "syscore_power:switchboard_door_tall_windowed",
+    "count": 1
+  }
+}

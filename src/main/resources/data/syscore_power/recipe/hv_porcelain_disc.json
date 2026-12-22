@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CQ",
+    "QC"
+  ],
+  "key": {
+    "C": "minecraft:clay_ball",
+    "Q": "#c:dusts/quartz"
+  },
+  "result": {
+    "id": "syscore_power:hv_porcelain_disc",
+    "count": 4
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SRS",
+    "PMP",
+    " B "
+  ],
+  "key": {
+    "S": "#c:springs/steel",
+    "R": "#c:rods/steel",
+    "P": "#c:plates/steel",
+    "M": "syscore:motor_lv",
+    "B": "#c:bolts/steel"
+  },
+  "result": {
+    "id": "syscore_power:spring_trip_actuator",
+    "count": 1
+  }
+}

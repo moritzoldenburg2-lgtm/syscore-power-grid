@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PMP",
+    "MBM",
+    "PMP"
+  ],
+  "key": {
+    "P": "#c:plates/steel",
+    "M": "syscore_power:battery_module",
+    "B": "syscore_power:copper_busbar"
+  },
+  "result": {
+    "id": "syscore_power:battery_rack_unit",
+    "count": 1
+  }
+}
