@@ -94,50 +94,35 @@ public class EStopPillarBlock extends Block implements net.neoforged.neoforge.co
                                                            net.minecraft.world.entity.player.Player player,
                                                            net.minecraft.world.InteractionHand hand,
                                                            net.minecraft.world.phys.BlockHitResult hit) {
-        if (level.isClientSide()) {
-            return net.minecraft.world.InteractionResult.SUCCESS;
-        }
-        // Empty hand: NEVER consume here — always fall through to useWithoutItem so a
-        // latched pillar can really be reset by right-clicking with an empty hand.
-        if (stack.isEmpty()) {
+        if (stack.isEmpty() || !player.isShiftKeyDown()) {
             return net.minecraft.world.InteractionResult.TRY_WITH_EMPTY_HAND;
         }
-        // Shift-click with an item in hand: couple the pillar with the switchboard
-        // BEHIND the pillar (the facing direction points away from the player, so the
-        // cabinet sits at pos.relative(FACING.getOpposite())) or any directly adjacent
-        // switchboard. Never FAIL here — fall through to useWithoutItem otherwise.
-        if (player.isShiftKeyDown()) {
-            net.minecraft.core.BlockPos behind = pos.relative(state.getValue(FACING).getOpposite());
-            for (net.minecraft.core.BlockPos candidate : new net.minecraft.core.BlockPos[]{
-                    behind, pos.relative(Direction.NORTH), pos.relative(Direction.SOUTH),
-                    pos.relative(Direction.EAST), pos.relative(Direction.WEST)}) {
-                if (level.getBlockState(candidate).getBlock() instanceof SwitchboardBlock) {
-                    PowerEStopBridge.couple(level, pos, candidate);
-                    player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
-                            "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".estop.coupled"));
-                    return net.minecraft.world.InteractionResult.SUCCESS_SERVER;
+        // Shift + item: couple the pillar with the switchboard row behind or adjacent to it.
+        net.minecraft.core.BlockPos behind = pos.relative(state.getValue(FACING).getOpposite());
+        for (net.minecraft.core.BlockPos candidate : new net.minecraft.core.BlockPos[]{
+                behind, pos.relative(Direction.NORTH), pos.relative(Direction.SOUTH),
+                pos.relative(Direction.EAST), pos.relative(Direction.WEST)}) {
+            if (level.getBlockState(candidate).getBlock() instanceof SwitchboardBlock) {
+                if (level.isClientSide()) {
+                    return net.minecraft.world.InteractionResult.SUCCESS;
                 }
+                PowerEStopBridge.couple(level, pos, candidate);
+                net.minecraft.network.chat.Component msg = net.minecraft.network.chat.Component.translatable(
+                        "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".estop.coupled");
+                if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+                    serverPlayer.sendOverlayMessage(msg);
+                } else {
+                    player.sendSystemMessage(msg);
+                }
+                return net.minecraft.world.InteractionResult.SUCCESS_SERVER;
             }
-            // No cabinet found: do not consume, let useWithoutItem decide.
-            return net.minecraft.world.InteractionResult.TRY_WITH_EMPTY_HAND;
         }
-        if (state.getValue(ESTOP_PRESSED)) {
-            // Latched and no coupling item handled above: hand the interaction to
-            // useWithoutItem (shift + empty hand resets). NEVER FAIL here.
-            return net.minecraft.world.InteractionResult.TRY_WITH_EMPTY_HAND;
-        }
-        level.setBlock(pos, state.setValue(ESTOP_PRESSED, true), Block.UPDATE_ALL);
-        level.playSound(null, pos,
-                net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(),
-                net.minecraft.sounds.SoundSource.BLOCKS, 1.0f, 0.6f);
-        if (level.getBlockEntity(pos) instanceof EStopPillarBlockEntity pillar) {
-            de.mts.syscore.power.platform.cabinet.PowerEStopBridge.trigger(level, pos, pillar);
-        }
-        return net.minecraft.world.InteractionResult.SUCCESS_SERVER;
+        return net.minecraft.world.InteractionResult.TRY_WITH_EMPTY_HAND;
     }
 
     /**
-     * Shift + empty-hand click on a latched pillar resets the button (maintenance reset).
+     * Empty-hand interaction: triggers the E-Stop when released; Shift + empty hand resets
+     * when latched.
      */
     @Override
     protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state,
@@ -145,19 +130,33 @@ public class EStopPillarBlock extends Block implements net.neoforged.neoforge.co
                                                                    net.minecraft.core.BlockPos pos,
                                                                    net.minecraft.world.entity.player.Player player,
                                                                    net.minecraft.world.phys.BlockHitResult hit) {
-        if (level.isClientSide()) {
-            return net.minecraft.world.InteractionResult.SUCCESS;
-        }
         if (!state.getValue(ESTOP_PRESSED)) {
-            return net.minecraft.world.InteractionResult.PASS;
+            if (level.isClientSide()) {
+                return net.minecraft.world.InteractionResult.SUCCESS;
+            }
+            level.setBlock(pos, state.setValue(ESTOP_PRESSED, true), Block.UPDATE_ALL);
+            if (level.getBlockEntity(pos) instanceof EStopPillarBlockEntity pillar) {
+                pillar.press();
+                PowerEStopBridge.trigger(level, pos, pillar);
+            }
+            level.playSound(null, pos,
+                    net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(),
+                    net.minecraft.sounds.SoundSource.BLOCKS, 1.0f, 0.6f);
+            return net.minecraft.world.InteractionResult.SUCCESS_SERVER;
         }
         if (!player.isShiftKeyDown()) {
             return net.minecraft.world.InteractionResult.PASS;
+        }
+        if (level.isClientSide()) {
+            return net.minecraft.world.InteractionResult.SUCCESS;
         }
         level.setBlock(pos, state.setValue(ESTOP_PRESSED, false), Block.UPDATE_ALL);
         if (level.getBlockEntity(pos) instanceof EStopPillarBlockEntity pillar) {
             pillar.reset();
         }
+        level.playSound(null, pos,
+                net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(),
+                net.minecraft.sounds.SoundSource.BLOCKS, 1.0f, 1.1f);
         return net.minecraft.world.InteractionResult.SUCCESS_SERVER;
     }
 }

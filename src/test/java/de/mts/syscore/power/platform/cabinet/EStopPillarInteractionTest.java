@@ -62,34 +62,19 @@ class EStopPillarInteractionTest {
 
     @Test
     void testEmptyHandContractInUseItemOnSource() throws Exception {
-        // The useItemOn(...) contract: an empty stack must ALWAYS yield
-        // TRY_WITH_EMPTY_HAND (never FAIL/PASS/SUCCESS_SERVER) so that the
-        // latched pillar can be reset via useWithoutItem. Verified against the
-        // real source because a full Level mock is not available in unit tests.
         String source = new String(java.nio.file.Files.readAllBytes(
             java.nio.file.Paths.get("src/main/java/de/mts/syscore/power/platform/cabinet/EStopPillarBlock.java")));
 
-        int emptyHandBranch = source.indexOf("if (stack.isEmpty())");
-        assertTrue(emptyHandBranch >= 0, "useItemOn must branch on stack.isEmpty() first");
-        String afterEmptyHand = source.substring(emptyHandBranch,
-                Math.min(source.length(), emptyHandBranch + 200));
-        assertTrue(afterEmptyHand.contains("InteractionResult.TRY_WITH_EMPTY_HAND"),
-            "The empty-hand branch of useItemOn MUST return TRY_WITH_EMPTY_HAND (never FAIL)");
-
-        // The latched-state branch must also hand over to useWithoutItem.
-        int latchedBranch = source.indexOf("if (state.getValue(ESTOP_PRESSED))");
-        assertTrue(latchedBranch >= 0, "useItemOn must branch on ESTOP_PRESSED");
-        String afterLatched = source.substring(latchedBranch,
-                Math.min(source.length(), latchedBranch + 300));
-        assertTrue(afterLatched.contains("TRY_WITH_EMPTY_HAND"),
-            "The latched branch of useItemOn MUST return TRY_WITH_EMPTY_HAND (never FAIL)");
-
-        // No bare FAIL before the press handling: FAIL must not appear in useItemOn at all.
         int useItemOnStart = source.indexOf("public net.minecraft.world.InteractionResult useItemOn");
         int useWithoutItemStart = source.indexOf("useWithoutItem", useItemOnStart);
         String useItemOnBody = source.substring(useItemOnStart, useWithoutItemStart);
+
+        assertTrue(useItemOnBody.contains("stack.isEmpty() || !player.isShiftKeyDown()"),
+            "useItemOn must route empty-hand and non-shift clicks to TRY_WITH_EMPTY_HAND");
+        assertTrue(useItemOnBody.contains("InteractionResult.TRY_WITH_EMPTY_HAND"),
+            "useItemOn must return TRY_WITH_EMPTY_HAND");
         assertFalse(useItemOnBody.contains("InteractionResult.FAIL"),
-            "useItemOn must NEVER return FAIL — it would block the empty-hand reset path");
+            "useItemOn must NEVER return FAIL — it would block useWithoutItem");
     }
 
     @Test
@@ -143,26 +128,28 @@ class EStopPillarInteractionTest {
 
     @Test
     void testUseWithoutItemResetContract() throws Exception {
-        // Verify via source code that useWithoutItem resets the pillar when shift + empty hand.
         String source = new String(java.nio.file.Files.readAllBytes(
             java.nio.file.Paths.get("src/main/java/de/mts/syscore/power/platform/cabinet/EStopPillarBlock.java")));
+        int start = source.indexOf("protected net.minecraft.world.InteractionResult useWithoutItem");
+        assertTrue(start >= 0, "useWithoutItem must exist");
+        String body = source.substring(start);
 
-        // Must check ESTOP_PRESSED is true (negation of false)
-        assertTrue(source.contains("!state.getValue(EStopPillarBlock.ESTOP_PRESSED)") ||
-                       source.contains("!state.getValue(ESTOP_PRESSED)"),
-            "useWithoutItem must check that ESTOP_PRESSED is set");
+        // Trigger path: !ESTOP_PRESSED -> setValue(true), pillar.press(), PowerEStopBridge.trigger(...)
+        assertTrue(body.contains("!state.getValue(ESTOP_PRESSED)"),
+            "useWithoutItem must branch on !ESTOP_PRESSED for triggering");
+        assertTrue(body.contains("setValue(ESTOP_PRESSED, true)"),
+            "useWithoutItem must set ESTOP_PRESSED to true when triggering");
+        assertTrue(body.contains("pillar.press()"),
+            "useWithoutItem must call pillar.press() when triggering");
+        assertTrue(body.contains("PowerEStopBridge.trigger(level, pos, pillar)"),
+            "useWithoutItem must call PowerEStopBridge.trigger(level, pos, pillar) when triggering");
 
-        // Must check shift key
-        assertTrue(source.contains("player.isShiftKeyDown()") ||
-                       source.contains("!player.isShiftKeyDown()"),
-            "useWithoutItem must check shift key");
-
-        // Must set ESTOP_PRESSED to false
-        assertTrue(source.contains("setValue(ESTOP_PRESSED, false)"),
+        // Reset path: ESTOP_PRESSED && shift -> setValue(false), pillar.reset()
+        assertTrue(body.contains("player.isShiftKeyDown()"),
+            "useWithoutItem must require shift for resetting");
+        assertTrue(body.contains("setValue(ESTOP_PRESSED, false)"),
             "useWithoutItem must set ESTOP_PRESSED to false for reset");
-
-        // Must call pillar.reset()
-        assertTrue(source.contains("pillar.reset()"),
+        assertTrue(body.contains("pillar.reset()"),
             "useWithoutItem must call pillar.reset() on the BlockEntity");
     }
 

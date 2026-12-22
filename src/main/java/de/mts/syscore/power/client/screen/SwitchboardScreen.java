@@ -54,7 +54,7 @@ import java.util.List;
  */
 public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
 
-    /** Industrial Slate MASTER palette (design-system.md section 3 — strict). */
+    /** Industrial Slate MASTER palette (DESIGN_RULES.md section 4 — strict). */
     private static final int BTN_DEFAULT = 0xFF414D61;   // SURFACE_ELEVATED
     private static final int BTN_HOVER = 0xFF4C5A70;     // hover fill
     private static final int BTN_ACTIVE = 0xFF234B82;    // ACCENT_DEEP
@@ -62,47 +62,54 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
     private static final int FRAME_BEVEL_DARK = 0xFF191F28;  // BORDER_DEEP (bottom/right)
     private static final int HOVER_FRAME = 0xFF3B8DF8;   // ACCENT_CORE
     private static final int TEXT_PRIMARY = 0xFFF0F5FA;
+    private static final int TEXT_HOVER = 0xFFFFFFFF;
     private static final int TEXT_SECONDARY = 0xFFA9B7CC;
     private static final int TEXT_ACTIVE = 0xFF79BAFF;   // ACCENT_GLOW
 
-    /** Enlarged panel: 220x196 px for the two-column collision-free layout. */
-    private static final int PANEL_W = 220;
-    private static final int PANEL_H = 196;
+    /** Enlarged panel: 248x196 px for collision-free EN/DE layout. */
+    public static final int PANEL_W = 248;
+    public static final int PANEL_H = 196;
 
     /** Button height for control buttons. */
     private static final int BTN_H = 14;
 
     /** Right column geometry inside the panel (8px outer padding respected). */
-    private static final int RIGHT_COL_OFFSET_X = 112;
-    private static final int PANEL_PADDING = 8;
+    public static final int RIGHT_COL_OFFSET_X = 116;
+    public static final int PANEL_PADDING = 8;
 
-    /** GLFW key codes for Enter (both main and keypad). */
+    /** GLFW key codes. */
+    private static final int KEY_ESCAPE = 256;
     private static final int KEY_ENTER = 257;
     private static final int KEY_ENTER_KP = 335;
 
     // ---------------------------------------------------------------------
-    // Translatable labels — single source for BOTH rendering and width measurement.
+    // Translatable labels — single source for rendering and width checks.
     // ---------------------------------------------------------------------
+    static final Component LBL_TITLE = Component.translatable("hmi.syscore_power.switchboard.title");
+    static final Component LBL_TELEMETRY = Component.translatable("hmi.syscore_power.switchboard.telemetry");
+    static final Component LBL_ROLE_FEEDER = Component.translatable("hmi.syscore_power.switchboard.role.feeder");
+    static final Component LBL_ROLE_OUTGOING = Component.translatable("hmi.syscore_power.switchboard.role.outgoing");
+    static final Component LBL_ROLE_BUS_COUPLER = Component.translatable("hmi.syscore_power.switchboard.role.bus_coupler");
     static final Component LBL_OPEN = Component.translatable("hmi.syscore_power.switchboard.open");
     static final Component LBL_CLOSE = Component.translatable("hmi.syscore_power.switchboard.close");
     static final Component LBL_RESET = Component.translatable("hmi.syscore_power.switchboard.reset");
     static final Component LBL_WATT_LIMIT = Component.translatable("hmi.syscore_power.switchboard.watt_limit");
     static final Component LBL_APPLY = Component.translatable("hmi.syscore_power.switchboard.apply");
+    static final Component LBL_LOTO_LOCKED = Component.translatable("hmi.syscore_power.switchboard.loto_locked");
+    static final Component LBL_LOTO_UNLOCKED = Component.translatable("hmi.syscore_power.switchboard.loto_unlocked");
+    static final Component LBL_SLOT_EMPTY = Component.translatable("hmi.syscore_power.switchboard.slot_empty");
+    static final Component LBL_N1_OK = Component.translatable("hmi.syscore_power.switchboard.n1_ok");
+    static final Component LBL_N1_RADIAL = Component.translatable("hmi.syscore_power.switchboard.n1_radial");
 
-    /** Last known SwitchboardClientData reference — used to detect sync updates. */
     @Nullable
     private SwitchboardClientData lastData;
 
-    /** Watt-trip limit edit box (created ONCE in init(); value-only refresh). */
     @Nullable
     private EditBox wattTripEdit;
 
     /** Cached widget hit-rects: [x, y, w, h, actionType, (slotIndex)]. */
     private final List<int[]> widgetRects = new ArrayList<>();
 
-    /**
-     * Action type constants for widget hit-rects.
-     */
     private static final int ACT_ROLE_FEEDER = 1, ACT_ROLE_OUTGOING = 2, ACT_ROLE_BUS_COUPLER = 3;
     private static final int ACT_BREAKER_OPEN = 10, ACT_BREAKER_CLOSE = 11, ACT_BREAKER_RESET = 12;
     private static final int ACT_UFLS_P1 = 20, ACT_UFLS_P2 = 21, ACT_UFLS_P3 = 22, ACT_UFLS_P4 = 23;
@@ -124,30 +131,42 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
         return PANEL_H;
     }
 
-    // ---------------------------------------------------------------------
-    // M4: SINGLE-SOURCE LAYOUT HELPER
-    // ---------------------------------------------------------------------
-
-    /**
-     * Minimum button width for a label: measured text width + 6px padding.
-     * Package-private static so the width logic stays unit-testable without a
-     * running client (see testSwitchboardScreenButtonWidths).
-     */
     static int buttonWidth(Font font, Component label) {
         return font.width(label) + 6;
     }
 
-    /**
-     * Complete geometry of this screen, computed from ONE source. Every consumer
-     * ({@link #init()}, {@link #refreshWidgets(SwitchboardClientData)},
-     * {@link #drawHmiContent}) MUST use these values — no diverging literals.
-     * <p>
-     * Right column (top to bottom): 3 role buttons, breaker row (OPEN/CLOSE/RST
-     * with per-button measured widths), UFLS 2x2 grid, WATT LIMIT label, then the
-     * wattTripEdit box EXACTLY on the same Y row as the APPLY button (edit left,
-     * apply right, both inside PANEL_W), and [LOTO] below with clear separation.
-     * </p>
-     */
+    /** Fits 3 button widths inside {@code availableWidth} without exceeding it. */
+    static int[] fitBreakerWidths(int availableWidth, int minW, int reqOpen, int reqClose, int reqReset) {
+        int usable = Math.max(3, availableWidth - 4);
+        int o = Math.max(minW, reqOpen);
+        int c = Math.max(minW, reqClose);
+        int r = Math.max(minW, reqReset);
+        int sum = o + c + r;
+        if (sum <= usable) {
+            return new int[]{o, c, r};
+        }
+        // Redistribute based on raw requested widths first so shorter labels yield space.
+        int base = usable / 3;
+        int[] raw = {Math.max(1, reqOpen), Math.max(1, reqClose), Math.max(1, reqReset)};
+        int rawSum = raw[0] + raw[1] + raw[2];
+        if (rawSum <= usable) {
+            int extra = usable - rawSum;
+            return new int[]{
+                    raw[0] + extra / 3,
+                    raw[1] + (extra + 1) / 3,
+                    raw[2] + (extra + 2) / 3
+            };
+        }
+        // Fallback: proportional shrink that still fits exactly within usable.
+        int fw0 = Math.max(1, raw[0] * usable / rawSum);
+        int fw1 = Math.max(1, raw[1] * usable / rawSum);
+        int fw2 = Math.max(1, usable - fw0 - fw1);
+        if (fw0 + fw1 + fw2 > usable) {
+            return new int[]{base, base, usable - 2 * base};
+        }
+        return new int[]{fw0, fw1, fw2};
+    }
+
     record HmiLayout(
             int centerX, int contentY,
             int rightX, int rightW,
@@ -162,51 +181,41 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
             int slotY) {
     }
 
-    /**
-     * Computes the full layout for a screen of the given width. Pure function —
-     * safe to call from init(), refreshWidgets(...) and drawHmiContent(...).
-     */
-    static HmiLayout layout(Font font, int screenWidth) {
+    static HmiLayout layout(Font font, int screenWidth, int panelY) {
         int centerX = (screenWidth - PANEL_W) / 2;
-        int contentY = PANEL_Y_OFFSET + SysCoreHmiWidgets.HEADER_HEIGHT + 6;
+        int contentY = panelY + SysCoreHmiWidgets.HEADER_HEIGHT + 6;
 
-        // Right column: anchored so the 8px outer padding is always respected.
         int rightX = centerX + RIGHT_COL_OFFSET_X;
-        int rightW = PANEL_W - RIGHT_COL_OFFSET_X - PANEL_PADDING; // 100px
+        int rightW = PANEL_W - RIGHT_COL_OFFSET_X - PANEL_PADDING; // 124 px
 
-        // Role buttons: 3 stacked, BTN_H each with 2px gaps.
         int roleY = contentY;
 
-        // Breaker row below the role stack (4px gap after last role button).
-        // bw is the guaranteed floor for every breaker button: longest label
-        // ("RESET") * 5 px/char + 6 px padding = 31; measured widths only add.
-        int bw = 40;
+        int bw = (rightW - 4) / 3; // 40 px baseline
         int breakerY = roleY + 3 * (BTN_H + 2) + 4;
-        int openW = Math.max(bw, buttonWidth(font, LBL_OPEN));
-        int closeW = Math.max(bw, buttonWidth(font, LBL_CLOSE));
-        int resetW = Math.max(bw, buttonWidth(font, LBL_RESET));
+        int[] brkWidths = fitBreakerWidths(
+                rightW, bw,
+                buttonWidth(font, LBL_OPEN),
+                buttonWidth(font, LBL_CLOSE),
+                buttonWidth(font, LBL_RESET));
+        int openW = brkWidths[0];
+        int closeW = brkWidths[1];
+        int resetW = brkWidths[2];
         int openX = rightX;
         int closeX = openX + openW + 2;
         int resetX = closeX + closeW + 2;
 
-        // UFLS priority grid (P1..P4, 2x2) below the breaker row.
         int uflsY = breakerY + BTN_H + 4;
         int uflsW = (rightW - 2) / 2;
 
-        // WATT LIMIT label sits fully clear of the UFLS grid (4px gap, ~9px text).
         int wattLabelY = uflsY + 2 * BTN_H + 2 + 4;
 
-        // Edit box and APPLY share EXACTLY the same Y row: edit left, apply right.
-        int applyW = Math.max(40, buttonWidth(font, LBL_APPLY));
+        int applyW = Math.min(rightW - 42, Math.max(40, buttonWidth(font, LBL_APPLY)));
         int editX = rightX;
         int editW = rightW - applyW - 2;
-        int editY = wattLabelY + 11; // label (~9px) above with a 2px gap
+        int editY = wattLabelY + 11;
         int applyX = editX + editW + 2;
 
-        // [LOTO] button below the edit/apply row (2px gap, no overlap).
         int lotoY = editY + BTN_H + 2;
-
-        // Left column: module slot rows.
         int slotY = contentY + 96;
 
         return new HmiLayout(centerX, contentY, rightX, rightW, roleY,
@@ -214,49 +223,26 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
                 uflsY, uflsW, wattLabelY, editX, editY, editW, applyX, applyW, lotoY, slotY);
     }
 
-    // ---------------------------------------------------------------------
+    static HmiLayout layout(Font font, int screenWidth) {
+        return layout(font, screenWidth, (240 - PANEL_H) / 2);
+    }
 
     @Override
     public void init() {
         super.init();
-        // The watt-trip EditBox is created EXACTLY ONCE here (init re-runs on
-        // resize, but the widget list is rebuilt from scratch by vanilla then —
-        // we only guard against duplicates within one pass). Position comes from
-        // the shared layout helper so a window resize keeps everything aligned.
-        HmiLayout lay = layout(font, this.width);
-        if (wattTripEdit == null || !hasWidget(wattTripEdit)) {
-            wattTripEdit = new EditBox(font, lay.editX(), lay.editY(), lay.editW(), BTN_H, LBL_WATT_LIMIT);
-            addRenderableWidget(wattTripEdit);
-        }
+        HmiLayout lay = layout(font, this.width, panelY());
+        wattTripEdit = new EditBox(font, lay.editX(), lay.editY(), lay.editW(), BTN_H, LBL_WATT_LIMIT);
+        wattTripEdit.setValue(String.valueOf(SwitchboardClientData.get().wattTripLimit()));
+        addRenderableWidget(wattTripEdit);
         refreshWidgets(SwitchboardClientData.get());
-        // Register the HMI content (telemetry, slate buttons, two-column layout)
-        // as a Renderable so it is drawn in the vanilla widget pass — on top of
-        // the panel chrome, never overdrawn.
         registerHmiContentWidget();
     }
 
-    /** True if the given widget is currently registered in this screen. */
-    @SuppressWarnings("unused")
-    private boolean hasWidget(Object widget) {
-        // MC 26.1.2: Widget class removed; stub for compatibility.
-        return false;
-    }
-
-    /**
-     * (Re)builds all widget hit-rects for the current data snapshot. The watt-trip
-     * EditBox is NEVER removed or rebuilt here — only its position/value are
-     * refreshed when it does not hold focus, so typing survives every sync packet.
-     * <p>
-     * ALL coordinates come from {@link #layout(Font, int)} — this method contains
-     * no independent Y computations.
-     * </p>
-     */
     private void refreshWidgets(SwitchboardClientData data) {
         widgetRects.clear();
 
-        HmiLayout lay = layout(font, this.width);
+        HmiLayout lay = layout(font, this.width, panelY());
 
-        // --- Right column: role buttons (3 stacked, full right width) ---
         int y = lay.roleY();
         widgetRects.add(new int[]{lay.rightX(), y, lay.rightW(), BTN_H, ACT_ROLE_FEEDER});
         y += BTN_H + 2;
@@ -264,22 +250,19 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
         y += BTN_H + 2;
         widgetRects.add(new int[]{lay.rightX(), y, lay.rightW(), BTN_H, ACT_ROLE_BUS_COUPLER});
 
-        // --- Breaker buttons (OPEN / CLOSE / RST — measured widths, no clipping) ---
         widgetRects.add(new int[]{lay.openX(), lay.breakerY(), lay.openW(), BTN_H, ACT_BREAKER_OPEN});
         widgetRects.add(new int[]{lay.closeX(), lay.breakerY(), lay.closeW(), BTN_H, ACT_BREAKER_CLOSE});
         widgetRects.add(new int[]{lay.resetX(), lay.breakerY(), lay.resetW(), BTN_H, ACT_BREAKER_RESET});
 
-        // --- UFLS priority buttons (P1..P4, 2x2 grid — no overflow) ---
         widgetRects.add(new int[]{lay.rightX(), lay.uflsY(), lay.uflsW(), BTN_H, ACT_UFLS_P1});
         widgetRects.add(new int[]{lay.rightX() + lay.uflsW() + 2, lay.uflsY(), lay.uflsW(), BTN_H, ACT_UFLS_P2});
         widgetRects.add(new int[]{lay.rightX(), lay.uflsY() + BTN_H + 2, lay.uflsW(), BTN_H, ACT_UFLS_P3});
         widgetRects.add(new int[]{lay.rightX() + lay.uflsW() + 2, lay.uflsY() + BTN_H + 2, lay.uflsW(), BTN_H, ACT_UFLS_P4});
 
-        // --- Watt edit row: edit box and APPLY on the SAME Y row (edit left) ---
-        if (wattTripEdit != null && hasWidget(wattTripEdit)) {
+        if (wattTripEdit != null) {
             wattTripEdit.setX(lay.editX());
             wattTripEdit.setY(lay.editY());
-            // Value-only refresh: never touch focus or rebuild the widget.
+            wattTripEdit.setWidth(lay.editW());
             if (!wattTripEdit.isFocused()) {
                 wattTripEdit.setValue(String.valueOf(data.wattTripLimit()));
             }
@@ -287,9 +270,8 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
         widgetRects.add(new int[]{lay.applyX(), lay.editY(), lay.applyW(), BTN_H, ACT_APPLY_WATT});
         widgetRects.add(new int[]{lay.rightX(), lay.lotoY(), lay.rightW(), BTN_H, ACT_LOTO});
 
-        // --- Left column: module slot remove buttons (4 slots) ---
         for (int i = 0; i < SwitchboardClientData.SLOT_COUNT; i++) {
-            widgetRects.add(new int[]{lay.centerX() + 94, lay.slotY() + i * 12, 14, 11, ACT_REMOVE_SLOT, i});
+            widgetRects.add(new int[]{lay.centerX() + 98, lay.slotY() + i * 12, 14, 11, ACT_REMOVE_SLOT, i});
         }
 
         this.lastData = data;
@@ -298,43 +280,34 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
     @Override
     protected void drawHmiContent(GuiGraphicsExtractor gui, int panelX, int contentY) {
         SwitchboardClientData data = SwitchboardClientData.get();
-        HmiLayout lay = layout(font, this.width);
+        HmiLayout lay = layout(font, this.width, panelY());
 
-        // Detect sync update and refresh widget rects (never add rects here!).
         if (lastData != data) {
             refreshWidgets(data);
         }
 
-        // --- Left column: telemetry HUD ---
         List<String> telemetryLines = new ArrayList<>();
-        telemetryLines.add(String.format("V: %.1f V", data.volts()));
-        telemetryLines.add(String.format("A: %.2f A", data.amps()));
-        telemetryLines.add(String.format("W: %.1f / %.0f W", data.watts(), data.maxWatts()));
-        telemetryLines.add(String.format("Hz: %.2f", data.frequencyHz()));
-        telemetryLines.add(String.format("Load: %.1f%%", data.loadPercent()));
-        // Zero language-break: both states come from the lang files (en/de).
-        telemetryLines.add(data.n1Redundant()
-                ? Component.translatable("hmi.syscore_power.switchboard.n1_ok").getString()
-                : Component.translatable("hmi.syscore_power.switchboard.n1_radial").getString());
+        telemetryLines.add(String.format(java.util.Locale.ROOT, "V: %.1f V", data.volts()));
+        telemetryLines.add(String.format(java.util.Locale.ROOT, "A: %.2f A", data.amps()));
+        telemetryLines.add(String.format(java.util.Locale.ROOT, "W: %.1f / %.0f W", data.watts(), data.maxWatts()));
+        telemetryLines.add(String.format(java.util.Locale.ROOT, "Hz: %.2f", data.frequencyHz()));
+        telemetryLines.add(Component.translatable("hmi.syscore_power.switchboard.load",
+                String.format(java.util.Locale.ROOT, "%.1f", data.loadPercent())).getString());
+        telemetryLines.add(data.n1Redundant() ? LBL_N1_OK.getString() : LBL_N1_RADIAL.getString());
         if (data.lockoutReason() != null && data.lockoutReason() != LockoutReason.NONE) {
-            telemetryLines.add("Lockout: " + data.lockoutReason().name());
+            telemetryLines.add(Component.translatable("hmi.syscore_power.switchboard.lockout",
+                    data.lockoutReason().name()).getString());
         }
-        SysCoreHmiWidgets.drawTelemetryHudBox(gui, font, panelX + 8, contentY, "TELEMETRY",
-                telemetryLines.toArray(new String[0]));
+        SysCoreHmiWidgets.drawTelemetryHudBox(gui, font, panelX + PANEL_PADDING, contentY,
+                LBL_TELEMETRY.getString(), telemetryLines.toArray(new String[0]));
 
-        // --- Left column: terminal module slots with [X] remove buttons ---
         for (int i = 0; i < SwitchboardClientData.SLOT_COUNT; i++) {
-            String label;
-            if (i < data.installedModules().size()) {
-                TerminalModuleKind kind = data.installedModules().get(i);
-                label = "Slot " + (i + 1) + ": " + kind.name();
-            } else {
-                label = "Slot " + (i + 1) + ": [EMPTY]";
-            }
-            // Truncate to 82px so labels never overflow into the [X] column.
-            label = font.plainSubstrByWidth(label, 82);
-            gui.text(font, label, panelX + 8, lay.slotY() + i * 12, TEXT_SECONDARY, false);
-            // [X] remove button (rect exists only for installed slots)
+            String value = i < data.installedModules().size()
+                    ? data.installedModules().get(i).name()
+                    : LBL_SLOT_EMPTY.getString();
+            String label = Component.translatable("hmi.syscore_power.switchboard.slot", i + 1, value).getString();
+            label = font.plainSubstrByWidth(label, 86);
+            gui.text(font, label, panelX + PANEL_PADDING, lay.slotY() + i * 12, TEXT_SECONDARY, false);
             if (i < data.installedModules().size()) {
                 for (int[] rect : widgetRects) {
                     if (rect[4] == ACT_REMOVE_SLOT && rect.length > 5 && rect[5] == i) {
@@ -346,16 +319,15 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
             }
         }
 
-        // --- Right column: all custom buttons (rects from the shared layout) ---
         for (int[] rect : widgetRects) {
             boolean hovered = isRectHovered(rect[0], rect[1], rect[2], rect[3]);
             switch (rect[4]) {
                 case ACT_ROLE_FEEDER -> drawSlateButton(gui, rect[0], rect[1], rect[2], rect[3],
-                        "FEEDER", data.role() == CabinetRole.FEEDER, hovered);
+                        LBL_ROLE_FEEDER.getString(), data.role() == CabinetRole.FEEDER, hovered);
                 case ACT_ROLE_OUTGOING -> drawSlateButton(gui, rect[0], rect[1], rect[2], rect[3],
-                        "OUTGOING", data.role() == CabinetRole.OUTGOING, hovered);
+                        LBL_ROLE_OUTGOING.getString(), data.role() == CabinetRole.OUTGOING, hovered);
                 case ACT_ROLE_BUS_COUPLER -> drawSlateButton(gui, rect[0], rect[1], rect[2], rect[3],
-                        "BUS-CPLR", data.role() == CabinetRole.BUS_COUPLER, hovered);
+                        LBL_ROLE_BUS_COUPLER.getString(), data.role() == CabinetRole.BUS_COUPLER, hovered);
                 case ACT_BREAKER_OPEN -> drawSlateButton(gui, rect[0], rect[1], rect[2], rect[3],
                         LBL_OPEN.getString(), data.breakerPosition() == BreakerPosition.OPEN, hovered);
                 case ACT_BREAKER_CLOSE -> drawSlateButton(gui, rect[0], rect[1], rect[2], rect[3],
@@ -373,56 +345,56 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
                 case ACT_APPLY_WATT -> drawSlateButton(gui, rect[0], rect[1], rect[2], rect[3],
                         LBL_APPLY.getString(), false, hovered);
                 case ACT_LOTO -> drawSlateButton(gui, rect[0], rect[1], rect[2], rect[3],
-                        data.lotoLocked() ? "[LOTO] LOCKED" : "[LOTO] UNLOCKED", data.lotoLocked(), hovered);
+                        data.lotoLocked() ? LBL_LOTO_LOCKED.getString() : LBL_LOTO_UNLOCKED.getString(),
+                        data.lotoLocked(), hovered);
                 default -> {
                     // ACT_REMOVE_SLOT already drawn above.
                 }
             }
         }
 
-        // --- WATT LIMIT label: from the shared layout, fully clear of P3/P4 ---
         gui.text(font, LBL_WATT_LIMIT.getString(), lay.editX(), lay.wattLabelY(), TEXT_SECONDARY, false);
     }
 
     /**
-     * Draws one Industrial Slate custom button strictly in the master palette:
-     * default {@code #414D61} / hover {@code #4C5A70} + 1px frame {@code #3B8DF8} /
-     * active {@code #234B82} with text accent {@code #79BAFF}; bevel light
-     * {@code #5B6B85} (top/left), dark {@code #191F28} (bottom/right). No foreign
-     * or vanilla-grey colours.
+     * Draws one Industrial Slate button strictly per DESIGN_RULES.md section 4:
+     * Default: #414D61 fill, top/left #5B6B85, bottom/right #191F28, text #F0F5FA.
+     * Hover:   #4C5A70 fill, 1px border #3B8DF8 all around, text #FFFFFF.
+     * Active:  #234B82 fill, inverted top/left #191F28, bottom/right #3B8DF8, text #79BAFF.
      */
     private void drawSlateButton(GuiGraphicsExtractor gui, int x, int y, int w, int h,
                                  String label, boolean active, boolean hovered) {
-        int fill = active ? BTN_ACTIVE : (hovered ? BTN_HOVER : BTN_DEFAULT);
-        // Body with 1px corner cut (micro-bevel silhouette).
+        int fill = hovered ? BTN_HOVER : (active ? BTN_ACTIVE : BTN_DEFAULT);
+        int textColor = hovered ? TEXT_HOVER : (active ? TEXT_ACTIVE : TEXT_PRIMARY);
+
         gui.fill(x + 1, y, x + w - 1, y + h, fill);
         gui.fill(x, y + 1, x + w, y + h - 1, fill);
         if (hovered) {
-            // Hover: full 1px frame in ACCENT_CORE.
             gui.fill(x, y, x + w, y + 1, HOVER_FRAME);
             gui.fill(x, y + h - 1, x + w, y + h, HOVER_FRAME);
             gui.fill(x, y, x + 1, y + h, HOVER_FRAME);
             gui.fill(x + w - 1, y, x + w, y + h, HOVER_FRAME);
+        } else if (active) {
+            gui.fill(x, y, x + w, y + 1, FRAME_BEVEL_DARK);
+            gui.fill(x, y, x + 1, y + h, FRAME_BEVEL_DARK);
+            gui.fill(x, y + h - 1, x + w, y + h, HOVER_FRAME);
+            gui.fill(x + w - 1, y, x + w, y + h, HOVER_FRAME);
         } else {
-            // Default/active: bevel light top/left, dark bottom/right.
             gui.fill(x, y, x + w, y + 1, FRAME_BEVEL_LIGHT);
             gui.fill(x, y, x + 1, y + h, FRAME_BEVEL_LIGHT);
             gui.fill(x, y + h - 1, x + w, y + h, FRAME_BEVEL_DARK);
             gui.fill(x + w - 1, y, x + w, y + h, FRAME_BEVEL_DARK);
         }
-        // Centred label (truncated to the button width as a final safety net —
-        // widths from layout() already guarantee text + 6px fits).
-        String fitted = font.plainSubstrByWidth(label, Math.max(4, w - 6));
+
+        String fitted = font.plainSubstrByWidth(label, Math.max(4, w - 4));
         int textX = x + (w - font.width(fitted)) / 2;
         int textY = y + (h - 8) / 2;
-        gui.text(font, fitted, textX, textY, active ? TEXT_ACTIVE : TEXT_PRIMARY, false);
+        gui.text(font, fitted, textX, textY, textColor, false);
     }
 
-    /** Current mouse position in GUI coordinates (cached per frame). */
     private double guiMouseX;
     private double guiMouseY;
 
-    /** Local hover test (the vanilla isHovered helper is private in this MC version). */
     private boolean isRectHovered(int x, int y, int w, int h) {
         return guiMouseX >= x && guiMouseX < x + w && guiMouseY >= y && guiMouseY < y + h;
     }
@@ -434,18 +406,11 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
         super.extractRenderState(gui, mouseX, mouseY, partialTick);
     }
 
-    /**
-     * Resolves the target cabinet position: prefers the last sync payload target,
-     * falls back to {@code menu.pos()} when the player clicks before the first
-     * sync packet arrived.
-     */
     private BlockPos resolveTargetPos() {
         BlockPos menuPos = menu != null ? menu.pos() : null;
         if (menuPos == null) {
             return SwitchboardClientData.targetPos();
         }
-        // targetPos defaults to BlockPos.ZERO before the first sync — prefer the
-        // authoritative menu position in that case.
         if (SwitchboardClientData.targetPos().equals(BlockPos.ZERO)) {
             return menuPos;
         }
@@ -454,7 +419,6 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean consumed) {
-        // Process pending actions before vanilla handles the click
         processPendingActions();
 
         if (event.button() != 0) {
@@ -464,7 +428,6 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
         int mouseX = (int) event.x();
         int mouseY = (int) event.y();
 
-        // Check widget hit-rects (built in init()/refreshWidgets only)
         for (int[] rect : widgetRects) {
             int x = rect[0], y = rect[1], w = rect[2], h = rect[3], actionType = rect[4];
             if (mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h) {
@@ -476,9 +439,6 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
         return super.mouseClicked(event, consumed);
     }
 
-    /**
-     * Handles a widget click based on action type.
-     */
     private void handleWidgetClick(int actionType, int[] rect) {
         SwitchboardClientData data = SwitchboardClientData.get();
         BlockPos pos = resolveTargetPos();
@@ -496,19 +456,14 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
                     new SwitchboardAction.CloseBreaker(pos));
             case ACT_BREAKER_RESET -> SwitchboardClientData.addPendingAction(
                     new SwitchboardAction.ResetTrip(pos));
-            case ACT_UFLS_P1 -> SwitchboardClientData.addPendingAction(
-                    new SwitchboardAction.SetUfls(pos, UflsPriority.P1));
-            case ACT_UFLS_P2 -> SwitchboardClientData.addPendingAction(
-                    new SwitchboardAction.SetUfls(pos, UflsPriority.P2));
-            case ACT_UFLS_P3 -> SwitchboardClientData.addPendingAction(
-                    new SwitchboardAction.SetUfls(pos, UflsPriority.P3));
-            case ACT_UFLS_P4 -> SwitchboardClientData.addPendingAction(
-                    new SwitchboardAction.SetUfls(pos, UflsPriority.P4));
+            case ACT_UFLS_P1 -> toggleUfls(pos, data, UflsPriority.P1);
+            case ACT_UFLS_P2 -> toggleUfls(pos, data, UflsPriority.P2);
+            case ACT_UFLS_P3 -> toggleUfls(pos, data, UflsPriority.P3);
+            case ACT_UFLS_P4 -> toggleUfls(pos, data, UflsPriority.P4);
             case ACT_LOTO -> SwitchboardClientData.addPendingAction(
                     new SwitchboardAction.ToggleLoto(pos));
             case ACT_APPLY_WATT -> submitWattLimit(pos);
             case ACT_REMOVE_SLOT -> {
-                // Remove module from slot (index stored in rect[5])
                 int slotIndex = rect.length > 5 ? rect[5] : -1;
                 if (slotIndex >= 0 && slotIndex < data.installedModules().size()) {
                     SwitchboardClientData.addPendingAction(
@@ -517,15 +472,14 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
             }
         }
 
-        // Send immediately: every click must hit the server right away,
-        // not only on the next interaction.
         processPendingActions();
     }
 
-    /**
-     * Parses the watt-trip edit box and queues a SET_WATT_LIMIT action.
-     * Called ONLY on explicit confirmation (Apply button or Enter key).
-     */
+    private void toggleUfls(BlockPos pos, SwitchboardClientData data, UflsPriority clicked) {
+        UflsPriority target = data.uflsPriority() == clicked ? UflsPriority.NONE : clicked;
+        SwitchboardClientData.addPendingAction(new SwitchboardAction.SetUfls(pos, target));
+    }
+
     private void submitWattLimit(BlockPos pos) {
         if (wattTripEdit == null) {
             return;
@@ -539,24 +493,22 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
         } catch (NumberFormatException ignored) {
             // Ignore invalid input
         }
-        // Send immediately on explicit confirmation (Apply / Enter).
         processPendingActions();
     }
 
-    /**
-     * Key handling: when the watt-trip edit box holds focus it consumes ALL
-     * regular keys first (including the inventory key E) so typing never closes
-     * the menu; Enter confirms the limit.
-     */
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (wattTripEdit != null && wattTripEdit.isFocused()) {
-            boolean handled = wattTripEdit.keyPressed(event);
+            if (event.key() == KEY_ESCAPE) {
+                wattTripEdit.setFocused(false);
+                return super.keyPressed(event);
+            }
             if (event.key() == KEY_ENTER || event.key() == KEY_ENTER_KP) {
                 submitWattLimit(resolveTargetPos());
+                wattTripEdit.setFocused(false);
                 return true;
             }
-            // Consume every key while the edit box is focused (incl. 'E').
+            wattTripEdit.keyPressed(event);
             return true;
         }
         if (event.key() == KEY_ENTER || event.key() == KEY_ENTER_KP) {
@@ -566,9 +518,6 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
         return super.keyPressed(event);
     }
 
-    /**
-     * Drains and sends all pending actions.
-     */
     private void processPendingActions() {
         for (SwitchboardAction action : SwitchboardClientData.consumePendingActions()) {
             action.send();
@@ -577,7 +526,7 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
 
     @Override
     protected String hmiTitle() {
-        return "SWITCHBOARD";
+        return LBL_TITLE.getString();
     }
 
     @Override

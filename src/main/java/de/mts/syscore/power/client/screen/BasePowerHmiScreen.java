@@ -55,6 +55,21 @@ public abstract class BasePowerHmiScreen<T extends AbstractContainerMenu>
         return PANEL_HEIGHT;
     }
 
+    /** Horizontal origin of the centered HMI panel. */
+    protected int panelX() {
+        return (this.width - panelWidth()) / 2;
+    }
+
+    /** Vertical origin of the centered HMI panel. */
+    protected int panelY() {
+        return (this.height - panelHeight()) / 2;
+    }
+
+    @Override
+    protected void extractLabels(GuiGraphicsExtractor gui, int mouseX, int mouseY) {
+        // Suppress vanilla grey container/inventory labels over the Industrial Slate panel.
+    }
+
     /**
      * Returns the HMI title text.
      */
@@ -78,96 +93,48 @@ public abstract class BasePowerHmiScreen<T extends AbstractContainerMenu>
     /**
      * Draws the HMI chrome: the Industrial Slate panel background with micro-bevel
      * and the HMI header (title, badge, status LED, optional LOTO indicator).
-     * <p>
-     * This method draws NO widgets — only static chrome. It is intentionally called
-     * AFTER the vanilla background/labels pass and BEFORE {@link #drawHmiContent}
-     * (concrete widgets), so the layering is:
-     * vanilla background &rarr; panel/header chrome &rarr; widgets/content.
-     * Because the vanilla pass does not render widgets, the panel cannot
-     * overdraw any EditBox or custom widget.
-     * </p>
-     *
-     * @param gui    the graphics extractor
-     * @param mouseX current mouse x (reserved for chrome hover effects)
-     * @param mouseY current mouse y (reserved for chrome hover effects)
      */
     protected void drawHmiChrome(GuiGraphicsExtractor gui, int mouseX, int mouseY) {
-        int panelX = (this.width - panelWidth()) / 2;
-        int panelY = PANEL_Y_OFFSET;
+        int px = panelX();
+        int py = panelY();
 
         // Panel background with micro-bevel.
-        SysCoreHmiWidgets.drawPanelWithMicroBevel(gui, panelX, panelY, panelWidth(), panelHeight());
+        SysCoreHmiWidgets.drawPanelWithMicroBevel(gui, px, py, panelWidth(), panelHeight());
 
         // HMI header.
         String title = hmiTitle();
         String badge = hmiBadge();
         MachineState state = hmiMachineState();
         Boolean loto = hmiLoto();
-        SysCoreHmiWidgets.drawHmiHeader(gui, font, panelX, panelY, panelWidth(),
+        SysCoreHmiWidgets.drawHmiHeader(gui, font, px, py, panelWidth(),
                 title, badge, state, loto);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
-        // NOTE: The panel/header chrome is drawn EXACTLY ONCE per frame — in the
-        // extractContents(...) override below (background pass before widgets).
-        // A second call here would double-paint the chrome.
-
         // Mandatory vanilla pass: grey background/labels + widget pass.
         super.extractRenderState(gui, mouseX, mouseY, partialTick);
-
-        // NOTE: The concrete content (drawHmiContent) is NOT drawn here anymore.
-        // It runs exclusively through the Renderable registered via
-        // registerHmiContentWidget(), which the vanilla pipeline renders in the
-        // widget pass — guaranteeing correct layering and exactly one content
-        // draw per frame.
     }
 
     /**
-     * Content pass of the MC 26.1.2 render pipeline.
-     * <p>
-     * {@code AbstractContainerScreen.extractRenderState(...)} only draws the
-     * vanilla background and labels; registered widgets (e.g. the {@code EditBox}
-     * added via {@code addRenderableWidget}) are rendered by the vanilla pipeline
-     * through {@code extractContents(...)}. This override guarantees the correct
-     * layering: panel/header chrome FIRST, then the vanilla content pass (slots,
-     * labels and all registered widgets) LAST — so the panel can never overdraw
-     * any widget or EditBox.
-     * </p>
+     * Content pass of the MC 26.1.2 render pipeline: panel/header chrome FIRST,
+     * then the vanilla content pass (slots and registered widgets) LAST.
      */
     @Override
     public void extractContents(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
-        // Chrome first (panel background + header), then vanilla content/widgets.
         drawHmiChrome(gui, mouseX, mouseY);
         super.extractContents(gui, mouseX, mouseY, partialTick);
     }
 
-    // NOTE: There is intentionally NO render(...) override. In MC 26.1.2 the
-    // Renderable interface method is extractRenderState(GuiGraphicsExtractor,int,int,float)
-    // and Screen itself implements Renderable — the vanilla pipeline drives the
-    // renderables-list internally. The widget pass is reached through the
-    // extractContents(...) override below instead.
-
     /**
-     * Draws the HMI content into the vanilla widget pass by registering a
-     * {@code Renderable} once (idempotent via {@link #hmiContentRegistered}).
-     * <p>
-     * The vanilla pipeline renders registered renderables AFTER
-     * {@code extractContents(...)}, so content drawn here is guaranteed to be
-     * layered on top of the panel chrome and can never be overdrawn by it.
-     * </p>
+     * Registers the concrete HMI content as a {@code Renderable} rendered in the
+     * vanilla widget pass after the panel chrome.
      */
     protected void registerHmiContentWidget() {
-        // NOTE: No one-shot guard here. init() re-runs after a window resize and
-        // rebuilds the widget list from scratch; a stale "registered" flag would
-        // permanently drop the HMI content after a resize. addRenderableOnly is
-        // only ever called from init(), so no duplicates can occur within one pass.
         addRenderableOnly(new net.minecraft.client.gui.components.Renderable() {
             @Override
             public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
-                int panelX = (BasePowerHmiScreen.this.width - panelWidth()) / 2;
-                int panelY = PANEL_Y_OFFSET;
-                drawHmiContent(gui, panelX, panelY + SysCoreHmiWidgets.HEADER_HEIGHT + 6);
+                drawHmiContent(gui, panelX(), panelY() + SysCoreHmiWidgets.HEADER_HEIGHT + 6);
             }
         });
     }

@@ -1,0 +1,77 @@
+{
+  "textures": {
+    "particle": "syscore_power:block/switchboard_door_lv_solid",
+    "switchboard_door_lv_solid": "syscore_power:block/switchboard_door_lv_solid"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        6
+      ],
+      "to": [
+        16,
+        16,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#switchboard_door_lv_solid"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#switchboard_door_lv_solid"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#switchboard_door_lv_solid"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#switchboard_door_lv_solid"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#switchboard_door_lv_solid"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#switchboard_door_lv_solid"
+        }
+      }
+    }
+  ],
+  "render_type": "minecraft:cutout"
+}

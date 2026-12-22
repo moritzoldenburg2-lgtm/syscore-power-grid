@@ -1,0 +1,32 @@
+{
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "syscore_power:block/switchboard_led_online",
+    "switchboard_led_online": "syscore_power:block/switchboard_led_online"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        7.9
+      ],
+      "to": [
+        16,
+        16,
+        7.91
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#switchboard_led_online"
+        }
+      }
+    }
+  ]
+}

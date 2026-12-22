@@ -954,32 +954,120 @@ class PowerGridAssetsTest {
                 "Switchboard bay module slot limit must be 4");
     }
 
-    // ---- SwitchboardScreen button width test ----
+    // ---- SwitchboardScreen button width & overflow test ----
 
-    /** Verifies that breaker button widths are sufficient for their labels. */
+    /** Verifies breaker button widths and zero horizontal panel overflow for EN and DE labels. */
     @Test
     void testSwitchboardScreenButtonWidths() throws IOException {
         Path screenPath = Path.of("src/main/java/de/mts/syscore/power/client/screen/SwitchboardScreen.java");
         assertTrue(Files.exists(screenPath), "SwitchboardScreen.java must exist");
-        
-        String content = Files.readString(screenPath);
-        
-        Pattern bwPattern = Pattern.compile("int\\s+bw\\s*=\\s*(\\d+);");
-        Matcher matcher = bwPattern.matcher(content);
-        assertTrue(matcher.find(), "Breaker button width constant must exist");
-        
-        int bw = Integer.parseInt(matcher.group(1));
-        
-        String[] labels = {"OPEN", "CLOSE", "RESET"};
-        int maxLabelLen = 0;
-        for (String label : labels) {
-            if (label.length() > maxLabelLen) maxLabelLen = label.length();
+
+        int panelW = de.mts.syscore.power.client.screen.SwitchboardScreen.PANEL_W;
+        int rightOffset = de.mts.syscore.power.client.screen.SwitchboardScreen.RIGHT_COL_OFFSET_X;
+        int padding = de.mts.syscore.power.client.screen.SwitchboardScreen.PANEL_PADDING;
+        assertEquals(248, panelW, "PANEL_W must be 248 for collision-free EN/DE layout");
+        assertEquals(116, rightOffset, "RIGHT_COL_OFFSET_X must be 116");
+        assertEquals(8, padding, "PANEL_PADDING must be 8");
+
+        int rightW = panelW - rightOffset - padding;
+        int centerX = (427 - panelW) / 2;
+        int rightX = centerX + rightOffset;
+        int minBw = (rightW - 4) / 3;
+
+        for (String lang : List.of("en_us.json", "de_de.json")) {
+            Map<String, String> entries = parseLangJson(Path.of(ASSETS, "lang", lang));
+            String openLbl = entries.get("hmi.syscore_power.switchboard.open");
+            String closeLbl = entries.get("hmi.syscore_power.switchboard.close");
+            String resetLbl = entries.get("hmi.syscore_power.switchboard.reset");
+            assertNotNull(openLbl, lang + " missing open label");
+            assertNotNull(closeLbl, lang + " missing close label");
+            assertNotNull(resetLbl, lang + " missing reset label");
+
+            int reqOpen = openLbl.length() * 5 + 6;
+            int reqClose = closeLbl.length() * 5 + 6;
+            int reqReset = resetLbl.length() * 5 + 6;
+            int[] widths = fitBreakerWidthsForTest(rightW, minBw, reqOpen, reqClose, reqReset);
+            int openX = rightX;
+            int closeX = openX + widths[0] + 2;
+            int resetX = closeX + widths[1] + 2;
+            assertTrue(resetX + widths[2] <= centerX + panelW - padding,
+                    lang + ": breaker row overflows panel (resetEnd=" + (resetX + widths[2])
+                            + ", limit=" + (centerX + panelW - padding) + ")");
         }
-        
-        int minWidth = maxLabelLen * 5 + 6; 
-        assertTrue(bw >= minWidth, 
-                "Breaker button width (" + bw + ") must be >= min required (" + minWidth + ") for labels: " + String.join(", ", labels));
     }
+
+    private static int[] fitBreakerWidthsForTest(int availableWidth, int minW, int reqOpen, int reqClose, int reqReset) {
+        int usable = Math.max(3, availableWidth - 4);
+        int o = Math.max(minW, reqOpen);
+        int c = Math.max(minW, reqClose);
+        int r = Math.max(minW, reqReset);
+        if (o + c + r <= usable) {
+            return new int[]{o, c, r};
+        }
+        int[] raw = {Math.max(1, reqOpen), Math.max(1, reqClose), Math.max(1, reqReset)};
+        int rawSum = raw[0] + raw[1] + raw[2];
+        if (rawSum <= usable) {
+            int extra = usable - rawSum;
+            return new int[]{raw[0] + extra / 3, raw[1] + (extra + 1) / 3, raw[2] + (extra + 2) / 3};
+        }
+        int fw0 = Math.max(1, raw[0] * usable / rawSum);
+        int fw1 = Math.max(1, raw[1] * usable / rawSum);
+        int fw2 = Math.max(1, usable - fw0 - fw1);
+        return new int[]{fw0, fw1, fw2};
+    }
+
+    /** Verifies every pixel of switchboard_pt1..8_base.png and *_still.png has alpha == 255. */
+    @Test
+    void switchboardBasesAndFluidStillsAreFullyOpaque() throws IOException {
+        Path blockTexDir = Path.of(ASSETS, "textures", "block");
+        List<Path> targets = new ArrayList<>();
+        for (int i = 1; i <= 8; i++) {
+            Path p = blockTexDir.resolve("switchboard_pt" + i + "_base.png");
+            assertTrue(Files.exists(p), "Missing switchboard base texture: " + p);
+            targets.add(p);
+        }
+        try (Stream<Path> s = Files.list(blockTexDir)) {
+            s.filter(p -> p.getFileName().toString().endsWith("_still.png")).forEach(targets::add);
+        }
+        assertTrue(targets.size() >= 13, "Expected 8 switchboard bases + 5 fluid stills");
+        for (Path png : targets) {
+            BufferedImage img = ImageIO.read(png.toFile());
+            assertNotNull(img, "Unreadable texture: " + png);
+            assertEquals(16, img.getWidth(), png.toString());
+            assertEquals(16, img.getHeight(), png.toString());
+            for (int y = 0; y < 16; y++) {
+                for (int x = 0; x < 16; x++) {
+                    int argb = img.getRGB(x, y);
+                    int alpha = (argb >>> 24) & 0xFF;
+                    assertEquals(255, alpha,
+                            "Pixel (" + x + "," + y + ") must have alpha == 255 in " + png.getFileName());
+                    assertNotEquals(0, argb & 0x00FFFFFF,
+                            "Pixel (" + x + "," + y + ") must not be #000000 in " + png.getFileName());
+                }
+            }
+        }
+    }
+
+    /** Verifies every syscore_power item referenced by block loot tables has an item definition JSON. */
+    @Test
+    void lootTableItemReferencesExist() throws IOException {
+        Path lootDir = Path.of("src/main/resources/data/syscore_power/loot_table/blocks");
+        assertTrue(Files.exists(lootDir), "loot_table/blocks directory must exist");
+        Pattern itemNamePattern = Pattern.compile("\"name\"\\s*:\\s*\"syscore_power:([^\"]+)\"");
+        try (Stream<Path> files = Files.list(lootDir)) {
+            for (Path lootFile : files.filter(p -> p.toString().endsWith(".json")).toList()) {
+                String content = Files.readString(lootFile);
+                Matcher m = itemNamePattern.matcher(content);
+                while (m.find()) {
+                    String itemId = m.group(1);
+                    Path itemDef = Path.of(ASSETS, "items", itemId + ".json");
+                    assertTrue(Files.exists(itemDef),
+                            "Loot table " + lootFile.getFileName() + " references missing item definition: " + itemDef);
+                }
+            }
+        }
+    }
+
     // ---- Fluid block particle model test ----
 
     /**

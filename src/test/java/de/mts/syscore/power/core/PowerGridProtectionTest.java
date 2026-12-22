@@ -251,6 +251,19 @@ class PowerGridProtectionTest {
     }
 
     @Test
+    void visualStateWithLiveTelemetry() {
+        CabinetBayState bay = new CabinetBayState(1);
+        bay.setWattTripLimit(10_000L);
+        assertEquals(PowerVisualState.OFF, bay.visualState(0.0, 230.0));
+        bay.closeBreaker();
+        assertEquals(PowerVisualState.IDLE, bay.visualState(0.0, 230.0));
+        assertEquals(PowerVisualState.ONLINE, bay.visualState(5_000.0, 230.0));
+        assertEquals(PowerVisualState.OVERLOAD, bay.visualState(10_001.0, 230.0));
+        bay.tripBreaker();
+        assertEquals(PowerVisualState.LOCKOUT, bay.visualState(0.0, 230.0));
+    }
+
+    @Test
     void visualStateLockoutUnderLockout() {
         CabinetBayState bay = new CabinetBayState(1);
         bay.applyLockout(PowerGridLockouts.E_STOP);

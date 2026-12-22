@@ -59,16 +59,27 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable,
     private static final VoxelShape LV_SHAPE_SOUTH = Block.box(0, 0, 0, 16, 16, 8);
     private static final VoxelShape LV_SHAPE_WEST = Block.box(8, 0, 0, 16, 16, 16);
     private static final VoxelShape LV_SHAPE_EAST = Block.box(0, 0, 0, 8, 16, 16);
+    /** LV cabinets with closed integrated door (z = 6..16 local, front towards north). */
+    private static final VoxelShape LV_DOOR_CLOSED_NORTH = Block.box(0, 0, 6, 16, 16, 16);
+    private static final VoxelShape LV_DOOR_CLOSED_SOUTH = Block.box(0, 0, 0, 16, 16, 10);
+    private static final VoxelShape LV_DOOR_CLOSED_WEST = Block.box(6, 0, 0, 16, 16, 16);
+    private static final VoxelShape LV_DOOR_CLOSED_EAST = Block.box(0, 0, 0, 10, 16, 16);
     /** HV cabinets: full block depth. */
     private static final VoxelShape HV_SHAPE = Block.box(0, 0, 0, 16, 16, 16);
 
     private static final Map<Direction, VoxelShape> LV_SHAPES = new EnumMap<>(Direction.class);
+    private static final Map<Direction, VoxelShape> LV_DOOR_CLOSED_SHAPES = new EnumMap<>(Direction.class);
 
     static {
         LV_SHAPES.put(Direction.NORTH, LV_SHAPE_NORTH);
         LV_SHAPES.put(Direction.SOUTH, LV_SHAPE_SOUTH);
         LV_SHAPES.put(Direction.WEST, LV_SHAPE_WEST);
         LV_SHAPES.put(Direction.EAST, LV_SHAPE_EAST);
+
+        LV_DOOR_CLOSED_SHAPES.put(Direction.NORTH, LV_DOOR_CLOSED_NORTH);
+        LV_DOOR_CLOSED_SHAPES.put(Direction.SOUTH, LV_DOOR_CLOSED_SOUTH);
+        LV_DOOR_CLOSED_SHAPES.put(Direction.WEST, LV_DOOR_CLOSED_WEST);
+        LV_DOOR_CLOSED_SHAPES.put(Direction.EAST, LV_DOOR_CLOSED_EAST);
     }
 
     private final IPowerTier tier;
@@ -120,7 +131,11 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable,
         if (!halfBlock) {
             return HV_SHAPE;
         }
-        return LV_SHAPES.get(state.getValue(FACING));
+        boolean doorClosed = state.getValue(DOOR_VARIANT) != SwitchboardDoorVariant.NONE
+                && !state.getValue(DOOR_OPEN);
+        return doorClosed
+                ? LV_DOOR_CLOSED_SHAPES.get(state.getValue(FACING))
+                : LV_SHAPES.get(state.getValue(FACING));
     }
 
     @Override
@@ -172,6 +187,10 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable,
     @Override
     protected void affectNeighborsAfterRemoval(BlockState state, net.minecraft.server.level.ServerLevel level,
                                                net.minecraft.core.BlockPos pos, boolean movedByPiston) {
+        if (level.getBlockEntity(pos) instanceof SwitchboardBlockEntity be) {
+            be.dropInstalledContentsAndDecouple(level, pos, state);
+        }
+        PowerEStopBridge.decouple(level, pos);
         super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
         // The block at pos is already AIR here — NEVER re-read it from the level.
         // Use the FACING carried by the removal parameter for neighbour lookup.
@@ -294,19 +313,20 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable,
             if (stack.getItem() instanceof de.mts.syscore.power.core.cabinet.ITerminalModule module) {
                 de.mts.syscore.power.core.cabinet.InstallResult result = be.installModuleWithResult(module.kind());
                 if (result.isSuccess()) {
+                    // Read item registry path BEFORE shrinking stack (otherwise last item becomes Items.AIR).
+                    String itemPath = net.minecraft.core.registries.BuiltInRegistries.ITEM
+                            .getKey(stack.getItem()).getPath();
                     if (!player.isCreative()) {
                         stack.shrink(1);
                     }
-                    String itemPath = net.minecraft.core.registries.BuiltInRegistries.ITEM
-                            .getKey(stack.getItem()).getPath();
                     net.minecraft.network.chat.Component msg = net.minecraft.network.chat.Component.translatable(
                             "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".switchboard.module_installed",
                             Component.translatable("item.syscore_power." + itemPath),
                             be.installedModules().size(),
                             SwitchboardBlockEntity.SLOT_COUNT);
                     sendFeedback(player, msg);
-                    level.playSound(null, pos, net.minecraft.sounds.SoundEvents.ANVIL_PLACE,
-                            net.minecraft.sounds.SoundSource.BLOCKS, 1.0f, 1.0f);
+                    level.playSound(null, pos, net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE,
+                            net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 1.4f);
                     return net.minecraft.world.InteractionResult.SUCCESS_SERVER;
                 }
 
@@ -320,8 +340,8 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable,
                         "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".switchboard." + failKey,
                         be.installedModules().size(), SwitchboardBlockEntity.SLOT_COUNT);
                 sendFeedback(player, failMsg);
-                level.playSound(null, pos, net.minecraft.sounds.SoundEvents.VILLAGER_NO,
-                        net.minecraft.sounds.SoundSource.BLOCKS, 1.0f, 1.0f);
+                level.playSound(null, pos, net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(),
+                        net.minecraft.sounds.SoundSource.BLOCKS, 0.7f, 0.5f);
                 return net.minecraft.world.InteractionResult.FAIL;
             }
             // Initial state sync before the menu opens.
@@ -333,7 +353,8 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable,
             java.util.OptionalInt containerId = player.openMenu(new net.minecraft.world.MenuProvider() {
                 @Override
                 public net.minecraft.network.chat.Component getDisplayName() {
-                    return net.minecraft.network.chat.Component.literal("Switchboard");
+                    return net.minecraft.network.chat.Component.translatable(
+                            "hmi." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".switchboard.title");
                 }
 
                 @Override

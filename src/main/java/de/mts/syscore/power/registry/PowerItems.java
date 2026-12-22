@@ -58,7 +58,8 @@ public final class PowerItems {
             SIMPLE.put(id, ITEMS.registerSimpleItem(id));
         }
         for (var cable : de.mts.syscore.power.core.cable.PowerCableCatalog.all()) {
-            CABLES.put(cable.id(), ITEMS.registerSimpleItem(cable.id()));
+            CABLES.put(cable.id(), ITEMS.registerItem(cable.id(),
+                    props -> new de.mts.syscore.power.platform.PowerCableItem(props, cable)));
         }
         for (int level = 1; level <= 8; level++) {
             final int lvl = level;

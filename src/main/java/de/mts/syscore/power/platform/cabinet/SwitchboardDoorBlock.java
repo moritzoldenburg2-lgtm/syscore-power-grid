@@ -30,6 +30,8 @@ public class SwitchboardDoorBlock extends Block implements net.minecraft.world.l
             EnumProperty.create("door_variant", SwitchboardDoorVariant.class);
     /** True for the upper half of a tall door. */
     public static final BooleanProperty UPPER = BooleanProperty.create("upper");
+    /** True when this block belongs to a 2-block-tall door compound. */
+    public static final BooleanProperty TALL = BooleanProperty.create("tall");
     /** True when this door hinges on the left (auto-detected from neighbours). */
     public static final BooleanProperty HINGE_LEFT = BooleanProperty.create("hinge_left");
     public static final BooleanProperty OPEN = BooleanProperty.create("open");
@@ -50,26 +52,23 @@ public class SwitchboardDoorBlock extends Block implements net.minecraft.world.l
     }
 
     /**
-     * Open door shapes: the panel swings 90 degrees around its hinge edge. The open
-     * slab always stays anchored at the hinge edge (HINGE_LEFT = true) and folds into
-     * the cabinet interior (towards FACING.getOpposite()). Left/right edges per facing:
-     * NORTH left=x0, SOUTH left=x16, WEST left=z16, EAST left=z0.
+     * Open door shapes anchored flush to the cabinet face so the swung-open 2 px slab
+     * never floats in mid-air (swing depth = 8 px, slab thickness = 2 px).
      */
     private static final Map<Direction, VoxelShape> OPEN_SHAPES_HINGE_LEFT = new EnumMap<>(Direction.class);
     private static final Map<Direction, VoxelShape> OPEN_SHAPES_HINGE_RIGHT = new EnumMap<>(Direction.class);
 
     static {
-        // NORTH: front faces north; the open slab swings into the cabinet interior
-        // (z = 0..8) anchored at the hinge edge. Hinge-left edge = x=0..2, right = x=14..16.
-        OPEN_SHAPES_HINGE_LEFT.put(Direction.NORTH, Block.box(0, 0, 0, 2, 16, 8));
-        OPEN_SHAPES_HINGE_RIGHT.put(Direction.NORTH, Block.box(14, 0, 0, 16, 16, 8));
-        // SOUTH: front faces south; slab swings into z = 8..16. Left edge = x=14..16, right = x=0..2.
-        OPEN_SHAPES_HINGE_LEFT.put(Direction.SOUTH, Block.box(14, 0, 8, 16, 16, 16));
-        OPEN_SHAPES_HINGE_RIGHT.put(Direction.SOUTH, Block.box(0, 0, 8, 2, 16, 16));
-        // WEST: front faces west; hinge-left edge at z=16, hinge-right edge at z=0.
+        // NORTH: anchored at cabinet side z=16, swinging forward to z=8..16.
+        OPEN_SHAPES_HINGE_LEFT.put(Direction.NORTH, Block.box(0, 0, 8, 2, 16, 16));
+        OPEN_SHAPES_HINGE_RIGHT.put(Direction.NORTH, Block.box(14, 0, 8, 16, 16, 16));
+        // SOUTH: anchored at cabinet side z=0, swinging forward to z=0..8.
+        OPEN_SHAPES_HINGE_LEFT.put(Direction.SOUTH, Block.box(14, 0, 0, 16, 16, 8));
+        OPEN_SHAPES_HINGE_RIGHT.put(Direction.SOUTH, Block.box(0, 0, 0, 2, 16, 8));
+        // WEST: anchored at cabinet side x=16, swinging forward to x=8..16.
         OPEN_SHAPES_HINGE_LEFT.put(Direction.WEST, Block.box(8, 0, 14, 16, 16, 16));
         OPEN_SHAPES_HINGE_RIGHT.put(Direction.WEST, Block.box(8, 0, 0, 16, 16, 2));
-        // EAST: front faces east; hinge-left edge at z=0, hinge-right edge at z=16.
+        // EAST: anchored at cabinet side x=0, swinging forward to x=0..8.
         OPEN_SHAPES_HINGE_LEFT.put(Direction.EAST, Block.box(0, 0, 0, 8, 16, 2));
         OPEN_SHAPES_HINGE_RIGHT.put(Direction.EAST, Block.box(0, 0, 14, 8, 16, 16));
     }
@@ -87,13 +86,14 @@ public class SwitchboardDoorBlock extends Block implements net.minecraft.world.l
                 .setValue(FACING, Direction.NORTH)
                 .setValue(DOOR_VARIANT, SwitchboardDoorVariant.SOLID)
                 .setValue(UPPER, false)
+                .setValue(TALL, false)
                 .setValue(HINGE_LEFT, false)
                 .setValue(OPEN, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, DOOR_VARIANT, UPPER, HINGE_LEFT, OPEN);
+        builder.add(FACING, DOOR_VARIANT, UPPER, TALL, HINGE_LEFT, OPEN);
     }
 
     @Override
@@ -122,6 +122,52 @@ public class SwitchboardDoorBlock extends Block implements net.minecraft.world.l
         super.onPlace(state, level, pos, oldState, movedByPiston);
         if (!level.isClientSide()) {
             updateHinge(level, pos);
+            updateNeighbourHinges(level, pos, state.getValue(FACING));
+        }
+    }
+
+    @Override
+    public BlockState playerWillDestroy(Level level, net.minecraft.core.BlockPos pos, BlockState state,
+                                        net.minecraft.world.entity.player.Player player) {
+        if (!level.isClientSide() && state.getValue(TALL) && state.getValue(UPPER)) {
+            net.minecraft.core.BlockPos belowPos = pos.below();
+            BlockState belowState = level.getBlockState(belowPos);
+            if (belowState.getBlock() instanceof SwitchboardDoorBlock
+                    && belowState.getValue(TALL) && !belowState.getValue(UPPER)) {
+                if (player.isCreative()) {
+                    level.setBlock(belowPos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
+                            Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+                } else {
+                    level.destroyBlock(belowPos, true, player);
+                }
+            }
+        }
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, net.minecraft.server.level.ServerLevel level,
+                                               net.minecraft.core.BlockPos pos, boolean movedByPiston) {
+        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+        if (state.getValue(TALL)) {
+            net.minecraft.core.BlockPos otherPos = state.getValue(UPPER) ? pos.below() : pos.above();
+            BlockState otherState = level.getBlockState(otherPos);
+            if (otherState.getBlock() instanceof SwitchboardDoorBlock
+                    && otherState.getValue(TALL)
+                    && otherState.getValue(UPPER) != state.getValue(UPPER)) {
+                level.setBlock(otherPos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
+                        Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+            }
+        }
+        updateNeighbourHinges(level, pos, state.getValue(FACING));
+    }
+
+    private void updateNeighbourHinges(Level level, net.minecraft.core.BlockPos pos, Direction facing) {
+        for (Direction side : new Direction[]{facing.getCounterClockWise(), facing.getClockWise()}) {
+            net.minecraft.core.BlockPos neighbourPos = pos.relative(side);
+            if (level.getBlockState(neighbourPos).getBlock() instanceof SwitchboardDoorBlock) {
+                updateHinge(level, neighbourPos);
+            }
         }
     }
 
@@ -132,13 +178,10 @@ public class SwitchboardDoorBlock extends Block implements net.minecraft.world.l
             return;
         }
         Direction facing = state.getValue(FACING);
-        // Facing points away from the cabinet towards the viewer; the door's left side
-        // (viewer perspective) is the counter-clockwise neighbour.
         Direction left = facing.getCounterClockWise();
         Direction right = facing.getClockWise();
         boolean leftDoor = isDoor(level, pos.relative(left), state);
         boolean rightDoor = isDoor(level, pos.relative(right), state);
-        // Hinge on the side WITHOUT a neighbouring door (double-door pairs meet in the middle).
         boolean hingeLeft = !leftDoor && rightDoor;
         if (state.getValue(HINGE_LEFT) != hingeLeft) {
             level.setBlock(pos, state.setValue(HINGE_LEFT, hingeLeft), Block.UPDATE_ALL);

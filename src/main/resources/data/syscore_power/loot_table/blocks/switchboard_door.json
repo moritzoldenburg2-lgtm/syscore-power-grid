@@ -5,8 +5,69 @@
       "rolls": 1,
       "entries": [
         {
-          "type": "minecraft:item",
-          "name": "syscore_power:switchboard_door"
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "syscore_power:switchboard_door_small_solid",
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "syscore_power:switchboard_door",
+                  "properties": {
+                    "upper": "false",
+                    "tall": "false",
+                    "door_variant": "solid"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "minecraft:item",
+              "name": "syscore_power:switchboard_door_small_windowed",
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "syscore_power:switchboard_door",
+                  "properties": {
+                    "upper": "false",
+                    "tall": "false",
+                    "door_variant": "windowed"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "minecraft:item",
+              "name": "syscore_power:switchboard_door_tall_solid",
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "syscore_power:switchboard_door",
+                  "properties": {
+                    "upper": "false",
+                    "tall": "true",
+                    "door_variant": "solid"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "minecraft:item",
+              "name": "syscore_power:switchboard_door_tall_windowed",
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "syscore_power:switchboard_door",
+                  "properties": {
+                    "upper": "false",
+                    "tall": "true",
+                    "door_variant": "windowed"
+                  }
+                }
+              ]
+            }
+          ]
         }
       ]
     }

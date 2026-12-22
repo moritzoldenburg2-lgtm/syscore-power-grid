@@ -71,9 +71,13 @@ public final class PowerProtectionRuntime {
         final GridProtectionSolver solver;
         final ConcurrentHashMap<Long, SwitchboardBlockEntity> bays = new ConcurrentHashMap<>();
 
-        DimensionRuntime(EventScheduler<Object> scheduler) {
-            this.solver = new GridProtectionSolver(scheduler);
+        DimensionRuntime() {
+            this.solver = new GridProtectionSolver(new EventScheduler<>());
         }
+    }
+
+    public PowerProtectionRuntime() {
+        this(new EventScheduler<>());
     }
 
     public PowerProtectionRuntime(EventScheduler<Object> scheduler) {
@@ -97,14 +101,9 @@ public final class PowerProtectionRuntime {
         LOGGER.info("PowerProtectionRuntime bootstrapped (GridProtectionSolver ticking per dimension).");
     }
 
-    /** Returns (and lazily creates) the runtime of one dimension. */
+    /** Returns (and lazily creates) the isolated runtime of one dimension. */
     private static DimensionRuntime dimensionOf(ResourceKey<Level> dim) {
-        return DIMENSIONS.computeIfAbsent(dim, d -> new DimensionRuntime(instanceScheduler()));
-    }
-
-    private static EventScheduler<Object> instanceScheduler() {
-        PowerProtectionRuntime runtime = instance;
-        return runtime != null ? runtime.scheduler : new EventScheduler<>();
+        return DIMENSIONS.computeIfAbsent(dim, d -> new DimensionRuntime());
     }
 
     /**
@@ -227,6 +226,7 @@ public final class PowerProtectionRuntime {
         // surviving bay registry (block entities re-register via onLoad()).
         runtime.scheduler.clear();
         for (DimensionRuntime dim : DIMENSIONS.values()) {
+            dim.solver.scheduler().clear();
             for (ConcurrentHashMap.Entry<Long, SwitchboardBlockEntity> entry : dim.bays.entrySet()) {
                 SwitchboardBlockEntity be = entry.getValue();
                 if (be != null) {
@@ -243,6 +243,9 @@ public final class PowerProtectionRuntime {
         if (runtime != null) {
             runtime.scheduler.clear();
             runtime.frequencyProvider = null;
+        }
+        for (DimensionRuntime dim : DIMENSIONS.values()) {
+            dim.solver.scheduler().clear();
         }
         // NOTE: DIMENSIONS is cleared here - block entities do not survive server
         // stop/start; they re-register via onLoad() on world load.

@@ -209,7 +209,7 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
                 currentGridFrequencyHz(),
                 bay.wattTripLimit() <= 0 ? 0.0 : Math.min(100.0, liveWatts / bay.wattTripLimit() * 100.0),
                 n1Redundant,
-                reason);
+                reason == null ? LockoutReason.NONE : reason);
     }
 
     // ---- IToolInteractable ----
@@ -219,7 +219,8 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
         return action == ToolAction.CONFIGURE
                 || action == ToolAction.LOTO_TOGGLE
                 || action == ToolAction.WRENCH_DISMANTLE
-                || action == ToolAction.DIAGNOSTIC_MEASURE;
+                || action == ToolAction.DIAGNOSTIC_MEASURE
+                || action == de.mts.syscore.power.registry.PowerGridToolActions.CLAMP_MEASURE;
     }
 
     @Override
@@ -229,13 +230,45 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
 
     @Override
     public InteractionResult onToolAction(ToolContext context) {
+        if (context.action() == ToolAction.DIAGNOSTIC_MEASURE
+                || context.action() == de.mts.syscore.power.registry.PowerGridToolActions.CLAMP_MEASURE) {
+            if (context.level() != null && context.level().isClientSide()) {
+                return InteractionResult.SUCCESS;
+            }
+            if (context.player() != null) {
+                LockoutReason reason = bay.lockoutReason();
+                String statusBadge = bay.isLotoLocked()
+                        ? "LOTO"
+                        : (reason != null && reason != LockoutReason.NONE
+                                ? "LOCKOUT:" + reason.key().path()
+                                : "OK");
+                String n1Badge = n1Redundant ? "N-1:OK" : "N-1:RADIAL";
+                String line = String.format(
+                        java.util.Locale.ROOT,
+                        "[%s] %.1f V | %.2f A | %.0f / %d W | %.2f Hz | %s | %s",
+                        bay.tier().code(),
+                        liveVolts,
+                        liveAmps,
+                        liveWatts,
+                        bay.wattTripLimit(),
+                        currentGridFrequencyHz(),
+                        n1Badge,
+                        statusBadge);
+                net.minecraft.network.chat.Component msg = net.minecraft.network.chat.Component.literal(line);
+                if (context.player() instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+                    serverPlayer.sendOverlayMessage(msg);
+                } else {
+                    context.player().sendSystemMessage(msg);
+                }
+            }
+            return InteractionResult.SUCCESS_SERVER;
+        }
         if (context.action() == ToolAction.LOTO_TOGGLE) {
             setLotoLocked(!bay.isLotoLocked(),
                     context.player() != null ? context.player().getUUID() : null);
             return InteractionResult.SUCCESS_SERVER;
         }
         if (context.action() == ToolAction.CONFIGURE) {
-            // Open the HMI on the server side is not possible; the block item handles screens.
             return InteractionResult.PASS;
         }
         if (context.action() == ToolAction.WRENCH_DISMANTLE
@@ -252,11 +285,9 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
                         case NONE -> null;
                     };
                     if (doorItem != null) {
-                        net.minecraft.world.item.ItemStack drop = new net.minecraft.world.item.ItemStack(doorItem);
-                        net.minecraft.world.entity.item.ItemEntity entity = new net.minecraft.world.entity.item.ItemEntity(
-                                level, worldPosition.getX() + 0.5, worldPosition.getY() + 0.5,
-                                worldPosition.getZ() + 0.5, drop);
-                        level.addFreshEntity(entity);
+                        net.minecraft.world.Containers.dropItemStack(
+                                level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
+                                new net.minecraft.world.item.ItemStack(doorItem));
                     }
                 }
                 return InteractionResult.SUCCESS_SERVER;
@@ -459,6 +490,53 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
     }
 
     @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level != null && !level.isClientSide()) {
+            dropInstalledContentsAndDecouple(level, pos, state);
+        }
+        super.preRemoveSideEffects(pos, state);
+    }
+
+    /** Idempotent drop of all installed clamps, any mounted LV door, and E-Stop decoupling. */
+    void dropInstalledContentsAndDecouple(Level targetLevel, BlockPos pos, BlockState state) {
+        if (targetLevel.isClientSide()) {
+            return;
+        }
+        if (!installedModules.isEmpty()) {
+            List<TerminalModuleKind> toDrop = new ArrayList<>(installedModules);
+            installedModules.clear();
+            for (TerminalModuleKind kind : toDrop) {
+                bay.removeModule(kind);
+                var holder = de.mts.syscore.power.registry.PowerItems.CLAMP_ITEMS.get(kind);
+                if (holder != null) {
+                    net.minecraft.world.Containers.dropItemStack(
+                            targetLevel, pos.getX(), pos.getY(), pos.getZ(),
+                            new net.minecraft.world.item.ItemStack(holder.get()));
+                }
+            }
+        }
+        DoorVariant doorVariant = bay.doorVariant();
+        if (doorVariant == DoorVariant.NONE
+                && state.getBlock() instanceof SwitchboardBlock sb && sb.isHalfBlock()) {
+            doorVariant = state.getValue(SwitchboardBlock.DOOR_VARIANT).kernel();
+        }
+        if (doorVariant != DoorVariant.NONE) {
+            bay.setDoorVariant(DoorVariant.NONE);
+            net.minecraft.world.item.Item doorItem = switch (doorVariant) {
+                case SOLID -> de.mts.syscore.power.registry.PowerItems.DOOR_SMALL_SOLID.get();
+                case WINDOWED -> de.mts.syscore.power.registry.PowerItems.DOOR_SMALL_WINDOWED.get();
+                case NONE -> null;
+            };
+            if (doorItem != null) {
+                net.minecraft.world.Containers.dropItemStack(
+                        targetLevel, pos.getX(), pos.getY(), pos.getZ(),
+                        new net.minecraft.world.item.ItemStack(doorItem));
+            }
+        }
+        PowerEStopBridge.decouple(targetLevel, pos);
+    }
+
+    @Override
     public void setRemoved() {
         super.setRemoved();
         // Server-side only: the static registry must never be mutated client-side.
@@ -487,7 +565,7 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
                 bay.uflsPriority().ordinal(),
                 bay.doorVariant().ordinal(),
                 bay.isDoorOpen(),
-                bay.visualState().ordinal(),
+                bay.visualState(liveWatts, liveVolts).ordinal(),
                 reason == null ? LockoutReason.NONE.key().toString() : reason.key().toString(),
                 liveVolts,
                 liveAmps,
@@ -513,14 +591,13 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
         BlockState state = level.getBlockState(worldPosition);
         if (state.getBlock() instanceof SwitchboardBlock block) {
             BlockState visual = SwitchboardBlock.applyVisualState(state,
-                    bay.visualState(), bay.breakerPosition(), bay.isLotoLocked());
+                    bay.visualState(liveWatts, liveVolts), bay.breakerPosition(), bay.isLotoLocked());
             visual = SwitchboardBlock.applyDoor(visual, bay.doorVariant(), bay.isDoorOpen());
             if (visual != state) {
                 level.setBlock(worldPosition, visual, net.minecraft.world.level.block.Block.UPDATE_ALL);
             }
         }
         setChanged();
-        // Push the HMI snapshot to all clients tracking this cabinet's chunk.
         if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
             net.neoforged.neoforge.network.PacketDistributor
                     .sendToPlayersTrackingChunk(serverLevel,

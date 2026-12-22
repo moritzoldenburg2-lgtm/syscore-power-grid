@@ -1,0 +1,32 @@
+{
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "syscore_power:block/switchboard_loto_locked",
+    "switchboard_loto_locked": "syscore_power:block/switchboard_loto_locked"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        7.8
+      ],
+      "to": [
+        16,
+        16,
+        7.81
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#switchboard_loto_locked"
+        }
+      }
+    }
+  ]
+}

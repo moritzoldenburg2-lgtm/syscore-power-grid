@@ -339,4 +339,30 @@ class PowerProtectionRuntimeTest {
         assertEquals(syncsAfterTrip, be.syncCount(),
                 "markDirtyAndSync() must only fire on an actual state change (diff-based)");
     }
+
+    @Test
+    void multiDimDelayedOverloadDoesNotCancelAcrossDimensions() {
+        StubSwitchboard overworldBay = newBay(UflsPriority.NONE, 5_000L);
+        StubSwitchboard netherBay = newBay(UflsPriority.NONE, 5_000L);
+        overworldBay.bay().closeBreaker();
+        netherBay.bay().closeBreaker();
+
+        PowerProtectionRuntime.registerBay(OVERWORLD, NODE_POS, overworldBay);
+        PowerProtectionRuntime.registerBay(NETHER, NODE_POS, netherBay);
+
+        overworldBay.setLoadWatts(6_000L); // > 5000 W -> schedules delayed overload trip
+        netherBay.setLoadWatts(1_000L);    // <= 5000 W -> healthy, must NOT cancel OVERWORLD
+
+        runtime.onServerTick(1L);
+        assertEquals(BreakerPosition.CLOSED, overworldBay.bay().breakerPosition(),
+                "Overworld bay must not trip instantly");
+        assertEquals(BreakerPosition.CLOSED, netherBay.bay().breakerPosition(),
+                "Nether bay must stay closed");
+
+        runtime.onServerTick(BreakerMiddleware.OVERLOAD_TRIP_DELAY_TICKS + 1L);
+        assertEquals(BreakerPosition.TRIPPED, overworldBay.bay().breakerPosition(),
+                "Overworld bay MUST trip after overload delay despite healthy Nether bay at same NODE_POS");
+        assertEquals(BreakerPosition.CLOSED, netherBay.bay().breakerPosition(),
+                "Nether bay MUST remain closed and unaffected by Overworld overload");
+    }
 }

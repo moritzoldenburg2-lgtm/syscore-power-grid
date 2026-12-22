@@ -1,0 +1,32 @@
+{
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "syscore_power:block/switchboard_bus_right",
+    "switchboard_bus_right": "syscore_power:block/switchboard_bus_right"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        -0.05
+      ],
+      "to": [
+        16,
+        16,
+        -0.04
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#switchboard_bus_right"
+        }
+      }
+    }
+  ]
+}

@@ -4,10 +4,11 @@
       "when": {
         "door_variant": "solid",
         "open": "false",
+        "hinge_left": "true",
         "facing": "north"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_door_solid",
+        "model": "syscore_power:block/switchboard_hv_door_solid_left",
         "y": 0
       }
     },
@@ -15,10 +16,11 @@
       "when": {
         "door_variant": "solid",
         "open": "false",
+        "hinge_left": "true",
         "facing": "east"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_door_solid",
+        "model": "syscore_power:block/switchboard_hv_door_solid_left",
         "y": 90
       }
     },
@@ -26,10 +28,11 @@
       "when": {
         "door_variant": "solid",
         "open": "false",
+        "hinge_left": "true",
         "facing": "south"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_door_solid",
+        "model": "syscore_power:block/switchboard_hv_door_solid_left",
         "y": 180
       }
     },
@@ -37,10 +40,11 @@
       "when": {
         "door_variant": "solid",
         "open": "false",
+        "hinge_left": "true",
         "facing": "west"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_door_solid",
+        "model": "syscore_power:block/switchboard_hv_door_solid_left",
         "y": 270
       }
     },
@@ -48,10 +52,11 @@
       "when": {
         "door_variant": "solid",
         "open": "true",
+        "hinge_left": "true",
         "facing": "north"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_door_solid_open",
+        "model": "syscore_power:block/switchboard_hv_door_solid_open_left",
         "y": 0
       }
     },
@@ -59,10 +64,11 @@
       "when": {
         "door_variant": "solid",
         "open": "true",
+        "hinge_left": "true",
         "facing": "east"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_door_solid_open",
+        "model": "syscore_power:block/switchboard_hv_door_solid_open_left",
         "y": 90
       }
     },
@@ -70,10 +76,11 @@
       "when": {
         "door_variant": "solid",
         "open": "true",
+        "hinge_left": "true",
         "facing": "south"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_door_solid_open",
+        "model": "syscore_power:block/switchboard_hv_door_solid_open_left",
         "y": 180
       }
     },
@@ -81,10 +88,107 @@
       "when": {
         "door_variant": "solid",
         "open": "true",
+        "hinge_left": "true",
         "facing": "west"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_door_solid_open",
+        "model": "syscore_power:block/switchboard_hv_door_solid_open_left",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "door_variant": "solid",
+        "open": "false",
+        "hinge_left": "false",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_hv_door_solid_right",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "door_variant": "solid",
+        "open": "false",
+        "hinge_left": "false",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_hv_door_solid_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "door_variant": "solid",
+        "open": "false",
+        "hinge_left": "false",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_hv_door_solid_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "door_variant": "solid",
+        "open": "false",
+        "hinge_left": "false",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_hv_door_solid_right",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "door_variant": "solid",
+        "open": "true",
+        "hinge_left": "false",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_hv_door_solid_open_right",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "door_variant": "solid",
+        "open": "true",
+        "hinge_left": "false",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_hv_door_solid_open_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "door_variant": "solid",
+        "open": "true",
+        "hinge_left": "false",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_hv_door_solid_open_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "door_variant": "solid",
+        "open": "true",
+        "hinge_left": "false",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_hv_door_solid_open_right",
         "y": 270
       }
     },
@@ -92,10 +196,11 @@
       "when": {
         "door_variant": "windowed",
         "open": "false",
+        "hinge_left": "true",
         "facing": "north"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_door_windowed",
+        "model": "syscore_power:block/switchboard_hv_door_windowed_left",
         "y": 0
       }
     },
@@ -103,10 +208,11 @@
       "when": {
         "door_variant": "windowed",
         "open": "false",
+        "hinge_left": "true",
         "facing": "east"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_door_windowed",
+        "model": "syscore_power:block/switchboard_hv_door_windowed_left",
         "y": 90
       }
     },
@@ -114,10 +220,11 @@
       "when": {
         "door_variant": "windowed",
         "open": "false",
+        "hinge_left": "true",
         "facing": "south"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_door_windowed",
+        "model": "syscore_power:block/switchboard_hv_door_windowed_left",
         "y": 180
       }
     },
@@ -125,10 +232,11 @@
       "when": {
         "door_variant": "windowed",
         "open": "false",
+        "hinge_left": "true",
         "facing": "west"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_door_windowed",
+        "model": "syscore_power:block/switchboard_hv_door_windowed_left",
         "y": 270
       }
     },
@@ -136,10 +244,11 @@
       "when": {
         "door_variant": "windowed",
         "open": "true",
+        "hinge_left": "true",
         "facing": "north"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_door_windowed_open",
+        "model": "syscore_power:block/switchboard_hv_door_windowed_open_left",
         "y": 0
       }
     },
@@ -147,10 +256,11 @@
       "when": {
         "door_variant": "windowed",
         "open": "true",
+        "hinge_left": "true",
         "facing": "east"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_door_windowed_open",
+        "model": "syscore_power:block/switchboard_hv_door_windowed_open_left",
         "y": 90
       }
     },
@@ -158,10 +268,11 @@
       "when": {
         "door_variant": "windowed",
         "open": "true",
+        "hinge_left": "true",
         "facing": "south"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_door_windowed_open",
+        "model": "syscore_power:block/switchboard_hv_door_windowed_open_left",
         "y": 180
       }
     },
@@ -169,10 +280,107 @@
       "when": {
         "door_variant": "windowed",
         "open": "true",
+        "hinge_left": "true",
         "facing": "west"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_door_windowed_open",
+        "model": "syscore_power:block/switchboard_hv_door_windowed_open_left",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "door_variant": "windowed",
+        "open": "false",
+        "hinge_left": "false",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_hv_door_windowed_right",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "door_variant": "windowed",
+        "open": "false",
+        "hinge_left": "false",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_hv_door_windowed_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "door_variant": "windowed",
+        "open": "false",
+        "hinge_left": "false",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_hv_door_windowed_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "door_variant": "windowed",
+        "open": "false",
+        "hinge_left": "false",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_hv_door_windowed_right",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "door_variant": "windowed",
+        "open": "true",
+        "hinge_left": "false",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_hv_door_windowed_open_right",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "door_variant": "windowed",
+        "open": "true",
+        "hinge_left": "false",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_hv_door_windowed_open_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "door_variant": "windowed",
+        "open": "true",
+        "hinge_left": "false",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_hv_door_windowed_open_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "door_variant": "windowed",
+        "open": "true",
+        "hinge_left": "false",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "syscore_power:block/switchboard_hv_door_windowed_open_right",
         "y": 270
       }
     }

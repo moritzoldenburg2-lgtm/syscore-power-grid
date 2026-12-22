@@ -74,24 +74,27 @@ class SwitchboardDoorTest {
             assertEquals(8.0, leftSwing, 1e-6, "OPEN swing depth (hinge_left=true) for " + facing);
             assertEquals(8.0, rightSwing, 1e-6, "OPEN swing depth (hinge_left=false) for " + facing);
 
-            // --- hinge-edge check: the slab is anchored at the outer edge of the
-            //     hinge side. Hinge positions per facing (from implementation):
-            //     NORTH left=x0..2, SOUTH left=x14..16, WEST left=z14..16, EAST left=z0..2. ---
+            // --- hinge-edge and cabinet-flush swing range check ---
             if (facing == Direction.NORTH) {
                 assertHingeAtX(leftShape, 0.0, 2.0, "hinge_left=true at " + facing);
                 assertHingeAtX(rightShape, 14.0, 16.0, "hinge_left=false at " + facing);
+                assertHingeAtZ(leftShape, 8.0, 16.0, "hinge_left=true flush at " + facing);
+                assertHingeAtZ(rightShape, 8.0, 16.0, "hinge_left=false flush at " + facing);
             } else if (facing == Direction.SOUTH) {
-                // SOUTH: hinge-left is on the right side of the block (x=14..16).
                 assertHingeAtX(leftShape, 14.0, 16.0, "hinge_left=true at " + facing);
                 assertHingeAtX(rightShape, 0.0, 2.0, "hinge_left=false at " + facing);
+                assertHingeAtZ(leftShape, 0.0, 8.0, "hinge_left=true flush at " + facing);
+                assertHingeAtZ(rightShape, 0.0, 8.0, "hinge_left=false flush at " + facing);
             } else if (facing == Direction.WEST) {
-                // WEST: hinge-left is on the back side of the block (z=14..16).
                 assertHingeAtZ(leftShape, 14.0, 16.0, "hinge_left=true at " + facing);
                 assertHingeAtZ(rightShape, 0.0, 2.0, "hinge_left=false at " + facing);
+                assertHingeAtX(leftShape, 8.0, 16.0, "hinge_left=true flush at " + facing);
+                assertHingeAtX(rightShape, 8.0, 16.0, "hinge_left=false flush at " + facing);
             } else { // EAST
-                // EAST: hinge-left is on the front side of the block (z=0..2).
                 assertHingeAtZ(leftShape, 0.0, 2.0, "hinge_left=true at " + facing);
                 assertHingeAtZ(rightShape, 14.0, 16.0, "hinge_left=false at " + facing);
+                assertHingeAtX(leftShape, 0.0, 8.0, "hinge_left=true flush at " + facing);
+                assertHingeAtX(rightShape, 0.0, 8.0, "hinge_left=false flush at " + facing);
             }
         }
     }
@@ -216,5 +219,11 @@ class SwitchboardDoorTest {
     void facingAndVariantPropertiesExist() {
         assertNotNull(SwitchboardDoorBlock.FACING, "FACING property must not be null");
         assertNotNull(SwitchboardDoorBlock.DOOR_VARIANT, "DOOR_VARIANT property must not be null");
+    }
+
+    @Test
+    void tallPropertyExists() {
+        assertNotNull(SwitchboardDoorBlock.TALL, "TALL property must not be null");
+        assertEquals("tall", SwitchboardDoorBlock.TALL.getName(), "TALL property name must be 'tall'");
     }
 }

@@ -1,0 +1,32 @@
+{
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "syscore_power:block/switchboard_led_overload",
+    "switchboard_led_overload": "syscore_power:block/switchboard_led_overload"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        -0.1
+      ],
+      "to": [
+        16,
+        16,
+        -0.09
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#switchboard_led_overload"
+        }
+      }
+    }
+  ]
+}

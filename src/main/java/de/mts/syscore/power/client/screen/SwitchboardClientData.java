@@ -178,7 +178,7 @@ public record SwitchboardClientData(
                 frequencyHz,
                 loadPercent,
                 n1Redundant,
-                lockoutReason
+                lockoutReason == null ? LockoutReason.NONE : lockoutReason
         );
     }
 }

@@ -156,6 +156,7 @@ public class SwitchboardDoorItem extends Item {
                 .setValue(SwitchboardDoorBlock.FACING, facing)
                 .setValue(SwitchboardDoorBlock.DOOR_VARIANT,
                         SwitchboardDoorVariant.of(variant))
+                .setValue(SwitchboardDoorBlock.TALL, size == DoorSize.TALL)
                 .setValue(SwitchboardDoorBlock.OPEN, false);
         if (size == DoorSize.TALL) {
             BlockState upperState = doorState.setValue(SwitchboardDoorBlock.UPPER, true);

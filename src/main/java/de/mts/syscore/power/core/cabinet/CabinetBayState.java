@@ -262,12 +262,30 @@ public final class CabinetBayState {
         return doorVariant != DoorVariant.NONE && !doorOpen;
     }
 
-    /** Computes the visual state from the current bay state. */
+    /** Computes the visual state from the current bay state without live telemetry. */
     public PowerVisualState visualState() {
-        if (lotoLocked || lockoutReason != null) {
+        return visualState(0.0, 0.0);
+    }
+
+    /**
+     * Computes the visual state including live telemetry:
+     * LOTO, lockout reason, or TRIPPED -> {@link PowerVisualState#LOCKOUT};
+     * CLOSED with {@code currentWatts > wattTripLimit} -> {@link PowerVisualState#OVERLOAD};
+     * CLOSED with {@code currentWatts <= 0 && currentVolts > 0} -> {@link PowerVisualState#IDLE};
+     * CLOSED otherwise -> {@link PowerVisualState#ONLINE};
+     * OPEN -> {@link PowerVisualState#OFF}.
+     */
+    public PowerVisualState visualState(double currentWatts, double currentVolts) {
+        if (lotoLocked || lockoutReason != null || breakerPosition == BreakerPosition.TRIPPED) {
             return PowerVisualState.LOCKOUT;
         }
         if (breakerPosition == BreakerPosition.CLOSED) {
+            if (currentWatts > wattTripLimit) {
+                return PowerVisualState.OVERLOAD;
+            }
+            if (currentWatts <= 0.0 && currentVolts > 0.0) {
+                return PowerVisualState.IDLE;
+            }
             return PowerVisualState.ONLINE;
         }
         return PowerVisualState.OFF;

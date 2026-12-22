@@ -1,0 +1,77 @@
+{
+  "textures": {
+    "particle": "syscore_power:block/switchboard_hv_door_windowed_right",
+    "switchboard_hv_door_windowed_right": "syscore_power:block/switchboard_hv_door_windowed_right"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        14
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#switchboard_hv_door_windowed_right"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#switchboard_hv_door_windowed_right"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#switchboard_hv_door_windowed_right"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#switchboard_hv_door_windowed_right"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#switchboard_hv_door_windowed_right"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#switchboard_hv_door_windowed_right"
+        }
+      }
+    }
+  ],
+  "render_type": "minecraft:cutout"
+}
