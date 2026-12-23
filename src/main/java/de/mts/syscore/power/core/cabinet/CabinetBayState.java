@@ -1,13 +1,18 @@
 package de.mts.syscore.power.core.cabinet;
 
 import de.mts.syscore.api.LockoutReason;
+import de.mts.syscore.api.key.Key;
+import de.mts.syscore.api.power.VoltageTier;
 import de.mts.syscore.api.tier.IPowerTier;
 import de.mts.syscore.api.tier.PowerTiers;
+import de.mts.syscore.power.api.cabinet.ITerminalModuleDescriptor;
+import de.mts.syscore.power.api.cabinet.TerminalModuleRegistry;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -23,7 +28,7 @@ public final class CabinetBayState {
 
     private final IPowerTier tier;
     private CabinetRole role;
-    private final List<TerminalModuleKind> modules = new ArrayList<>();
+    private final List<Key> moduleKeys = new ArrayList<>();
     private BreakerPosition breakerPosition;
     private boolean lotoLocked;
     private UUID lotoActorId;
@@ -69,8 +74,18 @@ public final class CabinetBayState {
         this.role = Objects.requireNonNull(role, "role");
     }
 
+    /** Returns the installed built-in terminal module kinds (external keys are omitted). */
     public List<TerminalModuleKind> modules() {
-        return Collections.unmodifiableList(modules);
+        List<TerminalModuleKind> kinds = new ArrayList<>(moduleKeys.size());
+        for (Key key : moduleKeys) {
+            TerminalModuleKind.fromKey(key).ifPresent(kinds::add);
+        }
+        return Collections.unmodifiableList(kinds);
+    }
+
+    /** Returns all installed terminal module keys (built-in and external add-ons). */
+    public List<Key> installedModuleKeys() {
+        return Collections.unmodifiableList(moduleKeys);
     }
 
     /**
@@ -87,6 +102,14 @@ public final class CabinetBayState {
     }
 
     /**
+     * Installs an open-registry terminal module by {@link Key}.
+     * Named distinctly from {@link #installModule(TerminalModuleKind)} to keep {@code installModule(null)} unambiguous.
+     */
+    public boolean installModuleKey(Key moduleKey) {
+        return installModuleWithResult(moduleKey).isSuccess();
+    }
+
+    /**
      * Installs a terminal module and reports the exact rejection reason.
      *
      * <p>Check order: slot limit first, then cabinet class mismatch (LV vs. HV),
@@ -94,31 +117,67 @@ public final class CabinetBayState {
      */
     public InstallResult installModuleWithResult(TerminalModuleKind kind) {
         Objects.requireNonNull(kind, "kind");
-        if (modules.size() >= SLOT_LIMIT) {
+        return installModuleWithResult(kind.moduleKey());
+    }
+
+    /**
+     * Installs an open-registry terminal module by {@link Key} and reports the exact rejection reason.
+     */
+    public InstallResult installModuleWithResult(Key moduleKey) {
+        Objects.requireNonNull(moduleKey, "moduleKey");
+        if (moduleKeys.size() >= SLOT_LIMIT) {
             return InstallResult.MODULE_FULL;
         }
-        CabinetClass targetClass = CabinetClass.of(tier.defaultVoltage());
-        if (kind.cabinetClass() != targetClass) {
+        Optional<ITerminalModuleDescriptor> descOpt = TerminalModuleRegistry.get(moduleKey);
+        if (descOpt.isEmpty()) {
             return InstallResult.WRONG_CLASS;
         }
-        if (kind.isLv230Only() && tier.defaultVoltage() != de.mts.syscore.api.power.VoltageTier.AC_230V
-                && tier.defaultVoltage() != de.mts.syscore.api.power.VoltageTier.EXOTIC_48V) {
+        ITerminalModuleDescriptor desc = descOpt.get();
+        VoltageTier voltage = tier.defaultVoltage();
+        CabinetClass targetClass = CabinetClass.of(voltage);
+        boolean hvCabinet = targetClass == CabinetClass.FULL_BLOCK_HV;
+        if (desc.isHvClass() != hvCabinet) {
+            return InstallResult.WRONG_CLASS;
+        }
+        if (desc.isLv230Only() && voltage != VoltageTier.AC_230V && voltage != VoltageTier.EXOTIC_48V) {
             return InstallResult.WRONG_VOLTAGE;
         }
-        if (!kind.canInstallIn(targetClass, tier.defaultVoltage())) {
+        if (!desc.canInstallIn(hvCabinet, voltage)) {
             return InstallResult.WRONG_CLASS;
         }
-        modules.add(kind);
+        moduleKeys.add(moduleKey);
         return InstallResult.OK;
     }
 
     /** Removes the first occurrence of a terminal module; returns true when it was present. */
     public boolean removeModule(TerminalModuleKind kind) {
-        return modules.remove(kind);
+        return kind != null && removeModule(kind.moduleKey());
+    }
+
+    /** Removes the first occurrence of a terminal module key; returns true when it was present. */
+    public boolean removeModule(Key moduleKey) {
+        return moduleKey != null && moduleKeys.remove(moduleKey);
+    }
+
+    /** Removes the terminal module at the given slot index, returning its key if valid. */
+    public Optional<Key> removeModuleAt(int slotIndex) {
+        if (slotIndex < 0 || slotIndex >= moduleKeys.size()) {
+            return Optional.empty();
+        }
+        return Optional.of(moduleKeys.remove(slotIndex));
+    }
+
+    /** Removes all installed terminal modules. */
+    public void clearModules() {
+        moduleKeys.clear();
     }
 
     public boolean hasModule(TerminalModuleKind kind) {
-        return modules.contains(kind);
+        return kind != null && moduleKeys.contains(kind.moduleKey());
+    }
+
+    public boolean hasModule(Key moduleKey) {
+        return moduleKey != null && moduleKeys.contains(moduleKey);
     }
 
     // ---- breaker ----

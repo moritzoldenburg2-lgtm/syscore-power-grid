@@ -2,6 +2,7 @@ package de.mts.syscore.power.client.screen;
 
 import de.mts.syscore.api.LockoutReason;
 import de.mts.syscore.api.MachineState;
+import de.mts.syscore.api.key.Key;
 import de.mts.syscore.api.power.TelemetrySnapshot;
 import de.mts.syscore.power.core.cabinet.BreakerPosition;
 import de.mts.syscore.power.core.cabinet.CabinetRole;
@@ -17,12 +18,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Client-side data bridge for the Switchboard HMI screen.
- * <p>
- * This record holds all display-relevant fields that the screen needs to render.
- * The network layer (M3 payloads) populates {@link #set(SwitchboardClientData)}
- * from incoming sync packets; button clicks enqueue typed {@link SwitchboardAction}s
- * which the screen drains and sends via {@link SwitchboardAction#send()}.
- * </p>
  */
 public record SwitchboardClientData(
         CabinetRole role,
@@ -43,7 +38,8 @@ public record SwitchboardClientData(
         double loadPercent,
         boolean n1Redundant,
         List<TerminalModuleKind> installedModules,
-        int tierLevel
+        int tierLevel,
+        List<Key> installedModuleKeys
 ) {
 
     /** Number of terminal module slots on the switchboard. */
@@ -51,6 +47,57 @@ public record SwitchboardClientData(
 
     /** Maximum number of distinct machine snapshots retained client-side. */
     public static final int MAX_CACHED_POSITIONS = 64;
+
+    /** Backward-compatible 19-arg constructor projecting module keys from {@code installedModules}. */
+    public SwitchboardClientData(
+            CabinetRole role,
+            BreakerPosition breakerPosition,
+            boolean lotoLocked,
+            long wattTripLimit,
+            UflsPriority uflsPriority,
+            DoorVariant doorVariant,
+            boolean doorOpen,
+            PowerVisualState visualState,
+            MachineState machineState,
+            @Nullable LockoutReason lockoutReason,
+            double volts,
+            double amps,
+            double watts,
+            double maxWatts,
+            double frequencyHz,
+            double loadPercent,
+            boolean n1Redundant,
+            List<TerminalModuleKind> installedModules,
+            int tierLevel
+    ) {
+        this(role, breakerPosition, lotoLocked, wattTripLimit, uflsPriority, doorVariant, doorOpen,
+                visualState, machineState, lockoutReason, volts, amps, watts, maxWatts, frequencyHz,
+                loadPercent, n1Redundant,
+                installedModules == null ? List.of() : List.copyOf(installedModules),
+                tierLevel,
+                projectKeys(installedModules));
+    }
+
+    private static List<Key> projectKeys(@Nullable List<TerminalModuleKind> modules) {
+        if (modules == null || modules.isEmpty()) {
+            return List.of();
+        }
+        List<Key> keys = new ArrayList<>(modules.size());
+        for (TerminalModuleKind kind : modules) {
+            if (kind != null) {
+                keys.add(kind.moduleKey());
+            }
+        }
+        return List.copyOf(keys);
+    }
+
+    /** Returns the open-registry keys of all installed clamps (built-in and external add-ons). */
+    public List<Key> effectiveModuleKeys() {
+        if (installedModuleKeys != null && !installedModuleKeys.isEmpty()) {
+            return installedModuleKeys;
+        }
+        return projectKeys(installedModules);
+    }
 
     private static final SwitchboardClientData DEFAULT = new SwitchboardClientData(
             CabinetRole.FEEDER,
@@ -71,7 +118,8 @@ public record SwitchboardClientData(
             Double.NaN,
             true,
             List.of(),
-            1
+            1,
+            List.of()
     );
 
     private static final java.util.Map<net.minecraft.core.BlockPos, SwitchboardClientData> BY_POS =
@@ -201,6 +249,14 @@ public record SwitchboardClientData(
     public static SwitchboardClientData fromSyncPayload(
             de.mts.syscore.power.platform.network.SwitchboardSyncPayload payload,
             List<TerminalModuleKind> modules) {
+        List<TerminalModuleKind> safeMods = modules == null ? List.of() : List.copyOf(modules);
+        return fromSyncPayloadWithKeys(payload, safeMods, projectKeys(safeMods));
+    }
+
+    public static SwitchboardClientData fromSyncPayloadWithKeys(
+            de.mts.syscore.power.platform.network.SwitchboardSyncPayload payload,
+            List<TerminalModuleKind> modules,
+            List<Key> moduleKeys) {
         return new SwitchboardClientData(
                 CabinetRole.values()[clampOrdinal(payload.roleOrdinal(), CabinetRole.values().length)],
                 BreakerPosition.values()[clampOrdinal(payload.breakerOrdinal(), BreakerPosition.values().length)],
@@ -220,7 +276,8 @@ public record SwitchboardClientData(
                 payload.loadPercent(),
                 payload.n1Redundant(),
                 modules == null ? List.of() : List.copyOf(modules),
-                payload.tierLevel()
+                payload.tierLevel(),
+                moduleKeys == null ? List.of() : List.copyOf(moduleKeys)
         );
     }
 

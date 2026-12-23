@@ -1,6 +1,8 @@
 package de.mts.syscore.power.platform.cabinet;
 
 import de.mts.syscore.api.LockoutReason;
+import de.mts.syscore.api.NodePos;
+import de.mts.syscore.api.key.Key;
 import de.mts.syscore.api.power.DirtyIndex;
 import de.mts.syscore.api.power.ILotoLockable;
 import de.mts.syscore.api.power.IPowerEndpoint;
@@ -11,6 +13,13 @@ import de.mts.syscore.api.tier.PowerTiers;
 import de.mts.syscore.api.tool.IToolInteractable;
 import de.mts.syscore.api.tool.ToolAction;
 import de.mts.syscore.api.tool.ToolContext;
+import de.mts.syscore.power.api.cabinet.TerminalModuleRegistry;
+import de.mts.syscore.power.api.platform.TerminalModuleItemRegistry;
+import de.mts.syscore.power.api.scada.IScadaNode;
+import de.mts.syscore.power.api.scada.ScadaCommand;
+import de.mts.syscore.power.api.scada.ScadaCommandResult;
+import de.mts.syscore.power.api.scada.ScadaDeviceKind;
+import de.mts.syscore.power.api.scada.ScadaNodeSnapshot;
 import de.mts.syscore.power.core.cabinet.BreakerPosition;
 import de.mts.syscore.power.core.cabinet.CabinetBayState;
 import de.mts.syscore.power.core.cabinet.CabinetRole;
@@ -32,24 +41,25 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
  * Block entity of a switchboard cabinet: holds the pure-Java {@link CabinetBayState},
  * the installed terminal modules and exposes the SysCore capabilities
- * (POWER_ENDPOINT, LOTO_LOCKABLE, TELEMETRY_PROVIDER, TOOL_INTERACTABLE).
+ * (POWER_ENDPOINT, LOTO_LOCKABLE, TELEMETRY_PROVIDER, TOOL_INTERACTABLE, SCADA_NODE).
  *
  * <p>Every state, breaker, LOTO or terminal change marks the grid dirty via
  * {@link DirtyIndex}.
  */
 public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoint, ILotoLockable,
-        ITelemetryProvider, IToolInteractable {
+        ITelemetryProvider, IToolInteractable, IScadaNode {
 
     /** Number of terminal module slots per bay. */
     public static final int SLOT_COUNT = 4;
 
     private final CabinetBayState bay;
-    private final List<TerminalModuleKind> installedModules = new ArrayList<>();
 
     /** Live telemetry values fed by the grid solver each tick. */
     private double liveVolts;
@@ -113,7 +123,11 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
     }
 
     public List<TerminalModuleKind> installedModules() {
-        return List.copyOf(installedModules);
+        return bay.modules();
+    }
+
+    public List<Key> installedModuleKeys() {
+        return List.copyOf(bay.installedModuleKeys());
     }
 
     // ---- terminal modules ----
@@ -132,26 +146,42 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
      * On success the block entity is marked dirty and a fresh sync payload is sent.
      */
     public de.mts.syscore.power.core.cabinet.InstallResult installModuleWithResult(TerminalModuleKind kind) {
-        if (installedModules.size() >= SLOT_COUNT) {
-            return de.mts.syscore.power.core.cabinet.InstallResult.MODULE_FULL;
-        }
-        de.mts.syscore.power.core.cabinet.InstallResult result = bay.installModuleWithResult(kind);
+        return installModuleWithResult(kind.moduleKey());
+    }
+
+    /**
+     * Installs an open-registry terminal module by {@link Key} and reports the exact rejection reason.
+     */
+    public de.mts.syscore.power.core.cabinet.InstallResult installModuleWithResult(Key moduleKey) {
+        de.mts.syscore.power.core.cabinet.InstallResult result = bay.installModuleWithResult(moduleKey);
         if (!result.isSuccess()) {
             return result;
         }
-        installedModules.add(kind);
         markDirtyAndSync();
         return de.mts.syscore.power.core.cabinet.InstallResult.OK;
     }
 
-    /** Removes a terminal module. */
+    /** Removes a built-in terminal module. */
     public boolean removeModule(TerminalModuleKind kind) {
-        if (bay.removeModule(kind)) {
-            installedModules.remove(kind);
+        return kind != null && removeModule(kind.moduleKey());
+    }
+
+    /** Removes an open-registry terminal module by key. */
+    public boolean removeModule(Key moduleKey) {
+        if (bay.removeModule(moduleKey)) {
             markDirtyAndSync();
             return true;
         }
         return false;
+    }
+
+    /** Removes the terminal module at the given slot index and returns its key if present. */
+    public Optional<Key> removeModuleAtSlot(int slotIndex) {
+        Optional<Key> removed = bay.removeModuleAt(slotIndex);
+        if (removed.isPresent()) {
+            markDirtyAndSync();
+        }
+        return removed;
     }
 
     // ---- IPowerEndpoint ----
@@ -398,6 +428,85 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
         this.n1Redundant = n1Redundant;
     }
 
+    // ---- IScadaNode ----
+
+    @Override
+    public ScadaNodeSnapshot scadaSnapshot() {
+        return new ScadaNodeSnapshot(
+                new NodePos(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ()),
+                ScadaDeviceKind.SWITCHBOARD,
+                bay.tierLevel(),
+                bay.tier().defaultVoltage(),
+                true,
+                bay.isConducting(),
+                bay.isLotoLocked(),
+                bay.lockoutReason(),
+                liveVolts,
+                liveAmps,
+                liveWatts,
+                bay.wattTripLimit(),
+                effectiveGridFrequencyHz(),
+                25.0,
+                0.0,
+                n1Redundant,
+                Map.of(
+                        "role", bay.role().name(),
+                        "breaker", bay.breakerPosition().name(),
+                        "ufls", bay.uflsPriority().name(),
+                        "doorOpen", Boolean.toString(bay.isDoorOpen()),
+                        "modules", Integer.toString(bay.installedModuleKeys().size())));
+    }
+
+    @Override
+    public ScadaCommandResult executeScadaCommand(ScadaCommand command) {
+        if (command == null) {
+            return ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+        }
+        if (bay.isLotoLocked()) {
+            return ScadaCommandResult.REJECTED_LOTO_LOCKED;
+        }
+        return switch (command) {
+            case ScadaCommand.SetBreaker sb -> {
+                if (sb.closed()) {
+                    LockoutReason reason = bay.lockoutReason();
+                    if ((reason != null && reason != LockoutReason.NONE)
+                            || bay.breakerPosition() == BreakerPosition.TRIPPED) {
+                        yield ScadaCommandResult.REJECTED_ACTIVE_LOCKOUT;
+                    }
+                    // Motorized remote switchgear bypasses door interlock.
+                    boolean ok = bay.closeBreaker();
+                    if (!ok) {
+                        yield ScadaCommandResult.REJECTED_ACTIVE_LOCKOUT;
+                    }
+                } else {
+                    bay.openBreaker();
+                }
+                de.mts.syscore.power.platform.effects.PowerEffectsHelper.playBreakerToggle(
+                        level, worldPosition, bay.tierLevel() >= 4);
+                markDirtyAndSync();
+                yield ScadaCommandResult.APPLIED;
+            }
+            case ScadaCommand.ResetLockout ignored -> {
+                bay.clearLockout();
+                if (bay.breakerPosition() == BreakerPosition.TRIPPED) {
+                    bay.resetTrip();
+                }
+                de.mts.syscore.power.platform.effects.PowerEffectsHelper.playBreakerToggle(
+                        level, worldPosition, bay.tierLevel() >= 4);
+                markDirtyAndSync();
+                yield ScadaCommandResult.APPLIED;
+            }
+            case ScadaCommand.SetWattLimit limit -> {
+                if (limit.watts() <= 0L) {
+                    yield ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+                }
+                setWattTripLimit(limit.watts());
+                yield ScadaCommandResult.APPLIED;
+            }
+            default -> ScadaCommandResult.UNSUPPORTED_COMMAND;
+        };
+    }
+
     // ---- persistence (MC 26.1.2 ValueInput/ValueOutput) ----
 
     @Override
@@ -423,20 +532,16 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
             output.store("lotoActor", com.mojang.serialization.Codec.STRING, lotoActor.toString());
         }
         var moduleList = output.list("modules", com.mojang.serialization.Codec.STRING);
-        for (TerminalModuleKind kind : installedModules) {
-            moduleList.add(kind.name());
+        for (Key key : bay.installedModuleKeys()) {
+            moduleList.add(key.toString());
         }
     }
 
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        // Idempotent loads: clear both module lists BEFORE re-applying the saved list,
-        // otherwise repeated loads would create duplicates.
-        installedModules.clear();
-        for (TerminalModuleKind kind : List.copyOf(bay.modules())) {
-            bay.removeModule(kind);
-        }
+        // Idempotent loads: clear modules BEFORE re-applying the saved list.
+        bay.clearModules();
         // Role / limits
         input.getString("role").ifPresent(s -> bay.setRole(CabinetRole.valueOf(s)));
         long limit = input.getLongOr("wattTripLimit", bay.wattTripLimit());
@@ -467,17 +572,10 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
                 // Unknown lockout key: ignore, breaker stays as restored below.
             }
         });
-        // Modules (type-safe: unknown kinds are skipped).
+        // Modules (accepts both canonical namespace:path keys and legacy enum names).
         input.list("modules", com.mojang.serialization.Codec.STRING).ifPresent(list -> {
             for (String s : list) {
-                try {
-                    TerminalModuleKind kind = TerminalModuleKind.valueOf(s);
-                    if (bay.installModule(kind)) {
-                        installedModules.add(kind);
-                    }
-                } catch (IllegalArgumentException e) {
-                    // Unknown module kind: skip.
-                }
+                TerminalModuleRegistry.resolve(s).ifPresent(desc -> bay.installModuleKey(desc.id()));
             }
         });
         // Breaker position is restored but never conducting across restarts under LOTO.
@@ -521,16 +619,19 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
             return;
         }
         contentsDropped = true;
-        if (!installedModules.isEmpty()) {
-            List<TerminalModuleKind> toDrop = new ArrayList<>(installedModules);
-            installedModules.clear();
-            for (TerminalModuleKind kind : toDrop) {
-                bay.removeModule(kind);
-                var holder = de.mts.syscore.power.registry.PowerItems.CLAMP_ITEMS.get(kind);
-                if (holder != null) {
+        List<Key> toDrop = new ArrayList<>(bay.installedModuleKeys());
+        if (!toDrop.isEmpty()) {
+            bay.clearModules();
+            for (Key key : toDrop) {
+                net.minecraft.world.item.Item clampItem = TerminalModuleItemRegistry.getItem(key)
+                        .orElseGet(() -> TerminalModuleKind.fromKey(key)
+                                .map(de.mts.syscore.power.registry.PowerItems.CLAMP_ITEMS::get)
+                                .map(net.neoforged.neoforge.registries.DeferredItem::get)
+                                .orElse(null));
+                if (clampItem != null) {
                     net.minecraft.world.Containers.dropItemStack(
                             targetLevel, pos.getX(), pos.getY(), pos.getZ(),
-                            new net.minecraft.world.item.ItemStack(holder.get()));
+                            new net.minecraft.world.item.ItemStack(clampItem));
                 }
             }
         }
@@ -571,9 +672,10 @@ public class SwitchboardBlockEntity extends BlockEntity implements IPowerEndpoin
      * as its stable wire key ({@code LockoutReason#key()}), never as a core ordinal.
      */
     public de.mts.syscore.power.platform.network.SwitchboardSyncPayload buildSyncPayload() {
-        List<String> modules = new ArrayList<>(installedModules.size());
-        for (TerminalModuleKind kind : installedModules) {
-            modules.add(kind.name());
+        List<Key> moduleKeys = bay.installedModuleKeys();
+        List<String> modules = new ArrayList<>(moduleKeys.size());
+        for (Key key : moduleKeys) {
+            modules.add(key.toString());
         }
         LockoutReason reason = bay.lockoutReason();
         return new de.mts.syscore.power.platform.network.SwitchboardSyncPayload(

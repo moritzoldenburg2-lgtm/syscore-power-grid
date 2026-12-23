@@ -55,6 +55,78 @@ public interface GridPowerSink {
     default void onEnergized(double volts) {
     }
 
+    /**
+     * Called once per solve pass after energization, routing, and N-1 redundancy calculation.
+     */
+    default void onSupplyResolved(double deliveredInputWatts, double busVolts, boolean n1Redundant) {
+    }
+
+    @FunctionalInterface
+    interface SupplyResolvedListener {
+        void onResolved(double demandedWatts, double deliveredWatts, double busVolts,
+                        boolean energized, boolean n1Redundant);
+    }
+
+    static GridPowerSink ofConsumer(
+            String id,
+            NodePos node,
+            VoltageTier voltageTier,
+            long demandedWatts,
+            boolean firmLoad,
+            int maxSourcePriorityRank,
+            SupplyResolvedListener listener
+    ) {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(node, "node");
+        Objects.requireNonNull(voltageTier, "voltageTier");
+        long safeDemand = Math.max(0L, demandedWatts);
+        return new GridPowerSink() {
+            @Override
+            public String id() {
+                return id;
+            }
+
+            @Override
+            public NodePos node() {
+                return node;
+            }
+
+            @Override
+            public VoltageTier voltageTier() {
+                return voltageTier;
+            }
+
+            @Override
+            public boolean isFirmLoad() {
+                return firmLoad;
+            }
+
+            @Override
+            public int maxSourcePriorityRank() {
+                return maxSourcePriorityRank;
+            }
+
+            @Override
+            public double demandedInputWatts() {
+                return safeDemand;
+            }
+
+            @Override
+            public double commitReceiveWatts(double deliveredInputWatts) {
+                return Math.min((double) safeDemand, Math.max(0.0, deliveredInputWatts));
+            }
+
+            @Override
+            public void onSupplyResolved(double deliveredInputWatts, double busVolts, boolean n1Redundant) {
+                if (listener != null) {
+                    boolean energized = busVolts > 0.0;
+                    listener.onResolved(safeDemand, Math.max(0.0, deliveredInputWatts),
+                            Math.max(0.0, busVolts), energized, energized && n1Redundant);
+                }
+            }
+        };
+    }
+
     static GridPowerSink ofFeConverter(String id, NodePos bushingNode, FeConverterState state,
                                      DoubleConsumer liveVoltsSink) {
         Objects.requireNonNull(id, "id");

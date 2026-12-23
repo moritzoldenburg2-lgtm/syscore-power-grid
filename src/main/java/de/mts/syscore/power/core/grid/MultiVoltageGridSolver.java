@@ -39,13 +39,21 @@ public final class MultiVoltageGridSolver {
             double totalDeliveredWatts,
             int activeTransformers,
             int energizedSwitchboards,
-            double energizedFirmDemandWatts
+            double energizedFirmDemandWatts,
+            int saturatedCableSegments,
+            double peakCableUtilization
     ) {
-        public static final SolveSummary EMPTY = new SolveSummary(0.0, 0.0, 0, 0, 0.0);
+        public static final SolveSummary EMPTY = new SolveSummary(0.0, 0.0, 0, 0, 0.0, 0, 0.0);
 
         public SolveSummary(double totalSuppliedWatts, double totalDeliveredWatts,
                             int activeTransformers, int energizedSwitchboards) {
-            this(totalSuppliedWatts, totalDeliveredWatts, activeTransformers, energizedSwitchboards, 0.0);
+            this(totalSuppliedWatts, totalDeliveredWatts, activeTransformers, energizedSwitchboards, 0.0, 0, 0.0);
+        }
+
+        public SolveSummary(double totalSuppliedWatts, double totalDeliveredWatts,
+                            int activeTransformers, int energizedSwitchboards, double energizedFirmDemandWatts) {
+            this(totalSuppliedWatts, totalDeliveredWatts, activeTransformers, energizedSwitchboards,
+                    energizedFirmDemandWatts, 0, 0.0);
         }
     }
 
@@ -326,51 +334,7 @@ public final class MultiVoltageGridSolver {
             }
         }
 
-        // 3. Commit sources, transformers, sinks deterministically (once each).
-        double totalSupplied = 0.0;
-        for (int s = 0; s < sources.size(); s++) {
-            GridPowerSource src = sources.get(s);
-            NodeKey key = new NodeKey(src.node(), src.voltageTier());
-            src.onEnergized(energizedVolts.getOrDefault(key, 0.0));
-            if (accSourceOut[s] > EPS) {
-                totalSupplied += src.commitSupplyWatts(accSourceOut[s]);
-            } else {
-                src.onIdle();
-            }
-        }
-
-        int activeTransformers = 0;
-        for (int t = 0; t < transformers.size(); t++) {
-            GridTransformerLink tr = transformers.get(t);
-            TransformerState st = tr.state();
-            double pVolts = st.primaryVoltage() != null
-                    ? energizedVolts.getOrDefault(new NodeKey(tr.primaryNode(), st.primaryVoltage()), 0.0)
-                    : 0.0;
-            double sVolts = st.secondaryVoltage() != null
-                    ? energizedVolts.getOrDefault(new NodeKey(tr.secondaryNode(), st.secondaryVoltage()), 0.0)
-                    : 0.0;
-            tr.energizationListener().onEnergized(pVolts, sVolts);
-            if (accTrOut[t] > EPS && accTrDir[t] != null) {
-                st.transferWatts(accTrDir[t], accTrOut[t]);
-                activeTransformers++;
-            } else {
-                st.clearLiveWatts();
-            }
-        }
-
-        double totalDelivered = 0.0;
-        for (int k = 0; k < sinks.size(); k++) {
-            GridPowerSink sink = sinks.get(k);
-            NodeKey key = new NodeKey(sink.node(), sink.voltageTier());
-            sink.onEnergized(energizedVolts.getOrDefault(key, 0.0));
-            if (accSinkIn[k] > EPS) {
-                totalDelivered += sink.commitReceiveWatts(accSinkIn[k]);
-            } else {
-                sink.onIdle();
-            }
-        }
-
-        // 4. Per-tier N-1 redundancy graphs & switchboard telemetry.
+        // 3. Per-tier N-1 redundancy graphs (computed before sink commits so sinks receive N-1 state).
         Map<VoltageTier, N1RedundancyAnalyzer.Graph> tierGraphs = new EnumMap<>(VoltageTier.class);
         Map<VoltageTier, Set<NodePos>> tierFeeders = new EnumMap<>(VoltageTier.class);
         for (GridCableSegment seg : cables) {
@@ -414,6 +378,61 @@ public final class MultiVoltageGridSolver {
             }
         }
 
+        Map<NodeKey, Boolean> n1Cache = new HashMap<>();
+
+        // 4. Commit sources, transformers, sinks deterministically (once each).
+        double totalSupplied = 0.0;
+        for (int s = 0; s < sources.size(); s++) {
+            GridPowerSource src = sources.get(s);
+            NodeKey key = new NodeKey(src.node(), src.voltageTier());
+            src.onEnergized(energizedVolts.getOrDefault(key, 0.0));
+            if (accSourceOut[s] > EPS) {
+                totalSupplied += src.commitSupplyWatts(accSourceOut[s]);
+            } else {
+                src.onIdle();
+            }
+        }
+
+        int activeTransformers = 0;
+        for (int t = 0; t < transformers.size(); t++) {
+            GridTransformerLink tr = transformers.get(t);
+            TransformerState st = tr.state();
+            double pVolts = st.primaryVoltage() != null
+                    ? energizedVolts.getOrDefault(new NodeKey(tr.primaryNode(), st.primaryVoltage()), 0.0)
+                    : 0.0;
+            double sVolts = st.secondaryVoltage() != null
+                    ? energizedVolts.getOrDefault(new NodeKey(tr.secondaryNode(), st.secondaryVoltage()), 0.0)
+                    : 0.0;
+            tr.energizationListener().onEnergized(pVolts, sVolts);
+            if (accTrOut[t] > EPS && accTrDir[t] != null) {
+                st.transferWatts(accTrDir[t], accTrOut[t]);
+                activeTransformers++;
+            } else {
+                st.clearLiveWatts();
+            }
+        }
+
+        double totalDelivered = 0.0;
+        for (int k = 0; k < sinks.size(); k++) {
+            GridPowerSink sink = sinks.get(k);
+            NodeKey key = new NodeKey(sink.node(), sink.voltageTier());
+            double volts = energizedVolts.getOrDefault(key, 0.0);
+            sink.onEnergized(volts);
+            double committed = 0.0;
+            if (accSinkIn[k] > EPS) {
+                committed = sink.commitReceiveWatts(accSinkIn[k]);
+                totalDelivered += committed;
+            } else {
+                sink.onIdle();
+            }
+            boolean sinkN1 = false;
+            if (volts > 0.0) {
+                sinkN1 = computeN1Memoized(key, tierGraphs, tierFeeders, n1Cache);
+            }
+            sink.onSupplyResolved(committed, volts, sinkN1);
+        }
+
+        // 5. Switchboard telemetry & cable saturation metrics.
         int energizedSwitchboards = 0;
         for (int i = 0; i < switchboards.size(); i++) {
             GridSwitchboardNode sb = switchboards.get(i);
@@ -422,24 +441,65 @@ public final class MultiVoltageGridSolver {
                 continue;
             }
             VoltageTier tier = sb.voltageTier();
-            double volts = energizedVolts.getOrDefault(new NodeKey(sb.pos(), tier), 0.0);
+            NodeKey key = new NodeKey(sb.pos(), tier);
+            double volts = energizedVolts.getOrDefault(key, 0.0);
             double watts = accSwitchboardWatts[i];
             double amps = volts > 0.0 ? watts / volts : 0.0;
             boolean n1 = false;
             if (volts > 0.0) {
                 energizedSwitchboards++;
-                N1RedundancyAnalyzer.Graph graph = tierGraphs.get(tier);
-                Set<NodePos> feeders = tierFeeders.getOrDefault(tier, Collections.emptySet());
-                if (graph != null && !feeders.isEmpty()) {
-                    n1 = n1Analyzer.isN1Redundant(graph, sb.pos(), feeders);
-                } else {
-                    n1 = feeders.contains(sb.pos());
-                }
+                n1 = computeN1Memoized(key, tierGraphs, tierFeeders, n1Cache);
             }
             sb.telemetrySink().accept(volts, amps, watts, n1);
         }
 
-        return new SolveSummary(totalSupplied, totalDelivered, activeTransformers, energizedSwitchboards, energizedFirmDemand);
+        int saturatedCableSegments = 0;
+        double peakCableUtilization = 0.0;
+        for (int c = 0; c < cables.size(); c++) {
+            long maxW = cables.get(c).maxWatts();
+            if (maxW <= 0L) {
+                continue;
+            }
+            double used = Math.max(0.0, (double) maxW - remCable[c]);
+            double util = Math.min(1.0, used / (double) maxW);
+            if (util > peakCableUtilization) {
+                peakCableUtilization = util;
+            }
+            if (remCable[c] <= EPS || util >= 0.999) {
+                saturatedCableSegments++;
+            }
+        }
+
+        return new SolveSummary(
+                totalSupplied,
+                totalDelivered,
+                activeTransformers,
+                energizedSwitchboards,
+                energizedFirmDemand,
+                saturatedCableSegments,
+                peakCableUtilization);
+    }
+
+    private boolean computeN1Memoized(
+            NodeKey key,
+            Map<VoltageTier, N1RedundancyAnalyzer.Graph> tierGraphs,
+            Map<VoltageTier, Set<NodePos>> tierFeeders,
+            Map<NodeKey, Boolean> n1Cache
+    ) {
+        Boolean cached = n1Cache.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        N1RedundancyAnalyzer.Graph graph = tierGraphs.get(key.voltage());
+        Set<NodePos> feeders = tierFeeders.getOrDefault(key.voltage(), Collections.emptySet());
+        boolean n1;
+        if (graph != null && !feeders.isEmpty()) {
+            n1 = n1Analyzer.isN1Redundant(graph, key.pos(), feeders);
+        } else {
+            n1 = feeders.contains(key.pos());
+        }
+        n1Cache.put(key, n1);
+        return n1;
     }
 
     private List<CandidatePath> findCandidatePaths(

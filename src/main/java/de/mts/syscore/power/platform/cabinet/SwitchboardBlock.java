@@ -309,20 +309,31 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable,
 
         // Server-authoritative interaction: module install or HMI menu with initial sync.
         if (be != null) {
-            // Held item is a terminal module: install it directly into the cabinet.
-            if (stack.getItem() instanceof de.mts.syscore.power.core.cabinet.ITerminalModule module) {
-                de.mts.syscore.power.core.cabinet.InstallResult result = be.installModuleWithResult(module.kind());
+            // Held item is a terminal module (built-in or external add-on): install it directly into the cabinet.
+            de.mts.syscore.api.key.Key moduleKey = null;
+            if (stack.getItem() instanceof de.mts.syscore.power.api.platform.ITerminalModuleItem modItem) {
+                moduleKey = modItem.moduleKey();
+            } else if (stack.getItem() instanceof de.mts.syscore.power.core.cabinet.ITerminalModule module) {
+                moduleKey = module.moduleKey();
+            } else {
+                moduleKey = de.mts.syscore.power.api.platform.TerminalModuleItemRegistry
+                        .findKeyForItem(stack.getItem()).orElse(null);
+            }
+            if (moduleKey != null) {
+                de.mts.syscore.power.core.cabinet.InstallResult result = be.installModuleWithResult(moduleKey);
                 if (result.isSuccess()) {
-                    // Read item registry path BEFORE shrinking stack (otherwise last item becomes Items.AIR).
-                    String itemPath = net.minecraft.core.registries.BuiltInRegistries.ITEM
-                            .getKey(stack.getItem()).getPath();
+                    // Resolve display key BEFORE shrinking stack (otherwise last item becomes Items.AIR).
+                    var desc = de.mts.syscore.power.api.cabinet.TerminalModuleRegistry.get(moduleKey).orElse(null);
+                    net.minecraft.network.chat.Component moduleName = desc != null
+                            ? Component.translatable(desc.translationKey())
+                            : Component.translatable("item." + moduleKey.namespace() + "." + moduleKey.path());
                     if (!player.isCreative()) {
                         stack.shrink(1);
                     }
                     net.minecraft.network.chat.Component msg = net.minecraft.network.chat.Component.translatable(
                             "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".switchboard.module_installed",
-                            Component.translatable("item.syscore_power." + itemPath),
-                            be.installedModules().size(),
+                            moduleName,
+                            be.installedModuleKeys().size(),
                             SwitchboardBlockEntity.SLOT_COUNT);
                     sendFeedback(player, msg);
                     level.playSound(null, pos, net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE,
@@ -338,7 +349,7 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable,
                 };
                 net.minecraft.network.chat.Component failMsg = Component.translatable(
                         "block." + de.mts.syscore.power.SysCorePowerConstants.MOD_ID + ".switchboard." + failKey,
-                        be.installedModules().size(), SwitchboardBlockEntity.SLOT_COUNT);
+                        be.installedModuleKeys().size(), SwitchboardBlockEntity.SLOT_COUNT);
                 sendFeedback(player, failMsg);
                 level.playSound(null, pos, net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(),
                         net.minecraft.sounds.SoundSource.BLOCKS, 0.7f, 0.5f);

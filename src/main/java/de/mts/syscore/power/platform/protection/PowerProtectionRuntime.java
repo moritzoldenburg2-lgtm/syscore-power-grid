@@ -132,6 +132,8 @@ public final class PowerProtectionRuntime {
             return;
         }
         instance = new PowerProtectionRuntime(new EventScheduler<>());
+        de.mts.syscore.power.api.platform.GridEndpointRegistry
+                .setDimensionActivationHook(PowerProtectionRuntime::ensureDimension);
         PowerGridNetworkBridge.bootstrap();
         NeoForge.EVENT_BUS.addListener(PowerProtectionRuntime::onServerStarted);
         NeoForge.EVENT_BUS.addListener(PowerProtectionRuntime::onServerStopping);
@@ -144,6 +146,13 @@ public final class PowerProtectionRuntime {
             }
         });
         LOGGER.info("PowerProtectionRuntime bootstrapped (GridProtectionSolver + MultiVoltageGridSolver ticking per dimension).");
+    }
+
+    /** Ensures the dimension runtime exists so external-only islands are solved even without Power &amp; Grid blocks. */
+    public static void ensureDimension(ResourceKey<Level> dim) {
+        if (dim != null) {
+            dimensionOf(dim);
+        }
     }
 
     /** Returns (and lazily creates) the isolated runtime of one dimension. */
@@ -907,6 +916,9 @@ public final class PowerProtectionRuntime {
             return;
         }
         runtime.scheduler.clear();
+        for (ServerLevel sl : event.getServer().getAllLevels()) {
+            ensureDimension(sl.dimension());
+        }
         for (DimensionRuntime dim : DIMENSIONS.values()) {
             dim.solver.scheduler().clear();
             for (ConcurrentHashMap.Entry<Long, SwitchboardBlockEntity> entry : dim.bays.entrySet()) {
@@ -961,6 +973,7 @@ public final class PowerProtectionRuntime {
             dim.frequencyDynamics.reset();
         }
         PowerGridNetworkBridge.clearAll();
+        de.mts.syscore.power.api.platform.GridEndpointRegistry.clearAll();
         DIMENSIONS.clear();
     }
 

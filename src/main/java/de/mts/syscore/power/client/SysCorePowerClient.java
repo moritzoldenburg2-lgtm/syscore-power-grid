@@ -178,17 +178,18 @@ public final class SysCorePowerClient {
 
     /** Applies an incoming switchboard sync snapshot to the client data bridge. */
     private static void onSwitchboardSync(SwitchboardSyncPayload payload) {
-        List<de.mts.syscore.power.core.cabinet.TerminalModuleKind> modules = new ArrayList<>();
+        List<TerminalModuleKind> modules = new ArrayList<>();
+        List<de.mts.syscore.api.key.Key> moduleKeys = new ArrayList<>();
         if (payload.modules() != null) {
             for (String name : payload.modules()) {
-                try {
-                    modules.add(TerminalModuleKind.valueOf(name));
-                } catch (IllegalArgumentException ignored) {
-                    // Unknown module kind: skip.
-                }
+                de.mts.syscore.power.api.cabinet.TerminalModuleRegistry.resolve(name).ifPresent(desc -> {
+                    moduleKeys.add(desc.id());
+                    TerminalModuleKind.fromKey(desc.id()).ifPresent(modules::add);
+                });
             }
         }
-        SwitchboardClientData.set(payload.pos(), SwitchboardClientData.fromSyncPayload(payload, modules));
+        SwitchboardClientData.set(payload.pos(),
+                SwitchboardClientData.fromSyncPayloadWithKeys(payload, modules, moduleKeys));
     }
 
     /**

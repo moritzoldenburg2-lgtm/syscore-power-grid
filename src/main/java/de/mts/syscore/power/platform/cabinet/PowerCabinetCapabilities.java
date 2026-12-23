@@ -107,5 +107,20 @@ public final class PowerCabinetCapabilities {
         event.registerBlockEntity(SysCoreCapabilities.LOTO_LOCKABLE, largeWindBe, (be, side) -> be);
         event.registerBlockEntity(SysCoreCapabilities.TELEMETRY_PROVIDER, largeWindBe, (be, side) -> be);
         event.registerBlockEntity(SysCoreCapabilities.TOOL_INTERACTABLE, largeWindBe, (be, side) -> be);
+
+        // Milestone 1: SCADA_NODE capability on all 8 machine categories.
+        var scadaCap = de.mts.syscore.power.api.platform.SysCorePowerCapabilities.SCADA_NODE;
+        event.registerBlockEntity(scadaCap, PowerBlocks.SWITCHBOARD_BE.get(), (be, side) -> be);
+        event.registerBlockEntity(scadaCap, trBe, (be, side) -> be);
+        event.registerBlockEntity(scadaCap, cvBe, (be, side) -> be);
+        event.registerBlockEntity(scadaCap, genBe, (be, side) -> be);
+        event.registerBlockEntity(scadaCap, stBe, (be, side) -> be);
+        event.registerBlockEntity(scadaCap, solarBe, (be, side) -> be);
+        event.registerBlock(scadaCap, (lvl, pos, state, be, side) -> {
+            var basePos = de.mts.syscore.power.platform.renewable.SmallWindTurbineBlock.basePosOf(pos, state);
+            return lvl.getBlockEntity(basePos) instanceof de.mts.syscore.power.platform.renewable.SmallWindTurbineBlockEntity sw
+                    ? sw : null;
+        }, smallWindBlock);
+        event.registerBlockEntity(scadaCap, largeWindBe, (be, side) -> be);
     }
 }

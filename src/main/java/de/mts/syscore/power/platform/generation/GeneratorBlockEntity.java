@@ -20,6 +20,11 @@ import de.mts.syscore.api.tier.PowerTiers;
 import de.mts.syscore.api.tool.IToolInteractable;
 import de.mts.syscore.api.tool.ToolAction;
 import de.mts.syscore.api.tool.ToolContext;
+import de.mts.syscore.power.api.scada.IScadaNode;
+import de.mts.syscore.power.api.scada.ScadaCommand;
+import de.mts.syscore.power.api.scada.ScadaCommandResult;
+import de.mts.syscore.power.api.scada.ScadaDeviceKind;
+import de.mts.syscore.power.api.scada.ScadaNodeSnapshot;
 import de.mts.syscore.power.core.generation.GeneratorFamily;
 import de.mts.syscore.power.core.generation.GeneratorSpec;
 import de.mts.syscore.power.core.generation.GeneratorState;
@@ -57,12 +62,13 @@ import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 /** Block entity for diesel gensets, synchronous turbine controllers, and synchronous condensers. */
 public class GeneratorBlockEntity extends BlockEntity
-        implements IPowerEndpoint, ILotoLockable, ITelemetryProvider, IToolInteractable,
+        implements IPowerEndpoint, ILotoLockable, ITelemetryProvider, IToolInteractable, IScadaNode,
         PowerMultiblockManager.IMultiblockController {
 
     private final GeneratorState state;
@@ -510,6 +516,93 @@ public class GeneratorBlockEntity extends BlockEntity
         if (state.clearLockout()) {
             markDirtyAndSync();
         }
+    }
+
+    // ---- IScadaNode ----
+
+    @Override
+    public ScadaNodeSnapshot scadaSnapshot() {
+        double volts = liveBusVolts;
+        double watts = state.lastOutputWatts();
+        double amps = volts > 0.0 ? watts / volts : 0.0;
+        double hz = level != null
+                ? PowerProtectionRuntime.gridFrequencyHz(level.dimension(),
+                SwitchboardBlockEntity.currentGridFrequencyHz(GeneratorSpec.NOMINAL_HZ))
+                : GeneratorSpec.NOMINAL_HZ;
+        return new ScadaNodeSnapshot(
+                new NodePos(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ()),
+                ScadaDeviceKind.GENERATOR,
+                state.tier().tierLevel(),
+                state.gridVoltage(),
+                state.isFormed(),
+                state.canOperate(),
+                state.isLotoLocked(),
+                state.lockoutReason(),
+                volts,
+                amps,
+                watts,
+                state.spec().ratedWatts(),
+                hz,
+                25.0,
+                state.spec().fuelCapacityMb() > 0 ? (double) state.fuelAmountMb() / state.spec().fuelCapacityMb() : 0.0,
+                false,
+                Map.of(
+                        "family", state.spec().family().name(),
+                        "governor", state.governorMode().name(),
+                        "running", Boolean.toString(state.isRunning()),
+                        "coupled", Boolean.toString(state.isCoupled()),
+                        "rotorHz", String.format(Locale.ROOT, "%.2f", state.rotorHz())));
+    }
+
+    @Override
+    public ScadaCommandResult executeScadaCommand(ScadaCommand command) {
+        if (command == null) {
+            return ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+        }
+        if (state.isLotoLocked()) {
+            return ScadaCommandResult.REJECTED_LOTO_LOCKED;
+        }
+        return switch (command) {
+            case ScadaCommand.SetGeneratorRun r -> {
+                if (r.running()) {
+                    if (!state.isFormed()) {
+                        yield ScadaCommandResult.REJECTED_UNFORMED;
+                    }
+                    start();
+                    yield state.isRunning() ? ScadaCommandResult.APPLIED : ScadaCommandResult.REJECTED_ACTIVE_LOCKOUT;
+                }
+                stop();
+                yield ScadaCommandResult.APPLIED;
+            }
+            case ScadaCommand.SetGeneratorCouple c -> {
+                if (c.coupled()) {
+                    if (!state.isFormed()) {
+                        yield ScadaCommandResult.REJECTED_UNFORMED;
+                    }
+                    tryCouple();
+                    yield state.isCoupled() ? ScadaCommandResult.APPLIED : ScadaCommandResult.REJECTED_ACTIVE_LOCKOUT;
+                }
+                decouple();
+                yield ScadaCommandResult.APPLIED;
+            }
+            case ScadaCommand.SetGeneratorGovernor g -> {
+                if (g.governorName() == null) {
+                    yield ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+                }
+                try {
+                    GovernorMode mode = GovernorMode.valueOf(g.governorName().trim().toUpperCase(Locale.ROOT));
+                    setGovernorMode(mode);
+                    yield ScadaCommandResult.APPLIED;
+                } catch (IllegalArgumentException e) {
+                    yield ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+                }
+            }
+            case ScadaCommand.ResetLockout ignored -> {
+                resetLockout();
+                yield ScadaCommandResult.APPLIED;
+            }
+            default -> ScadaCommandResult.UNSUPPORTED_COMMAND;
+        };
     }
 
     // ---- Persistence ----

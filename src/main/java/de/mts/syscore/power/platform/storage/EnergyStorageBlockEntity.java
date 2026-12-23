@@ -20,6 +20,11 @@ import de.mts.syscore.api.tier.PowerTiers;
 import de.mts.syscore.api.tool.IToolInteractable;
 import de.mts.syscore.api.tool.ToolAction;
 import de.mts.syscore.api.tool.ToolContext;
+import de.mts.syscore.power.api.scada.IScadaNode;
+import de.mts.syscore.power.api.scada.ScadaCommand;
+import de.mts.syscore.power.api.scada.ScadaCommandResult;
+import de.mts.syscore.power.api.scada.ScadaDeviceKind;
+import de.mts.syscore.power.api.scada.ScadaNodeSnapshot;
 import de.mts.syscore.power.core.cabinet.TerminalModuleKind;
 import de.mts.syscore.power.core.multiblock.PowerMultiblockBlueprints;
 import de.mts.syscore.power.core.storage.EnergyStorageState;
@@ -57,12 +62,13 @@ import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 /** Block entity for UPS, 48V exotic UPS, battery cabinets, BESS controllers, and SMES controllers. */
 public class EnergyStorageBlockEntity extends BlockEntity
-        implements IPowerEndpoint, ILotoLockable, ITelemetryProvider, IToolInteractable,
+        implements IPowerEndpoint, ILotoLockable, ITelemetryProvider, IToolInteractable, IScadaNode,
         PowerMultiblockManager.IMultiblockController {
 
     private final EnergyStorageState state;
@@ -525,6 +531,68 @@ public class EnergyStorageBlockEntity extends BlockEntity
         if (state.drainMediumMb(amountMb) > 0) {
             markDirtyAndSync();
         }
+    }
+
+    // ---- IScadaNode ----
+
+    @Override
+    public ScadaNodeSnapshot scadaSnapshot() {
+        double volts = state.liveBusVolts();
+        double watts = state.lastDischargeWatts() > 0.0 ? state.lastDischargeWatts() : -state.lastChargeWatts();
+        double amps = volts > 0.0 ? Math.abs(watts) / volts : 0.0;
+        double hz = level != null
+                ? PowerProtectionRuntime.gridFrequencyHz(level.dimension(), SwitchboardBlockEntity.currentGridFrequencyHz(50.0))
+                : 50.0;
+        return new ScadaNodeSnapshot(
+                new NodePos(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ()),
+                ScadaDeviceKind.ENERGY_STORAGE,
+                state.tier().tierLevel(),
+                state.gridVoltage(),
+                state.isFormed(),
+                state.isEnergized(),
+                state.isLotoLocked(),
+                state.lockoutReason(),
+                volts,
+                amps,
+                watts,
+                state.spec().maxDischargeWatts(),
+                hz,
+                state.tempC(),
+                state.socFraction(),
+                false,
+                Map.of(
+                        "family", state.spec().family().name(),
+                        "mode", state.mode().name(),
+                        "storedWt", Long.toString(state.storedWt())));
+    }
+
+    @Override
+    public ScadaCommandResult executeScadaCommand(ScadaCommand command) {
+        if (command == null) {
+            return ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+        }
+        if (state.isLotoLocked()) {
+            return ScadaCommandResult.REJECTED_LOTO_LOCKED;
+        }
+        return switch (command) {
+            case ScadaCommand.SetStorageMode m -> {
+                if (m.modeName() == null) {
+                    yield ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+                }
+                try {
+                    StorageMode mode = StorageMode.valueOf(m.modeName().trim().toUpperCase(Locale.ROOT));
+                    setMode(mode);
+                    yield ScadaCommandResult.APPLIED;
+                } catch (IllegalArgumentException e) {
+                    yield ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+                }
+            }
+            case ScadaCommand.ResetLockout ignored -> {
+                resetLockout();
+                yield ScadaCommandResult.APPLIED;
+            }
+            default -> ScadaCommandResult.UNSUPPORTED_COMMAND;
+        };
     }
 
     // ---- Persistence ----

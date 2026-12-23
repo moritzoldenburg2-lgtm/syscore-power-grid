@@ -104,6 +104,10 @@ public final class PowerItems {
         CLAMP_ITEMS.put(TerminalModuleKind.ISOLATOR_LOTO_CLAMP,
                 ITEMS.registerItem("isolator_loto_clamp",
                         props -> new TerminalClampItem(props, TerminalModuleKind.ISOLATOR_LOTO_CLAMP)));
+        for (var entry : CLAMP_ITEMS.entrySet()) {
+            de.mts.syscore.power.api.platform.TerminalModuleItemRegistry.register(
+                    entry.getKey().moduleKey(), entry.getValue());
+        }
         // registerItem(String, Function<Properties,I>) injiziert die registrierte ID in die Properties.
         DOOR_SMALL_SOLID = ITEMS.registerItem("switchboard_door_small_solid",
                 props -> new de.mts.syscore.power.platform.cabinet.SwitchboardDoorItem(

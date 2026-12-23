@@ -128,12 +128,17 @@ public final class PowerSwitchboardNetwork {
                     // Remove module from slot (value = slot index) and return the
                     // matching clamp item to the player — no item loss on removal.
                     int slotIndex = payload.value();
-                    List<TerminalModuleKind> mods = be.installedModules();
+                    List<de.mts.syscore.api.key.Key> mods = be.installedModuleKeys();
                     if (slotIndex >= 0 && slotIndex < mods.size()) {
-                        TerminalModuleKind removedKind = mods.get(slotIndex);
-                        if (be.removeModule(removedKind)) {
-                            var clampHolder = de.mts.syscore.power.registry.PowerItems.CLAMP_ITEMS.get(removedKind);
-                            net.minecraft.world.item.Item clampItem = clampHolder == null ? null : clampHolder.value();
+                        var removed = be.removeModuleAtSlot(slotIndex);
+                        if (removed.isPresent()) {
+                            de.mts.syscore.api.key.Key key = removed.get();
+                            net.minecraft.world.item.Item clampItem = de.mts.syscore.power.api.platform
+                                    .TerminalModuleItemRegistry.getItem(key)
+                                    .orElseGet(() -> TerminalModuleKind.fromKey(key)
+                                            .map(de.mts.syscore.power.registry.PowerItems.CLAMP_ITEMS::get)
+                                            .map(net.neoforged.neoforge.registries.DeferredItem::value)
+                                            .orElse(null));
                             if (clampItem != null) {
                                 net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(clampItem);
                                 player.getInventory().placeItemBackInInventory(stack);

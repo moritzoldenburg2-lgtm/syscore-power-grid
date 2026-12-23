@@ -306,14 +306,22 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
         SysCoreHmiWidgets.drawTelemetryHudBox(gui, font, panelX + PANEL_PADDING, contentY,
                 LBL_TELEMETRY.getString(), telemetryLines.toArray(new String[0]));
 
+        var moduleKeys = data.effectiveModuleKeys();
         for (int i = 0; i < SwitchboardClientData.SLOT_COUNT; i++) {
-            String value = i < data.installedModules().size()
-                    ? data.installedModules().get(i).name()
-                    : LBL_SLOT_EMPTY.getString();
+            String value;
+            if (i < moduleKeys.size()) {
+                var key = moduleKeys.get(i);
+                var desc = de.mts.syscore.power.api.cabinet.TerminalModuleRegistry.get(key).orElse(null);
+                value = desc != null
+                        ? Component.translatable(desc.translationKey()).getString()
+                        : key.path();
+            } else {
+                value = LBL_SLOT_EMPTY.getString();
+            }
             String label = Component.translatable("hmi.syscore_power.switchboard.slot", i + 1, value).getString();
             label = font.plainSubstrByWidth(label, 86);
             gui.text(font, label, panelX + PANEL_PADDING, lay.slotY() + i * 12, TEXT_SECONDARY, false);
-            if (i < data.installedModules().size()) {
+            if (i < moduleKeys.size()) {
                 for (int[] rect : widgetRects) {
                     if (rect[4] == ACT_REMOVE_SLOT && rect.length > 5 && rect[5] == i) {
                         boolean hovered = isRectHovered(rect[0], rect[1], rect[2], rect[3]);
@@ -466,7 +474,7 @@ public class SwitchboardScreen extends BasePowerHmiScreen<SwitchboardMenu> {
             case ACT_APPLY_WATT -> submitWattLimit(pos);
             case ACT_REMOVE_SLOT -> {
                 int slotIndex = rect.length > 5 ? rect[5] : -1;
-                if (slotIndex >= 0 && slotIndex < data.installedModules().size()) {
+                if (slotIndex >= 0 && slotIndex < data.effectiveModuleKeys().size()) {
                     SwitchboardClientData.addPendingAction(
                             new SwitchboardAction.RemoveModule(pos, slotIndex));
                 }

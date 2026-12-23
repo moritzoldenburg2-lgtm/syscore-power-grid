@@ -1,6 +1,7 @@
 package de.mts.syscore.power.platform.renewable;
 
 import de.mts.syscore.api.LockoutReason;
+import de.mts.syscore.api.NodePos;
 import de.mts.syscore.api.power.DirtyIndex;
 import de.mts.syscore.api.power.ILotoLockable;
 import de.mts.syscore.api.power.IPowerEndpoint;
@@ -12,6 +13,11 @@ import de.mts.syscore.api.power.VoltageTier;
 import de.mts.syscore.api.tool.IToolInteractable;
 import de.mts.syscore.api.tool.ToolAction;
 import de.mts.syscore.api.tool.ToolContext;
+import de.mts.syscore.power.api.scada.IScadaNode;
+import de.mts.syscore.power.api.scada.ScadaCommand;
+import de.mts.syscore.power.api.scada.ScadaCommandResult;
+import de.mts.syscore.power.api.scada.ScadaDeviceKind;
+import de.mts.syscore.power.api.scada.ScadaNodeSnapshot;
 import de.mts.syscore.power.core.lockout.PowerGridLockouts;
 import de.mts.syscore.power.core.renewable.WindTurbineSpec;
 import de.mts.syscore.power.core.renewable.WindTurbineState;
@@ -37,11 +43,12 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 /** Block entity mounted exclusively on the {@code BASE} block of the 1x3x1 small vertical wind turbine. */
 public class SmallWindTurbineBlockEntity extends BlockEntity
-        implements IPowerEndpoint, ILotoLockable, ITelemetryProvider, IToolInteractable {
+        implements IPowerEndpoint, ILotoLockable, ITelemetryProvider, IToolInteractable, IScadaNode {
 
     private final WindTurbineState state = new WindTurbineState(WindTurbineSpec.smallVertical());
     private boolean needsInitialRefresh = true;
@@ -293,6 +300,64 @@ public class SmallWindTurbineBlockEntity extends BlockEntity
             }
             markDirtyAndSync();
         }
+    }
+
+    // ---- IScadaNode ----
+
+    @Override
+    public ScadaNodeSnapshot scadaSnapshot() {
+        double volts = state.canOperate() && state.availableOutputWatts() > 0.0
+                ? state.voltageTier().nominalVolts()
+                : state.liveBusVolts();
+        double watts = state.lastSuppliedWatts();
+        double amps = volts > 0.0 ? watts / volts : 0.0;
+        return new ScadaNodeSnapshot(
+                new NodePos(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ()),
+                ScadaDeviceKind.WIND_TURBINE,
+                state.powerTier().tierLevel(),
+                state.voltageTier(),
+                state.isFormed(),
+                state.canOperate(),
+                state.isLotoLocked(),
+                state.lockoutReason(),
+                volts,
+                amps,
+                watts,
+                state.spec().nominalWatts(),
+                effectiveHz(),
+                25.0,
+                0.0,
+                false,
+                Map.of(
+                        "running", Boolean.toString(state.isRunning()),
+                        "stormBrake", Boolean.toString(state.isStormBrakeEnabled()),
+                        "rotorClear", Boolean.toString(state.isRotorClear()),
+                        "rpm", String.format(Locale.ROOT, "%.1f", state.rotorRpm())));
+    }
+
+    @Override
+    public ScadaCommandResult executeScadaCommand(ScadaCommand command) {
+        if (command == null) {
+            return ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+        }
+        if (state.isLotoLocked()) {
+            return ScadaCommandResult.REJECTED_LOTO_LOCKED;
+        }
+        return switch (command) {
+            case ScadaCommand.SetRenewableEnabled r -> {
+                setRunning(r.enabled());
+                yield ScadaCommandResult.APPLIED;
+            }
+            case ScadaCommand.SetWindStormBrake b -> {
+                setStormBrakeEnabled(b.enabled());
+                yield ScadaCommandResult.APPLIED;
+            }
+            case ScadaCommand.ResetLockout ignored -> {
+                resetLockout();
+                yield ScadaCommandResult.APPLIED;
+            }
+            default -> ScadaCommandResult.UNSUPPORTED_COMMAND;
+        };
     }
 
     // ---- Sync & Lifecycle ----

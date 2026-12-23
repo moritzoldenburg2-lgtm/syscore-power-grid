@@ -1,6 +1,7 @@
 package de.mts.syscore.power.platform.renewable;
 
 import de.mts.syscore.api.LockoutReason;
+import de.mts.syscore.api.NodePos;
 import de.mts.syscore.api.power.DirtyIndex;
 import de.mts.syscore.api.power.ILotoLockable;
 import de.mts.syscore.api.power.IPowerEndpoint;
@@ -12,6 +13,11 @@ import de.mts.syscore.api.power.VoltageTier;
 import de.mts.syscore.api.tool.IToolInteractable;
 import de.mts.syscore.api.tool.ToolAction;
 import de.mts.syscore.api.tool.ToolContext;
+import de.mts.syscore.power.api.scada.IScadaNode;
+import de.mts.syscore.power.api.scada.ScadaCommand;
+import de.mts.syscore.power.api.scada.ScadaCommandResult;
+import de.mts.syscore.power.api.scada.ScadaDeviceKind;
+import de.mts.syscore.power.api.scada.ScadaNodeSnapshot;
 import de.mts.syscore.power.core.lockout.PowerGridLockouts;
 import de.mts.syscore.power.core.renewable.SolarPanelState;
 import de.mts.syscore.power.core.renewable.SolarTierSpec;
@@ -37,11 +43,12 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 /** Block entity for T1..T4 solar panel modules (dedicated-server safe, zero client imports). */
 public class SolarPanelBlockEntity extends BlockEntity
-        implements IPowerEndpoint, ILotoLockable, ITelemetryProvider, IToolInteractable {
+        implements IPowerEndpoint, ILotoLockable, ITelemetryProvider, IToolInteractable, IScadaNode {
 
     private final SolarPanelState state;
     private boolean needsInitialRefresh = true;
@@ -262,6 +269,58 @@ public class SolarPanelBlockEntity extends BlockEntity
             refreshEnvironmentFromWorld();
             markDirtyAndSync();
         }
+    }
+
+    // ---- IScadaNode ----
+
+    @Override
+    public ScadaNodeSnapshot scadaSnapshot() {
+        double volts = state.canOperate() && state.availableOutputWatts() > 0.0
+                ? state.voltageTier().nominalVolts()
+                : state.liveBusVolts();
+        double watts = state.lastSuppliedWatts();
+        double amps = volts > 0.0 ? watts / volts : 0.0;
+        return new ScadaNodeSnapshot(
+                new NodePos(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ()),
+                ScadaDeviceKind.SOLAR_PANEL,
+                state.spec().solarTier(),
+                state.voltageTier(),
+                true,
+                state.canOperate(),
+                state.isLotoLocked(),
+                state.lockoutReason(),
+                volts,
+                amps,
+                watts,
+                state.spec().peakWatts(),
+                effectiveHz(),
+                25.0,
+                state.effectiveFactor(),
+                false,
+                Map.of(
+                        "feedEnabled", Boolean.toString(state.isFeedEnabled()),
+                        "hasSky", Boolean.toString(state.hasSkyAccess())));
+    }
+
+    @Override
+    public ScadaCommandResult executeScadaCommand(ScadaCommand command) {
+        if (command == null) {
+            return ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+        }
+        if (state.isLotoLocked()) {
+            return ScadaCommandResult.REJECTED_LOTO_LOCKED;
+        }
+        return switch (command) {
+            case ScadaCommand.SetRenewableEnabled r -> {
+                setFeedEnabled(r.enabled());
+                yield ScadaCommandResult.APPLIED;
+            }
+            case ScadaCommand.ResetLockout ignored -> {
+                resetLockout();
+                yield ScadaCommandResult.APPLIED;
+            }
+            default -> ScadaCommandResult.UNSUPPORTED_COMMAND;
+        };
     }
 
     // ---- Sync & Lifecycle ----

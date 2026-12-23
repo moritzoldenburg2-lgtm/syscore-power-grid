@@ -17,6 +17,11 @@ import de.mts.syscore.api.tier.PowerTiers;
 import de.mts.syscore.api.tool.IToolInteractable;
 import de.mts.syscore.api.tool.ToolAction;
 import de.mts.syscore.api.tool.ToolContext;
+import de.mts.syscore.power.api.scada.IScadaNode;
+import de.mts.syscore.power.api.scada.ScadaCommand;
+import de.mts.syscore.power.api.scada.ScadaCommandResult;
+import de.mts.syscore.power.api.scada.ScadaDeviceKind;
+import de.mts.syscore.power.api.scada.ScadaNodeSnapshot;
 import de.mts.syscore.power.core.converter.ConverterDirection;
 import de.mts.syscore.power.core.converter.FeConverterSpec;
 import de.mts.syscore.power.core.converter.FeConverterState;
@@ -54,6 +59,7 @@ import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -61,7 +67,8 @@ import java.util.UUID;
  * Block entity of a bidirectional multiblock FE converter controller (PT1..PT8).
  */
 public class FeConverterControllerBlockEntity extends BlockEntity
-        implements ILotoLockable, ITelemetryProvider, IToolInteractable, PowerMultiblockManager.IMultiblockController {
+        implements ILotoLockable, ITelemetryProvider, IToolInteractable, IScadaNode,
+        PowerMultiblockManager.IMultiblockController {
 
     private final FeConverterState state;
     private final IMultiblockBlueprint blueprint;
@@ -556,6 +563,78 @@ public class FeConverterControllerBlockEntity extends BlockEntity
             markDirtyAndSync();
         }
         return drained;
+    }
+
+    // ---- IScadaNode ----
+
+    @Override
+    public ScadaNodeSnapshot scadaSnapshot() {
+        VoltageTier vt = state.gridVoltage() != null ? state.gridVoltage() : state.tier().defaultVoltage();
+        double watts = state.lastWatts();
+        double amps = liveGridVolts > 0.0 ? watts / liveGridVolts : 0.0;
+        double hz = level != null
+                ? PowerProtectionRuntime.gridFrequencyHz(level.dimension(), SwitchboardBlockEntity.currentGridFrequencyHz(50.0))
+                : 50.0;
+        return new ScadaNodeSnapshot(
+                new NodePos(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ()),
+                ScadaDeviceKind.FE_CONVERTER,
+                state.tierLevel(),
+                vt,
+                state.isFormed(),
+                state.canOperate(),
+                state.isLotoLocked(),
+                state.lockoutReason(),
+                liveGridVolts,
+                amps,
+                watts,
+                state.maxWattsLimit(),
+                hz,
+                state.tempC(),
+                state.feCapacity() > 0L ? (double) state.feBuffer() / state.feCapacity() : 0.0,
+                false,
+                Map.of(
+                        "direction", state.direction().name(),
+                        "feBuffer", Long.toString(state.feBuffer()),
+                        "fePerTick", Long.toString(state.lastFePerTick())));
+    }
+
+    @Override
+    public ScadaCommandResult executeScadaCommand(ScadaCommand command) {
+        if (command == null) {
+            return ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+        }
+        if (state.isLotoLocked()) {
+            return ScadaCommandResult.REJECTED_LOTO_LOCKED;
+        }
+        return switch (command) {
+            case ScadaCommand.SetConverterDirection d -> {
+                if (d.directionName() == null) {
+                    yield ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+                }
+                try {
+                    ConverterDirection dir = ConverterDirection.valueOf(d.directionName().trim().toUpperCase(Locale.ROOT));
+                    state.setDirection(dir);
+                    markDirtyAndSync();
+                    yield ScadaCommandResult.APPLIED;
+                } catch (IllegalArgumentException e) {
+                    yield ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+                }
+            }
+            case ScadaCommand.SetWattLimit limit -> {
+                if (limit.watts() <= 0L) {
+                    yield ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+                }
+                state.setMaxWattsLimit(limit.watts());
+                markDirtyAndSync();
+                yield ScadaCommandResult.APPLIED;
+            }
+            case ScadaCommand.ResetLockout ignored -> {
+                state.resetLockout();
+                markDirtyAndSync();
+                yield ScadaCommandResult.APPLIED;
+            }
+            default -> ScadaCommandResult.UNSUPPORTED_COMMAND;
+        };
     }
 
     // ---- Persistence ----

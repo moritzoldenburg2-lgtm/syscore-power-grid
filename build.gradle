@@ -130,7 +130,7 @@ configurations {
 
 dependencies {
     // Core API: the add-on compiles against de.mts.syscore.api.* only.
-    implementation "de.mts.syscore:syscore-core:${syscore_core_version}"
+    api "de.mts.syscore:syscore-core:${syscore_core_version}"
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testImplementation 'com.google.code.gson:gson:2.11.0'

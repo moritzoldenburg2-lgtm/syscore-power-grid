@@ -17,6 +17,11 @@ import de.mts.syscore.api.tier.PowerTiers;
 import de.mts.syscore.api.tool.IToolInteractable;
 import de.mts.syscore.api.tool.ToolAction;
 import de.mts.syscore.api.tool.ToolContext;
+import de.mts.syscore.power.api.scada.IScadaNode;
+import de.mts.syscore.power.api.scada.ScadaCommand;
+import de.mts.syscore.power.api.scada.ScadaCommandResult;
+import de.mts.syscore.power.api.scada.ScadaDeviceKind;
+import de.mts.syscore.power.api.scada.ScadaNodeSnapshot;
 import de.mts.syscore.power.core.multiblock.PowerMultiblockBlueprints;
 import de.mts.syscore.power.core.transformer.CoolingMediumRequirement;
 import de.mts.syscore.power.core.transformer.TapSetting;
@@ -51,6 +56,7 @@ import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -58,7 +64,8 @@ import java.util.UUID;
  * Block entity of a multiblock power transformer controller (PT1..PT8).
  */
 public class TransformerControllerBlockEntity extends BlockEntity
-        implements ILotoLockable, ITelemetryProvider, IToolInteractable, PowerMultiblockManager.IMultiblockController {
+        implements ILotoLockable, ITelemetryProvider, IToolInteractable, IScadaNode,
+        PowerMultiblockManager.IMultiblockController {
 
     private final TransformerState state;
     private final IMultiblockBlueprint blueprint;
@@ -434,6 +441,89 @@ public class TransformerControllerBlockEntity extends BlockEntity
             markDirtyAndSync();
         }
         return drained;
+    }
+
+    // ---- IScadaNode ----
+
+    @Override
+    public ScadaNodeSnapshot scadaSnapshot() {
+        double volts = state.primaryVoltage() != null ? state.primaryVoltage().nominalVolts() : livePrimaryVolts;
+        double watts = state.lastOutputWatts();
+        double amps = volts > 0.0 ? watts / volts : 0.0;
+        double hz = level != null
+                ? PowerProtectionRuntime.gridFrequencyHz(level.dimension(), SwitchboardBlockEntity.currentGridFrequencyHz(50.0))
+                : 50.0;
+        VoltageTier vt = state.primaryVoltage() != null ? state.primaryVoltage() : state.tier().defaultVoltage();
+        return new ScadaNodeSnapshot(
+                new NodePos(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ()),
+                ScadaDeviceKind.TRANSFORMER,
+                state.tierLevel(),
+                vt,
+                state.isFormed(),
+                state.canOperate(),
+                state.isLotoLocked(),
+                state.lockoutReason(),
+                volts,
+                amps,
+                watts,
+                state.wattTripLimit(),
+                hz,
+                state.coreTempC(),
+                0.0,
+                false,
+                Map.of(
+                        "mode", state.mode().name(),
+                        "tap", state.tap().name(),
+                        "secondaryVolts", Double.toString(liveSecondaryVolts),
+                        "fluidMb", Integer.toString(state.fluidAmountMb())));
+    }
+
+    @Override
+    public ScadaCommandResult executeScadaCommand(ScadaCommand command) {
+        if (command == null) {
+            return ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+        }
+        if (state.isLotoLocked()) {
+            return ScadaCommandResult.REJECTED_LOTO_LOCKED;
+        }
+        return switch (command) {
+            case ScadaCommand.SetTransformerMode m -> {
+                if (m.modeName() == null) {
+                    yield ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+                }
+                try {
+                    TransformerMode mode = TransformerMode.valueOf(m.modeName().trim().toUpperCase(Locale.ROOT));
+                    state.setMode(mode);
+                    markDirtyAndSync();
+                    yield ScadaCommandResult.APPLIED;
+                } catch (IllegalArgumentException e) {
+                    yield ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+                }
+            }
+            case ScadaCommand.SetTransformerTap t -> {
+                TapSetting[] values = TapSetting.values();
+                if (t.tapOrdinal() < 0 || t.tapOrdinal() >= values.length) {
+                    yield ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+                }
+                state.setTap(values[t.tapOrdinal()]);
+                markDirtyAndSync();
+                yield ScadaCommandResult.APPLIED;
+            }
+            case ScadaCommand.SetWattLimit limit -> {
+                if (limit.watts() <= 0L) {
+                    yield ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+                }
+                state.setWattTripLimit(limit.watts());
+                markDirtyAndSync();
+                yield ScadaCommandResult.APPLIED;
+            }
+            case ScadaCommand.ResetLockout ignored -> {
+                state.resetLockout();
+                markDirtyAndSync();
+                yield ScadaCommandResult.APPLIED;
+            }
+            default -> ScadaCommandResult.UNSUPPORTED_COMMAND;
+        };
     }
 
     // ---- Persistence ----
