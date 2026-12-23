@@ -146,8 +146,15 @@ public interface GridPowerSource {
 
     static GridPowerSource ofStorage(String id, NodePos node, EnergyStorageState state,
                                      DoubleConsumer liveVoltsSink) {
+        Objects.requireNonNull(state, "state");
+        return ofStorage(id, node, state.gridVoltage(), state, liveVoltsSink);
+    }
+
+    static GridPowerSource ofStorage(String id, NodePos node, VoltageTier busVoltageTier,
+                                     EnergyStorageState state, DoubleConsumer liveVoltsSink) {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(node, "node");
+        Objects.requireNonNull(busVoltageTier, "busVoltageTier");
         Objects.requireNonNull(state, "state");
         DoubleConsumer voltsSink = liveVoltsSink != null ? liveVoltsSink : v -> {
         };
@@ -164,7 +171,7 @@ public interface GridPowerSource {
 
             @Override
             public VoltageTier voltageTier() {
-                return state.gridVoltage();
+                return busVoltageTier;
             }
 
             @Override

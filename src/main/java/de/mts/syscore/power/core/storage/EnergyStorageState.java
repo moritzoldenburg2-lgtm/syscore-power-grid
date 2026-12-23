@@ -320,8 +320,9 @@ public final class EnergyStorageState {
     }
 
     public boolean isEnergized() {
-        return canOperate() && (liveBusVolts >= 20_000.0 || lastChargeWatts > 0.0 || lastDischargeWatts > 0.0
-                || (spec.gridVoltage().nominalVolts() >= 20_000 && storedWt > 0L));
+        return canOperate()
+                && spec.gridVoltage().nominalVolts() >= 20_000
+                && (liveBusVolts >= 20_000.0 || lastChargeWatts > 0.0 || lastDischargeWatts > 0.0 || storedWt > 0L);
     }
 
     public PowerVisualState visualState() {

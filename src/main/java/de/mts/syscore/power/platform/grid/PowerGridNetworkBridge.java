@@ -461,6 +461,12 @@ public final class PowerGridNetworkBridge {
                 attachPos = st.getBlockPos();
             }
             TransformerBushingBlockEntity bBe = fam.isMultiblock() ? bushingByPos.get(attachPos) : null;
+            VoltageTier effectiveBusVoltage = st.state().gridVoltage();
+            if (fam.isLocalClampOnly()) {
+                SwitchboardBlockEntity coupledSw = level.getBlockEntity(attachPos) instanceof SwitchboardBlockEntity sw
+                        ? sw : null;
+                effectiveBusVoltage = coupledSw != null ? coupledSw.voltageTier() : VoltageTier.AC_230V;
+            }
             NodePos node = PowerMultiblockManager.toNodePos(attachPos);
             String id = "storage_" + st.getBlockPos().asLong();
             if (st.state().canDischarge()) {
@@ -469,14 +475,14 @@ public final class PowerGridNetworkBridge {
                     hasActiveStorageOrFeInfeed = true;
                     inverterAndStorageSupplyWatts += availDis;
                 }
-                builder.addSource(GridPowerSource.ofStorage(id + "_src", node, st.state(), v -> {
+                builder.addSource(GridPowerSource.ofStorage(id + "_src", node, effectiveBusVoltage, st.state(), v -> {
                     if (bBe != null) {
                         bBe.setLiveVolts(v);
                     }
                 }));
             }
             if (st.state().canCharge()) {
-                builder.addSink(GridPowerSink.ofStorage(id + "_sink", node, st.state(), v -> {
+                builder.addSink(GridPowerSink.ofStorage(id + "_sink", node, effectiveBusVoltage, st.state(), v -> {
                     if (bBe != null) {
                         bBe.setLiveVolts(v);
                     }

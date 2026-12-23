@@ -47,6 +47,8 @@ public final class SysCorePowerMod {
         modEventBus.addListener(de.mts.syscore.power.platform.network.PowerPhase3Network::register);
         modEventBus.addListener(de.mts.syscore.power.platform.network.PowerPhase4Network::register);
         modEventBus.addListener(de.mts.syscore.power.platform.network.PowerPhase5Network::register);
+        modEventBus.addListener(de.mts.syscore.power.gametest.PowerGameTests::onRegisterTestFunctions);
+        modEventBus.addListener(de.mts.syscore.power.gametest.PowerGameTests::onRegisterGameTests);
         modEventBus.addListener(this::onRegisterMultiblockBlueprints);
         // Also subscribe on syscore-core's mod bus where SysCoreMod posts RegisterMultiblockBlueprintsEvent.
         net.neoforged.fml.ModList.get().getModContainerById("syscore").ifPresent(container -> {

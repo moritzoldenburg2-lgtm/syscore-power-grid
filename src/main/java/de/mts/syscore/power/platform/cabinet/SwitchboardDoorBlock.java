@@ -221,12 +221,12 @@ public class SwitchboardDoorBlock extends Block implements net.minecraft.world.l
                                                                    net.minecraft.core.BlockPos pos,
                                                                    net.minecraft.world.entity.player.Player player,
                                                                    net.minecraft.world.phys.BlockHitResult hit) {
+        // Door mounting interactions remain owned by SwitchboardDoorItem.
+        if (player.getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND).getItem() instanceof SwitchboardDoorItem) {
+            return net.minecraft.world.InteractionResult.PASS;
+        }
         if (level.isClientSide()) {
             return net.minecraft.world.InteractionResult.SUCCESS;
-        }
-        // Item interactions remain owned by SwitchboardDoorItem.
-        if (!player.getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND).isEmpty()) {
-            return net.minecraft.world.InteractionResult.PASS;
         }
 
         boolean open = state.getValue(OPEN);

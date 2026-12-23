@@ -65,6 +65,27 @@ public abstract class BasePowerHmiScreen<T extends AbstractContainerMenu>
         return (this.height - panelHeight()) / 2;
     }
 
+    /** Exact screen-space bounds of the Industrial Slate HMI panel for JEI/EMI exclusion zones. */
+    public net.minecraft.client.renderer.Rect2i panelBounds() {
+        return new net.minecraft.client.renderer.Rect2i(panelX(), panelY(), panelWidth(), panelHeight());
+    }
+
+    /** Clamps telemetry box lines so {@code SysCoreHmiWidgets.drawTelemetryHudBox} never exceeds {@code maxBoxWidth}. */
+    protected String[] fitTelemetryLines(java.util.List<String> lines, int maxBoxWidth) {
+        int maxTextW = Math.max(24, maxBoxWidth - 12);
+        String[] result = new String[lines.size()];
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            if (font.width(line) <= maxTextW) {
+                result[i] = line;
+            } else {
+                int ellipsisW = font.width("..");
+                result[i] = font.plainSubstrByWidth(line, Math.max(8, maxTextW - ellipsisW)) + "..";
+            }
+        }
+        return result;
+    }
+
     @Override
     protected void extractLabels(GuiGraphicsExtractor gui, int mouseX, int mouseY) {
         // Suppress vanilla grey container/inventory labels over the Industrial Slate panel.

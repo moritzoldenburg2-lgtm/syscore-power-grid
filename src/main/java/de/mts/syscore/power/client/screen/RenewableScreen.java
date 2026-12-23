@@ -163,7 +163,7 @@ public class RenewableScreen extends BasePowerHmiScreen<RenewableMenu> {
 
         List<String> lines = buildTelemetryLines(d);
         SysCoreHmiWidgets.drawTelemetryHudBox(gui, font, panelX + PANEL_PADDING, contentY,
-                LBL_TELEMETRY.getString(), lines.toArray(new String[0]));
+                LBL_TELEMETRY.getString(), fitTelemetryLines(lines, RIGHT_COL_OFFSET_X - PANEL_PADDING - 8));
 
         // Output bar at contentY + 136 with 20% tick marks.
         int barX = panelX + PANEL_PADDING;

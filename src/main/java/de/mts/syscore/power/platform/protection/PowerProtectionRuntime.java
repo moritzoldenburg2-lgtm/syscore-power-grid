@@ -595,7 +595,9 @@ public final class PowerProtectionRuntime {
 
         double effectiveHz = frequencyProvider != null
                 ? frequencyProvider.getGridFrequencyHz()
-                : (hasActiveDynamicGrid(runtime) ? runtime.frequencyDynamics.getGridFrequencyHz() : hz);
+                : (hasActiveDynamicGrid(runtime)
+                ? (runtime.frequencyDynamics.isBlackout() ? NOMINAL_HZ : runtime.frequencyDynamics.getGridFrequencyHz())
+                : hz);
 
         List<GridProtectionSolver.LoadSample> samples = collectSamples(runtime);
         runtime.solver.tick(nowTick, effectiveHz, samples);
@@ -994,8 +996,8 @@ public final class PowerProtectionRuntime {
         DimensionRuntime dr = dimensionOf(dim);
         double hz = frequencyProvider != null
                 ? frequencyProvider.getGridFrequencyHz()
-                : (!dr.generators.isEmpty()
-                ? dr.frequencyDynamics.getGridFrequencyHz()
+                : (hasActiveDynamicGrid(dr)
+                ? (dr.frequencyDynamics.isBlackout() ? NOMINAL_HZ : dr.frequencyDynamics.getGridFrequencyHz())
                 : SwitchboardBlockEntity.currentGridFrequencyHz(NOMINAL_HZ));
         dr.solver.tick(nowTick, hz, samples);
     }

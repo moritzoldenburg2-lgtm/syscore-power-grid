@@ -72,13 +72,26 @@ public final class SmallWindTurbineRenderer
             return;
         }
         RenewableClientData sync = RenewableClientData.getIfPresent(be.getBlockPos());
-        double rpm = sync != null ? sync.rotorRpm() : 18.0;
-        if (rpm <= 0.1) {
-            rs.visible = false;
-            return;
-        }
+        double rpm = sync != null ? sync.rotorRpm() : fallbackRpmFromState(bs);
         rs.visible = true;
         rs.angleDeg = KineticVoxelHelper.angleFromRpm(rpm * 1.4, (be.getBlockPos().asLong() & 0xFFL));
+    }
+
+    /** Chunk-load RPM fallback before first sync packet arrives. */
+    public static double fallbackRpmFromState(BlockState bs) {
+        if (bs.hasProperty(SmallWindTurbineBlock.LOTO_LOCKED)
+                && bs.getValue(SmallWindTurbineBlock.LOTO_LOCKED)) {
+            return 0.0;
+        }
+        if (bs.hasProperty(SmallWindTurbineBlock.POWER_VISUAL_STATE)) {
+            var vis = bs.getValue(SmallWindTurbineBlock.POWER_VISUAL_STATE);
+            if (vis == de.mts.syscore.power.platform.cabinet.blockstate.SwitchboardVisualState.OFF
+                    || vis == de.mts.syscore.power.platform.cabinet.blockstate.SwitchboardVisualState.IDLE
+                    || vis == de.mts.syscore.power.platform.cabinet.blockstate.SwitchboardVisualState.LOCKOUT) {
+                return 0.0;
+            }
+        }
+        return 18.0;
     }
 
     @Override

@@ -86,7 +86,7 @@ public final class LargeWindTurbineRenderer
         BlockPos base = be.getBlockPos();
         BlockPos hub = be.resolveRotorHubPos().relative(facing, 1);
         RenewableClientData sync = RenewableClientData.getIfPresent(base);
-        double rpm = sync != null ? sync.rotorRpm() : 14.0;
+        double rpm = sync != null ? sync.rotorRpm() : fallbackRpmFromState(bs);
         int tierLevel = bs.getBlock() instanceof LargeWindTurbineControllerBlock b ? b.tier().tierLevel() : 3;
 
         rs.visible = true;
@@ -96,6 +96,27 @@ public final class LargeWindTurbineRenderer
         rs.offsetZ = (hub.getZ() - base.getZ()) + 0.5f;
         rs.angleDeg = KineticVoxelHelper.angleFromRpm(rpm, (base.asLong() & 0xFFL));
         rs.tipRgb = tierLevel >= 5 ? RGB_TIP_RED : RGB_TIP_AMBER;
+    }
+
+    /** Chunk-load RPM fallback before first sync packet arrives. */
+    public static double fallbackRpmFromState(BlockState bs) {
+        if (bs.hasProperty(LargeWindTurbineControllerBlock.FORMED)
+                && !bs.getValue(LargeWindTurbineControllerBlock.FORMED)) {
+            return 0.0;
+        }
+        if (bs.hasProperty(LargeWindTurbineControllerBlock.LOTO_LOCKED)
+                && bs.getValue(LargeWindTurbineControllerBlock.LOTO_LOCKED)) {
+            return 0.0;
+        }
+        if (bs.hasProperty(LargeWindTurbineControllerBlock.POWER_VISUAL_STATE)) {
+            var vis = bs.getValue(LargeWindTurbineControllerBlock.POWER_VISUAL_STATE);
+            if (vis == de.mts.syscore.power.platform.cabinet.blockstate.SwitchboardVisualState.OFF
+                    || vis == de.mts.syscore.power.platform.cabinet.blockstate.SwitchboardVisualState.IDLE
+                    || vis == de.mts.syscore.power.platform.cabinet.blockstate.SwitchboardVisualState.LOCKOUT) {
+                return 0.0;
+            }
+        }
+        return 14.0;
     }
 
     @Override
@@ -121,30 +142,35 @@ public final class LargeWindTurbineRenderer
 
         final int tipRgb = rs.tipRgb;
         final int light = rs.lightCoords;
+        // Center nose cone hub
         collector.submitCustomGeometry(poseStack, KineticVoxelHelper.SOLID_RENDER_TYPE, (pose, vc) -> {
-            int overlay = OverlayTexture.NO_OVERLAY;
-            // Nose cone hub
-            KineticVoxelHelper.drawShadedBox(pose, vc, -0.32f, -0.32f, -0.55f, 0.32f, 0.32f, 0.35f,
-                    RGB_HUB, light, overlay);
-            // 3 blades rotated 120 degrees apart
-            for (int i = 0; i < 3; i++) {
-                float rad = (float) Math.toRadians(i * 120.0);
-                float cos = (float) Math.cos(rad);
-                float sin = (float) Math.sin(rad);
-                // Sample blade along segmented boxes so no extra PoseStack push inside callback is needed.
-                for (int seg = 0; seg < 6; seg++) {
-                    float d = 0.45f + seg * 0.65f;
-                    float halfW = Math.max(0.14f, 0.28f - seg * 0.025f);
-                    float cx = cos * d;
-                    float cy = sin * d;
-                    int col = seg == 5 ? tipRgb : RGB_BLADE;
-                    KineticVoxelHelper.drawShadedBox(pose, vc,
-                            cx - halfW, cy - halfW, -0.26f,
-                            cx + halfW, cy + halfW, -0.06f,
-                            col, light, overlay);
-                }
-            }
+            KineticVoxelHelper.drawShadedBox(pose, vc, -0.34f, -0.34f, -0.58f, 0.34f, 0.34f, 0.36f,
+                    RGB_HUB, light, OverlayTexture.NO_OVERLAY);
         });
+        // 3 solid continuous tapered blades rotated cleanly via PoseStack (zero stair-stepping/gaps)
+        for (int i = 0; i < 3; i++) {
+            poseStack.pushPose();
+            poseStack.mulPose(Axis.ZP.rotationDegrees(i * 120.0f));
+            collector.submitCustomGeometry(poseStack, KineticVoxelHelper.SOLID_RENDER_TYPE, (pose, vc) -> {
+                int overlay = OverlayTexture.NO_OVERLAY;
+                // Root collar
+                KineticVoxelHelper.drawShadedBox(pose, vc, -0.20f, 0.25f, -0.28f, 0.20f, 0.90f, -0.04f,
+                        RGB_HUB, light, overlay);
+                // Inner blade section
+                KineticVoxelHelper.drawShadedBox(pose, vc, -0.26f, 0.85f, -0.25f, 0.26f, 2.05f, -0.07f,
+                        RGB_BLADE, light, overlay);
+                // Mid blade section (tapered)
+                KineticVoxelHelper.drawShadedBox(pose, vc, -0.21f, 2.00f, -0.24f, 0.21f, 3.10f, -0.08f,
+                        RGB_BLADE, light, overlay);
+                // Outer blade section (tapered)
+                KineticVoxelHelper.drawShadedBox(pose, vc, -0.16f, 3.05f, -0.23f, 0.16f, 3.75f, -0.09f,
+                        RGB_BLADE, light, overlay);
+                // Warning tip cap (amber PT3/PT4, signal red PT5)
+                KineticVoxelHelper.drawShadedBox(pose, vc, -0.14f, 3.70f, -0.24f, 0.14f, 4.18f, -0.08f,
+                        tipRgb, light, overlay);
+            });
+            poseStack.popPose();
+        }
         poseStack.popPose();
     }
 }

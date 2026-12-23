@@ -549,7 +549,7 @@ public class EnergyStorageBlockEntity extends BlockEntity
                 state.tier().tierLevel(),
                 state.gridVoltage(),
                 state.isFormed(),
-                state.isEnergized(),
+                state.canOperate(),
                 state.isLotoLocked(),
                 state.lockoutReason(),
                 volts,

@@ -53,10 +53,10 @@ jobs:
       - name: Remove temporary _deps directory before add-on build
         run: rm -rf _deps
 
-      - name: Run Gradle clean test build
+      - name: Run Gradle clean test runGameTestServer build
         run: |
           chmod +x gradlew
-          ./gradlew clean test build --no-daemon --console=plain
+          ./gradlew clean test runGameTestServer build --no-daemon --console=plain
 
       - name: Upload JUnit Test Reports
         if: always()

@@ -132,6 +132,14 @@ dependencies {
     // Core API: the add-on compiles against de.mts.syscore.api.* only.
     api "de.mts.syscore:syscore-core:${syscore_core_version}"
 
+    // Optional Modpack soft-integrations (zero runtime dependency when absent)
+    compileOnly 'mezz.jei:jei-26.1.2-neoforge-api:29.54.0.123'
+    localRuntime 'mezz.jei:jei-26.1.2-neoforge:29.54.0.123'
+    compileOnly 'maven.modrinth:jade:26.1.12+neoforge'
+    localRuntime 'maven.modrinth:jade:26.1.12+neoforge'
+
+    testImplementation 'mezz.jei:jei-26.1.2-neoforge-api:29.54.0.123'
+    testImplementation 'maven.modrinth:jade:26.1.12+neoforge'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testImplementation 'com.google.code.gson:gson:2.11.0'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -197,3 +205,13 @@ idea {
     }
 }
 
+// Automatically remove duplicate manual mod jars from run/mods (already supplied via localRuntime/api)
+def cleanDuplicateRunMods = tasks.register('cleanDuplicateRunMods', Delete) {
+    delete fileTree(layout.projectDirectory.dir('run/mods')) {
+        include 'jei-*.jar', 'mezz_config-*.jar', 'jade-*.jar', 'syscore-core-*.jar'
+    }
+}
+
+tasks.matching { it.name in ['runClient', 'runServer', 'runGameTestServer', 'runData'] }.configureEach {
+    dependsOn(cleanDuplicateRunMods)
+}

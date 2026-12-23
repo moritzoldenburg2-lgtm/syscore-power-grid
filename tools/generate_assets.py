@@ -2223,9 +2223,9 @@ def main():
     lang_de[f"hmi.{NS}.switchboard.slot"] = "Platz %d: %s"
     lang_en[f"hmi.{NS}.switchboard.slot_empty"] = "[EMPTY]"
     lang_de[f"hmi.{NS}.switchboard.slot_empty"] = "[LEER]"
-    lang_en[f"hmi.{NS}.switchboard.open"] = "0 | OPEN"
+    lang_en[f"hmi.{NS}.switchboard.open"] = "0|OPEN"
     lang_de[f"hmi.{NS}.switchboard.open"] = "0 | AUS"
-    lang_en[f"hmi.{NS}.switchboard.close"] = "I | CLOSE"
+    lang_en[f"hmi.{NS}.switchboard.close"] = "I|CLOSE"
     lang_de[f"hmi.{NS}.switchboard.close"] = "I | EIN"
     lang_en[f"hmi.{NS}.switchboard.reset"] = "RESET"
     lang_de[f"hmi.{NS}.switchboard.reset"] = "RESET"
@@ -4529,6 +4529,129 @@ def generate_phase6_recipes():
     print(f"Generated {len(emitted_results)} unique item recipes covering 100% of {len(all_items)} items.")
 
 
+def generate_milestone4_compat_and_gametest(lang_en, lang_de):
+    import gzip
+
+    # Jade config & tooltip keys (ASCII / Industrial Slate, 0 emojis, 100% EN/DE parity)
+    jade_pairs = {
+        f"config.jade.plugin_{NS}.power_telemetry": ("Power Telemetry", "Netz-Telemetrie"),
+        f"config.jade.plugin_{NS}.power_safety": ("Safety & Lockouts", "Sicherheit & Sperren"),
+        f"config.jade.plugin_{NS}.client_tooltip": ("Power & Grid Tooltip", "Power & Grid Tooltip"),
+        f"config.jade.plugin_{NS}.server_data": ("Power & Grid Telemetry Data", "Power & Grid Telemetriedaten"),
+        "config.jade.plugin_syscore.client_tooltip": ("SysCore Core Tooltip", "SysCore Core Tooltip"),
+        "config.jade.plugin_syscore.server_data": ("SysCore Core Telemetry Data", "SysCore Core Telemetriedaten"),
+        f"jade.{NS}.status.formed": ("[FORMED]", "[FORMIERT]"),
+        f"jade.{NS}.status.incomplete": ("[INCOMPLETE]", "[UNVOLLSTAENDIG]"),
+        f"jade.{NS}.badge": ("[%s | %s]", "[%s | %s]"),
+        f"jade.{NS}.bushing.badge": ("[%s] %s", "[%s] %s"),
+        f"jade.{NS}.bushing.bound": ("BOUND", "GEKOPPELT"),
+        f"jade.{NS}.bushing.unbound": ("UNBOUND", "UNBELEGT"),
+        f"jade.{NS}.bushing.volts": ("V: %s", "U: %s"),
+        f"jade.{NS}.estop.triggered": ("[E-STOP TRIGGERED]", "[NOT-AUS AUSGELOEST]"),
+        f"jade.{NS}.estop.armed": ("[ARMED]", "[BEREIT]"),
+        f"jade.{NS}.estop.coupled": ("Coupled bays: %s", "Gekoppelte Felder: %s"),
+        f"jade.{NS}.power_line": ("P: %s / %s | %s Hz", "P: %s / %s | %s Hz"),
+        f"jade.{NS}.n1_ok": ("[N-1]", "[N-1]"),
+        f"jade.{NS}.n1_radial": ("[RADIAL]", "[RADIAL]"),
+        f"jade.{NS}.switchboard.details": ("[%s] %s | Clamps %s/%s", "[%s] %s | Klemmen %s/%s"),
+        f"jade.{NS}.switchboard.ufls": ("UFLS: %s", "UFLS: %s"),
+        f"jade.{NS}.storage.soc": ("SoC: %s%% (%s / %s)", "SoC: %s%% (%s / %s)"),
+        f"jade.{NS}.converter.fe": ("%s | %s / %s FE", "%s | %s / %s FE"),
+        f"jade.{NS}.wind.rpm": ("Rotor: %s RPM", "Rotor: %s U/min"),
+        f"jade.{NS}.fluid": ("Tank: %s / %s mB", "Tank: %s / %s mB"),
+        f"jade.{NS}.temp": ("Temp: %s C", "Temp: %s C"),
+        f"jade.{NS}.safety.hv_live": ("[HV LIVE]", "[HS AKTIV]"),
+        f"jade.{NS}.safety.loto": ("[LOTO]", "[LOTO]"),
+        f"jade.{NS}.safety.lockout": ("Lockout: %s", "Sperre: %s"),
+    }
+    for k, (en, de) in jade_pairs.items():
+        lang_en[k] = en
+        lang_de[k] = de
+
+    # JEI / EMI category, media, and ingredient info keys
+    jei_pairs = {
+        f"jei.{NS}.category.multiblocks": ("Multiblock Blueprints", "Multiblock-Bauplaene"),
+        f"jei.{NS}.category.media": ("Grid Fluids & Fuels", "Netzmedien & Treibstoffe"),
+        f"jei.{NS}.bom_label": ("Required Structure Blocks:", "Benoetigte Strukturbloecke:"),
+        f"jei.{NS}.medium.none": ("Medium: None", "Medium: Keines"),
+        f"jei.{NS}.medium.dry_air": ("Cooling: Dry Air", "Kuehlung: Luft"),
+        f"jei.{NS}.medium.transformer_oil": ("Cooling: Transformer Oil", "Kuehlung: Trafo-Oel"),
+        f"jei.{NS}.medium.sf6_cryo": ("Cryo/Insul: SF6 Gas", "Kryo/Isol: SF6-Gas"),
+        f"jei.{NS}.medium.battery_acid": ("Electrolyte: Battery Acid", "Elektrolyt: Batteriesaeure"),
+        f"jei.{NS}.medium.lithium_electrolyte": ("Electrolyte: Lithium", "Elektrolyt: Lithium"),
+        f"jei.{NS}.medium.fuel": ("Drive: Liquid Fuel", "Antrieb: Fluessigbrennstoff"),
+        f"jei.{NS}.medium.wind": ("Drive: Wind / Sky Access", "Antrieb: Wind / Himmel"),
+        f"jei.{NS}.media.title.fuel": ("Generator Fuel", "Generator-Treibstoff"),
+        f"jei.{NS}.media.min": ("Min: %s mB", "Min: %s mB"),
+        f"jei.{NS}.media.trip": ("Trip: %s", "Ausl.: %s"),
+        f"jei.{NS}.media.group.transformer": ("Oil Transformers", "Oel-Transformatoren"),
+        f"jei.{NS}.media.group.hv_cryo": ("SF6 / Cryo HV", "SF6 / Kryo HS"),
+        f"jei.{NS}.media.group.cabinet_bat": ("Cabinet Battery", "Schrankbatterie"),
+        f"jei.{NS}.media.group.bess": ("Li-Ion / BESS", "Li-Ion / BESS"),
+        f"jei.{NS}.media.group.generators": ("Generators & Turbines", "Generatoren & Turbinen"),
+        f"jei.{NS}.media.role.cooling": ("Cooling", "Kuehlung"),
+        f"jei.{NS}.media.role.cryo": ("Cryo / Arc", "Kryo / Lichtb."),
+        f"jei.{NS}.media.role.electrolyte": ("Electrolyte", "Elektrolyt"),
+        f"jei.{NS}.media.role.fuel": ("Fuel", "Brennstoff"),
+        f"jei.{NS}.info.cable": (
+            "Power Cable [%s | %s]. Rating: %s, Loss/block: %s, Heavy double-stripe: %s. Route inside syscore:cable_tray.",
+            "Stromkabel [%s | %s]. Nennleistung: %s, Verlust/Block: %s, Schwer-Doppelstreifen: %s. Verlegung in syscore:cable_tray.",
+        ),
+        f"jei.{NS}.info.clamp.feed_through_clamp": (
+            "LV terminal clamp (PT1-PT3). Passes power through switchboard bays without switching protection.",
+            "NS-Durchgangsklemme (PT1-PT3). Fuehrt Leistung ohne eigenen Leistungsschalter durch das Feld.",
+        ),
+        f"jei.{NS}.info.clamp.breaker_clamp": (
+            "LV breaker clamp (PT1-PT3). Enables remote/manual switching, watt-trip overload protection, and UFLS shedding.",
+            "NS-Leistungsschalterklemme (PT1-PT3). Aktiviert Schalten, Ueberlastschutz und UFLS-Lastabwurf.",
+        ),
+        f"jei.{NS}.info.clamp.metering_clamp": (
+            "LV metering clamp (PT1-PT3). Enables precision voltage, current, and power telemetry in the HMI and SCADA.",
+            "NS-Messklemme (PT1-PT3). Liefert praezise Spannungs-, Strom- und Leistungsmessung fuer HMI und SCADA.",
+        ),
+        f"jei.{NS}.info.clamp.it_ups_feed_clamp": (
+            "230V IT/UPS feed clamp (PT1 AC_230V only). Prioritized backup feed for Online-UPS and IT server racks.",
+            "230V-IT/USV-Speiseklemme (nur PT1 AC_230V). Priorisierte Notstrom-Einspeisung fuer Online-USV und IT-Racks.",
+        ),
+        f"jei.{NS}.info.clamp.exotic_48v_converter_clamp": (
+            "230V-to-48V converter clamp (PT1 AC_230V only). Couples an adjacent exotic_ups_48v onto the 230V bus for charging and backup.",
+            "230V-zu-48V-Wandlerklemme (nur PT1 AC_230V). Koppelt eine angrenzende exotic_ups_48v zum Laden und Stuetzen auf den 230V-Bus.",
+        ),
+        f"jei.{NS}.info.clamp.hv_feed_through_clamp": (
+            "HV feed-through clamp (PT4-PT8, >= 20 kV). High-voltage bus pass-through inside full-block HV cabinets.",
+            "HS-Durchgangsklemme (PT4-PT8, >= 20 kV). Hochspannungs-Durchfuehrung in Vollblock-HS-Schaltfeldern.",
+        ),
+        f"jei.{NS}.info.clamp.hv_breaker_clamp": (
+            "HV breaker clamp (PT4-PT8, >= 20 kV). Enables HV switching, arc-flash protection, and UFLS priority stages P1-P4.",
+            "HS-Leistungsschalterklemme (PT4-PT8, >= 20 kV). Aktiviert HS-Schalten, Lichtbogenschutz und UFLS P1-P4.",
+        ),
+        f"jei.{NS}.info.clamp.isolator_loto_clamp": (
+            "HV isolator & LOTO clamp (PT4-PT8, >= 20 kV). Required for secure physical LOTO isolation and safe HV maintenance.",
+            "HS-Trenner-/LOTO-Klemme (PT4-PT8, >= 20 kV). Ermoeglicht sicheres Freischalten und LOTO-Wartung.",
+        ),
+        f"jei.{NS}.info.e_stop_pillar": (
+            "Emergency Stop Pillar. Couple switchboard bays to this pillar; pressing triggers an instant E_STOP trip across the entire zone.",
+            "Not-Aus-Saeule. Schaltfelder auf diese Saeule koppeln; Betaetigen loest sofort E_STOP in der gesamten Zone aus.",
+        ),
+    }
+    for k, (en, de) in jei_pairs.items():
+        lang_en[k] = en
+        lang_de[k] = de
+
+    # Deterministic 16x16x16 empty air structure template for MC 26.1.2 (DataVersion 4790) GameTests.
+    empty_nbt_raw = bytes.fromhex(
+        "0a000009000473697a650300000003000000100000001000000010"
+        "090008656e7469746965730000000000"
+        "090006626c6f636b730a00000001090003706f73030000000300000000000000000000000003000573746174650000000000"
+        "09000770616c657474650a000000010800044e616d65000d6d696e6563726166743a61697200"
+        "03000b4461746156657273696f6e000012b600"
+    )
+    struct_path = os.path.join(DATA, NS, "structure", "empty_16x16x16.nbt")
+    os.makedirs(os.path.dirname(struct_path), exist_ok=True)
+    with open(struct_path, "wb") as f:
+        f.write(gzip.compress(empty_nbt_raw, mtime=0))
+
+
 def generate_phase6(lang_en, lang_de):
     # Opaque 16x16 white texture for BER kinetic geometry (vertex tinting, zero #000000).
     white = Image.new("RGBA", (16, 16), (255, 255, 255, 255))
@@ -4548,6 +4671,7 @@ def generate_phase6(lang_en, lang_de):
     write_json(os.path.join(ASSETS, "sounds.json"), dict(sorted(sounds_json.items())))
 
     generate_phase6_recipes()
+    generate_milestone4_compat_and_gametest(lang_en, lang_de)
 
 
 if __name__ == "__main__":

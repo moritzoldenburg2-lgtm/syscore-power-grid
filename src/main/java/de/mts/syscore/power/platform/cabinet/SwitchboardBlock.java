@@ -263,6 +263,9 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable,
                                                            net.minecraft.world.entity.player.Player player,
                                                            net.minecraft.world.InteractionHand hand,
                                                            net.minecraft.world.phys.BlockHitResult hit) {
+        if (stack.getItem() instanceof SwitchboardDoorItem) {
+            return net.minecraft.world.InteractionResult.PASS;
+        }
         if (level.isClientSide()) {
             return net.minecraft.world.InteractionResult.SUCCESS;
         }
@@ -297,8 +300,8 @@ public class SwitchboardBlock extends Block implements ICableTrayDockable,
             return net.minecraft.world.InteractionResult.SUCCESS_SERVER;
         }
 
-        // HV touch protection: open live cell without LOTO and without insulated tool.
-        if (hv && conducting && !loto && !isInsulatedTool(stack)) {
+        // HV touch protection: open live cell (>= 20 kV) without LOTO and without insulated tool.
+        if (hv && conducting && !loto && be != null && be.telemetry().volts() >= 20_000.0 && !isInsulatedTool(stack)) {
             if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
                 player.hurtServer(serverLevel, player.damageSources().generic(), 4.0f);
             }

@@ -73,7 +73,7 @@ public final class GeneratorKineticRenderer
             return;
         }
         GeneratorClientData sync = GeneratorClientData.getIfPresent(be.getBlockPos());
-        double hz = sync != null ? sync.rotorHz() : 0.0;
+        double hz = sync != null ? sync.rotorHz() : fallbackHzFromState(bs);
         if (hz <= 0.1) {
             rs.visible = false;
             return;
@@ -81,6 +81,22 @@ public final class GeneratorKineticRenderer
         rs.visible = true;
         rs.facing = bs.hasProperty(GeneratorBlock.FACING) ? bs.getValue(GeneratorBlock.FACING) : Direction.NORTH;
         rs.angleDeg = KineticVoxelHelper.angleFromRpm(hz * 2.5, (be.getBlockPos().asLong() & 0xFFL));
+    }
+
+    /** Chunk-load rotor frequency fallback before first sync packet arrives. */
+    public static double fallbackHzFromState(BlockState bs) {
+        if (bs.hasProperty(GeneratorBlock.FORMED) && !bs.getValue(GeneratorBlock.FORMED)) {
+            return 0.0;
+        }
+        if (bs.hasProperty(GeneratorBlock.LOTO_LOCKED) && bs.getValue(GeneratorBlock.LOTO_LOCKED)) {
+            return 0.0;
+        }
+        if (bs.hasProperty(GeneratorBlock.POWER_VISUAL_STATE)
+                && bs.getValue(GeneratorBlock.POWER_VISUAL_STATE)
+                == de.mts.syscore.power.platform.cabinet.blockstate.SwitchboardVisualState.ONLINE) {
+            return 50.0;
+        }
+        return 0.0;
     }
 
     @Override
