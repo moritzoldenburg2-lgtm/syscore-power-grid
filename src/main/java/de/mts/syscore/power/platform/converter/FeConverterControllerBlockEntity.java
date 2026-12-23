@@ -529,11 +529,85 @@ public class FeConverterControllerBlockEntity extends BlockEntity
     // ---- Commands ----
 
     public void setDirection(ConverterDirection direction) {
+        applyDirectionChange(
+                state,
+                direction,
+                level != null && !level.isClientSide(),
+                boundGridBushing,
+                boundFePort,
+                worldPosition,
+                pos -> {
+                    if (level != null) {
+                        level.invalidateCapabilities(pos);
+                    }
+                },
+                this::markDirtyAndSync);
+    }
+
+    static void applyDirectionChange(
+            FeConverterState state,
+            ConverterDirection direction,
+            boolean serverSide,
+            @Nullable BlockPos boundGridBushing,
+            @Nullable BlockPos boundFePort,
+            @Nullable BlockPos controllerPos,
+            java.util.function.Consumer<BlockPos> capabilityInvalidator,
+            Runnable dirtyAndSync
+    ) {
         state.setDirection(direction);
-        if (level != null && !level.isClientSide() && boundGridBushing != null) {
-            level.invalidateCapabilities(boundGridBushing);
+        if (serverSide) {
+            if (boundGridBushing != null) {
+                capabilityInvalidator.accept(boundGridBushing);
+            }
+            if (boundFePort != null) {
+                capabilityInvalidator.accept(boundFePort);
+            }
+            if (controllerPos != null) {
+                capabilityInvalidator.accept(controllerPos);
+            }
         }
-        markDirtyAndSync();
+        dirtyAndSync.run();
+    }
+
+    static ScadaCommandResult dispatchScadaCommand(
+            FeConverterState state,
+            @Nullable ScadaCommand command,
+            java.util.function.Consumer<ConverterDirection> directionSetter,
+            java.util.function.LongConsumer wattLimitSetter,
+            java.util.function.BooleanSupplier lockoutResetter
+    ) {
+        if (command == null) {
+            return ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+        }
+        if (state.isLotoLocked()) {
+            return ScadaCommandResult.REJECTED_LOTO_LOCKED;
+        }
+        return switch (command) {
+            case ScadaCommand.SetConverterDirection d -> {
+                if (d.directionName() == null) {
+                    yield ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+                }
+                try {
+                    ConverterDirection dir = ConverterDirection.valueOf(d.directionName().trim().toUpperCase(Locale.ROOT));
+                    directionSetter.accept(dir);
+                    yield ScadaCommandResult.APPLIED;
+                } catch (IllegalArgumentException e) {
+                    yield ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+                }
+            }
+            case ScadaCommand.SetWattLimit limit -> {
+                if (limit.watts() <= 0L) {
+                    yield ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
+                }
+                wattLimitSetter.accept(limit.watts());
+                yield ScadaCommandResult.APPLIED;
+            }
+            case ScadaCommand.ResetLockout ignored -> {
+                lockoutResetter.getAsBoolean();
+                yield ScadaCommandResult.APPLIED;
+            }
+            default -> ScadaCommandResult.UNSUPPORTED_COMMAND;
+        };
     }
 
     public void setMaxWattsLimit(long limit) {
@@ -600,41 +674,12 @@ public class FeConverterControllerBlockEntity extends BlockEntity
 
     @Override
     public ScadaCommandResult executeScadaCommand(ScadaCommand command) {
-        if (command == null) {
-            return ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
-        }
-        if (state.isLotoLocked()) {
-            return ScadaCommandResult.REJECTED_LOTO_LOCKED;
-        }
-        return switch (command) {
-            case ScadaCommand.SetConverterDirection d -> {
-                if (d.directionName() == null) {
-                    yield ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
-                }
-                try {
-                    ConverterDirection dir = ConverterDirection.valueOf(d.directionName().trim().toUpperCase(Locale.ROOT));
-                    state.setDirection(dir);
-                    markDirtyAndSync();
-                    yield ScadaCommandResult.APPLIED;
-                } catch (IllegalArgumentException e) {
-                    yield ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
-                }
-            }
-            case ScadaCommand.SetWattLimit limit -> {
-                if (limit.watts() <= 0L) {
-                    yield ScadaCommandResult.REJECTED_INVALID_ARGUMENT;
-                }
-                state.setMaxWattsLimit(limit.watts());
-                markDirtyAndSync();
-                yield ScadaCommandResult.APPLIED;
-            }
-            case ScadaCommand.ResetLockout ignored -> {
-                state.resetLockout();
-                markDirtyAndSync();
-                yield ScadaCommandResult.APPLIED;
-            }
-            default -> ScadaCommandResult.UNSUPPORTED_COMMAND;
-        };
+        return dispatchScadaCommand(
+                state,
+                command,
+                this::setDirection,
+                this::setMaxWattsLimit,
+                this::resetLockout);
     }
 
     // ---- Persistence ----

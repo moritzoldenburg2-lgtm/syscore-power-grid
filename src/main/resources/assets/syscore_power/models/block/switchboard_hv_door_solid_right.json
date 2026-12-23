@@ -1,7 +1,11 @@
 {
   "textures": {
-    "particle": "syscore_power:block/switchboard_hv_door_solid_right",
-    "switchboard_hv_door_solid_right": "syscore_power:block/switchboard_hv_door_solid_right"
+    "particle": "syscore_power:block/door_panel_solid",
+    "frame": "syscore_power:block/door_frame_slate",
+    "panel": "syscore_power:block/door_panel_solid",
+    "glass": "syscore_power:block/door_glass_pane",
+    "gold": "syscore_power:block/widget_loto_gold",
+    "steel": "syscore_power:block/widget_steel"
   },
   "elements": [
     {
@@ -23,16 +27,7 @@
             16,
             16
           ],
-          "texture": "#switchboard_hv_door_solid_right"
-        },
-        "east": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#switchboard_hv_door_solid_right"
+          "texture": "#panel"
         },
         "south": {
           "uv": [
@@ -41,7 +36,16 @@
             16,
             16
           ],
-          "texture": "#switchboard_hv_door_solid_right"
+          "texture": "#panel"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#frame"
         },
         "west": {
           "uv": [
@@ -50,7 +54,7 @@
             16,
             16
           ],
-          "texture": "#switchboard_hv_door_solid_right"
+          "texture": "#frame"
         },
         "up": {
           "uv": [
@@ -59,7 +63,7 @@
             16,
             16
           ],
-          "texture": "#switchboard_hv_door_solid_right"
+          "texture": "#frame"
         },
         "down": {
           "uv": [
@@ -68,10 +72,186 @@
             16,
             16
           ],
-          "texture": "#switchboard_hv_door_solid_right"
+          "texture": "#frame"
+        }
+      }
+    },
+    {
+      "from": [
+        2.0,
+        6.8,
+        13.4
+      ],
+      "to": [
+        3.4,
+        9.6,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#gold"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#gold"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#gold"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#gold"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#gold"
+        }
+      }
+    },
+    {
+      "from": [
+        15.0,
+        2.2,
+        13.6
+      ],
+      "to": [
+        16.0,
+        3.8,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "from": [
+        15.0,
+        12.2,
+        13.6
+      ],
+      "to": [
+        16.0,
+        13.8,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#steel"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#steel"
         }
       }
     }
-  ],
-  "render_type": "minecraft:cutout"
+  ]
 }

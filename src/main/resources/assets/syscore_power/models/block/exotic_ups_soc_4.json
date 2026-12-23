@@ -1,20 +1,19 @@
 {
-  "render_type": "minecraft:cutout",
   "textures": {
-    "particle": "syscore_power:block/exotic_ups_soc_4",
-    "tex": "syscore_power:block/exotic_ups_soc_4"
+    "particle": "syscore_power:block/widget_soc_cyan",
+    "soc": "syscore_power:block/widget_soc_cyan"
   },
   "elements": [
     {
       "from": [
-        2,
-        1,
-        5.95
+        4.6,
+        3.0,
+        6.55
       ],
       "to": [
-        14,
-        15,
-        5.96
+        6.05,
+        4.0,
+        7.0
       ],
       "faces": {
         "north": {
@@ -24,7 +23,220 @@
             16,
             16
           ],
-          "texture": "#tex"
+          "texture": "#soc"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
+        }
+      }
+    },
+    {
+      "from": [
+        6.35,
+        3.0,
+        6.55
+      ],
+      "to": [
+        7.8,
+        4.0,
+        7.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
+        }
+      }
+    },
+    {
+      "from": [
+        8.1,
+        3.0,
+        6.55
+      ],
+      "to": [
+        9.549999999999999,
+        4.0,
+        7.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
+        }
+      }
+    },
+    {
+      "from": [
+        9.85,
+        3.0,
+        6.55
+      ],
+      "to": [
+        11.299999999999999,
+        4.0,
+        7.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
         }
       }
     }

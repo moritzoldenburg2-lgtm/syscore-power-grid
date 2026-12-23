@@ -1,7 +1,9 @@
 {
   "textures": {
     "particle": "syscore_power:block/transformer_tank_casing",
-    "transformer_tank_casing": "syscore_power:block/transformer_tank_casing"
+    "side": "syscore_power:block/transformer_tank_casing",
+    "top": "syscore_power:block/transformer_tank_casing_top",
+    "bottom": "syscore_power:block/transformer_tank_casing_bottom"
   },
   "elements": [
     {
@@ -23,16 +25,7 @@
             16,
             16
           ],
-          "texture": "#transformer_tank_casing"
-        },
-        "east": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#transformer_tank_casing"
+          "texture": "#side"
         },
         "south": {
           "uv": [
@@ -41,7 +34,16 @@
             16,
             16
           ],
-          "texture": "#transformer_tank_casing"
+          "texture": "#side"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#side"
         },
         "west": {
           "uv": [
@@ -50,7 +52,7 @@
             16,
             16
           ],
-          "texture": "#transformer_tank_casing"
+          "texture": "#side"
         },
         "up": {
           "uv": [
@@ -59,7 +61,7 @@
             16,
             16
           ],
-          "texture": "#transformer_tank_casing"
+          "texture": "#top"
         },
         "down": {
           "uv": [
@@ -68,7 +70,7 @@
             16,
             16
           ],
-          "texture": "#transformer_tank_casing"
+          "texture": "#bottom"
         }
       }
     }

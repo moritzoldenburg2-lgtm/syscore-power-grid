@@ -1,0 +1,67 @@
+{
+  "textures": {
+    "particle": "syscore_power:block/widget_led_overload",
+    "led": "syscore_power:block/widget_led_overload"
+  },
+  "elements": [
+    {
+      "from": [
+        10.5,
+        11.8,
+        6.45
+      ],
+      "to": [
+        12.0,
+        13.0,
+        7.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
+        }
+      }
+    }
+  ]
+}

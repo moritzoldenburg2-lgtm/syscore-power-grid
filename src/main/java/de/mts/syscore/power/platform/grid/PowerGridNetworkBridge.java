@@ -16,6 +16,7 @@ import de.mts.syscore.power.api.platform.GridEndpointRegistry;
 import de.mts.syscore.power.api.platform.ICableTrayPowerView;
 import de.mts.syscore.power.api.platform.IPowerConsumer;
 import de.mts.syscore.power.api.platform.SysCorePowerCapabilities;
+import de.mts.syscore.power.core.cabinet.CabinetBayState;
 import de.mts.syscore.power.core.converter.ConverterDirection;
 import de.mts.syscore.power.core.grid.GridCableSegment;
 import de.mts.syscore.power.core.grid.GridNetworkSnapshot;
@@ -317,11 +318,13 @@ public final class PowerGridNetworkBridge {
         GridNetworkSnapshot.Builder builder = GridNetworkSnapshot.builder();
         builder.addCables(cached.cables());
 
+        Map<NodePos, CabinetBayState> bayStatesByNode = new HashMap<>();
         for (SwitchboardBlockEntity bay : bays) {
             if (bay == null || bay.isRemoved()) {
                 continue;
             }
             NodePos pos = PowerMultiblockManager.toNodePos(bay.getBlockPos());
+            bayStatesByNode.put(pos, bay.bay());
             builder.addSwitchboard(new GridSwitchboardNode(
                     pos, bay.bay(), bay.maxRatedWatts(), bay::feedTelemetry));
         }
@@ -689,7 +692,11 @@ public final class PowerGridNetworkBridge {
         double solvedHz = hasActiveStorageOrFeInfeed || !genStates.isEmpty() ? 50.0 : 0.0;
         if (frequencyDynamics != null) {
             if (!gensByNode.isEmpty()) {
-                List<Set<NodePos>> comps = buildConnectedComponents(cached.cables(), transformers);
+                List<Set<NodePos>> comps = buildConnectedComponents(
+                        cached.cables(),
+                        transformers,
+                        collectNonConductingNodes(bayStatesByNode),
+                        gensByNode.keySet());
                 frequencyDynamics.detectAndTripDualIsochronousMasters(comps, gensByNode);
             }
             frequencyDynamics.stepFrequency(
@@ -766,10 +773,46 @@ public final class PowerGridNetworkBridge {
         return active;
     }
 
+    static Set<NodePos> collectNonConductingNodes(Map<NodePos, CabinetBayState> bayStatesByNode) {
+        if (bayStatesByNode == null || bayStatesByNode.isEmpty()) {
+            return Set.of();
+        }
+        Set<NodePos> blocked = new HashSet<>();
+        for (var entry : bayStatesByNode.entrySet()) {
+            CabinetBayState bay = entry.getValue();
+            if (bay != null && !bay.isConducting()) {
+                blocked.add(entry.getKey());
+            }
+        }
+        return blocked;
+    }
+
     private static List<Set<NodePos>> buildConnectedComponents(
             List<GridCableSegment> cables,
-            Collection<TransformerControllerBlockEntity> transformers
+            Collection<TransformerControllerBlockEntity> transformers,
+            Set<NodePos> nonConductingNodes,
+            Collection<NodePos> seedGeneratorNodes
     ) {
+        List<NodePos[]> transformerLinks = new ArrayList<>();
+        for (TransformerControllerBlockEntity tr : transformers) {
+            if (tr != null && !tr.isRemoved() && tr.state().canOperate()
+                    && tr.boundPrimaryBushingPos() != null && tr.boundSecondaryBushingPos() != null) {
+                transformerLinks.add(new NodePos[]{
+                        PowerMultiblockManager.toNodePos(tr.boundPrimaryBushingPos()),
+                        PowerMultiblockManager.toNodePos(tr.boundSecondaryBushingPos())
+                });
+            }
+        }
+        return buildConnectedComponents(cables, transformerLinks, nonConductingNodes, seedGeneratorNodes);
+    }
+
+    static List<Set<NodePos>> buildConnectedComponents(
+            List<GridCableSegment> cables,
+            List<NodePos[]> activeTransformerLinks,
+            Set<NodePos> nonConductingNodes,
+            Collection<NodePos> seedGeneratorNodes
+    ) {
+        Set<NodePos> blocked = nonConductingNodes == null ? Set.of() : nonConductingNodes;
         Map<NodePos, NodePos> parent = new HashMap<>();
         java.util.function.Function<NodePos, NodePos> find = new java.util.function.Function<>() {
             @Override
@@ -784,21 +827,34 @@ public final class PowerGridNetworkBridge {
                 return p;
             }
         };
+        if (seedGeneratorNodes != null) {
+            for (NodePos genNode : seedGeneratorNodes) {
+                if (genNode != null && !blocked.contains(genNode)) {
+                    parent.putIfAbsent(genNode, genNode);
+                }
+            }
+        }
         for (GridCableSegment seg : cables) {
+            if (blocked.contains(seg.from()) || blocked.contains(seg.to())) {
+                continue;
+            }
             NodePos ra = find.apply(seg.from());
             NodePos rb = find.apply(seg.to());
             if (!ra.equals(rb)) {
                 parent.put(ra, rb);
             }
         }
-        for (TransformerControllerBlockEntity tr : transformers) {
-            if (tr != null && !tr.isRemoved() && tr.state().canOperate()
-                    && tr.boundPrimaryBushingPos() != null && tr.boundSecondaryBushingPos() != null) {
-                NodePos ra = find.apply(PowerMultiblockManager.toNodePos(tr.boundPrimaryBushingPos()));
-                NodePos rb = find.apply(PowerMultiblockManager.toNodePos(tr.boundSecondaryBushingPos()));
-                if (!ra.equals(rb)) {
-                    parent.put(ra, rb);
-                }
+        for (NodePos[] link : activeTransformerLinks) {
+            if (link == null || link.length < 2 || link[0] == null || link[1] == null) {
+                continue;
+            }
+            if (blocked.contains(link[0]) || blocked.contains(link[1])) {
+                continue;
+            }
+            NodePos ra = find.apply(link[0]);
+            NodePos rb = find.apply(link[1]);
+            if (!ra.equals(rb)) {
+                parent.put(ra, rb);
             }
         }
         Map<NodePos, Set<NodePos>> groups = new LinkedHashMap<>();
@@ -1014,13 +1070,17 @@ public final class PowerGridNetworkBridge {
             IPowerEndpoint ep = entry.getValue();
             BlockState selfState = level.getBlockState(pos);
             for (Direction dir : Direction.values()) {
+                if (!ep.canConnect(dir)) {
+                    continue;
+                }
                 BlockPos nbPos = pos.relative(dir);
                 if (!level.isLoaded(nbPos)) {
                     continue;
                 }
+                Direction sideOnNeighbor = dir.getOpposite();
                 IPowerEndpoint nbSeed = seedEndpoints.get(nbPos);
                 if (nbSeed != null) {
-                    if (nbSeed.voltageTier() != ep.voltageTier()) {
+                    if (nbSeed.voltageTier() != ep.voltageTier() || !nbSeed.canConnect(sideOnNeighbor)) {
                         continue;
                     }
                     // Adjacent switchboards only tie horizontally along the same FACING row.
@@ -1052,8 +1112,8 @@ public final class PowerGridNetworkBridge {
                 // Check external Core POWER_SOURCE / POWER_CONSUMER / POWER_ENDPOINT directly adjacent.
                 BlockEntity nbBe = level.getBlockEntity(nbPos);
                 if (!isInternalPowerBe(nbBe)) {
-                    IPowerSource extSrc = queryExternalSource(level, nbPos);
-                    if (extSrc != null && extSrc.voltageTier() == ep.voltageTier()) {
+                    IPowerSource extSrc = queryExternalSource(level, nbPos, sideOnNeighbor);
+                    if (extSrc != null && extSrc.voltageTier() == ep.voltageTier() && extSrc.canConnect(sideOnNeighbor)) {
                         BlockPos imm = nbPos.immutable();
                         externalSources.add(imm);
                         compressors.computeIfAbsent(ep.voltageTier(), GridTopologyCompressor::builder)
@@ -1064,8 +1124,8 @@ public final class PowerGridNetworkBridge {
                                         0.0, 0);
                         continue;
                     }
-                    IPowerConsumer extConsumer = queryExternalConsumer(level, nbPos);
-                    if (extConsumer != null && extConsumer.voltageTier() == ep.voltageTier()) {
+                    IPowerConsumer extConsumer = queryExternalConsumer(level, nbPos, sideOnNeighbor);
+                    if (extConsumer != null && extConsumer.voltageTier() == ep.voltageTier() && extConsumer.canConnect(sideOnNeighbor)) {
                         BlockPos imm = nbPos.immutable();
                         externalSinks.add(imm);
                         compressors.computeIfAbsent(ep.voltageTier(), GridTopologyCompressor::builder)
@@ -1076,8 +1136,8 @@ public final class PowerGridNetworkBridge {
                                         0.0, 0);
                         continue;
                     }
-                    IPowerEndpoint extEp = queryExternalEndpoint(level, nbPos);
-                    if (extEp != null && extEp.voltageTier() == ep.voltageTier()) {
+                    IPowerEndpoint extEp = queryExternalEndpoint(level, nbPos, sideOnNeighbor);
+                    if (extEp != null && extEp.voltageTier() == ep.voltageTier() && extEp.canConnect(sideOnNeighbor)) {
                         BlockPos imm = nbPos.immutable();
                         externalSinks.add(imm);
                         compressors.computeIfAbsent(ep.voltageTier(), GridTopologyCompressor::builder)
@@ -1097,6 +1157,9 @@ public final class PowerGridNetworkBridge {
             BlockPos epPos = entry.getKey();
             IPowerEndpoint ep = entry.getValue();
             for (Direction dir : Direction.values()) {
+                if (!ep.canConnect(dir)) {
+                    continue;
+                }
                 BlockPos trayPos = epPos.relative(dir);
                 if (!level.isLoaded(trayPos) || !isBlockId(level.getBlockState(trayPos), CABLE_TRAY_ID)) {
                     continue;
@@ -1134,10 +1197,14 @@ public final class PowerGridNetworkBridge {
         Set<BlockPos> visitedConduits = new HashSet<>();
         for (var entry : seedEndpoints.entrySet()) {
             BlockPos epPos = entry.getKey();
-            if (entry.getValue().voltageTier() != VoltageTier.AC_230V) {
+            IPowerEndpoint ep = entry.getValue();
+            if (ep.voltageTier() != VoltageTier.AC_230V) {
                 continue;
             }
             for (Direction dir : Direction.values()) {
+                if (!ep.canConnect(dir)) {
+                    continue;
+                }
                 BlockPos start = epPos.relative(dir);
                 if (!level.isLoaded(start) || !isBlockId(level.getBlockState(start), POWER_CABLE_230V_ID)) {
                     continue;
@@ -1260,15 +1327,16 @@ public final class PowerGridNetworkBridge {
                 if (isInternalPowerBe(nbBe)) {
                     continue;
                 }
-                IPowerSource extSrc = queryExternalSource(level, immNb, dir.getOpposite());
-                if (extSrc != null && extSrc.voltageTier() == tier) {
+                Direction attachSide = dir.getOpposite();
+                IPowerSource extSrc = queryExternalSource(level, immNb, attachSide);
+                if (extSrc != null && extSrc.voltageTier() == tier && extSrc.canConnect(attachSide)) {
                     externalSources.add(immNb);
                     compressor.addDockingEdge(
                             nbNode, curJunction, lane.spec().maxWatts(), lane.spec().lossPerBlock(), 0.5);
                     continue;
                 }
-                IPowerConsumer extConsumer = queryExternalConsumer(level, immNb, dir.getOpposite());
-                if (extConsumer != null) {
+                IPowerConsumer extConsumer = queryExternalConsumer(level, immNb, attachSide);
+                if (extConsumer != null && extConsumer.canConnect(attachSide)) {
                     if (extConsumer.voltageTier() == tier) {
                         externalSinks.add(immNb);
                         compressor.addDockingEdge(
@@ -1279,16 +1347,74 @@ public final class PowerGridNetworkBridge {
                         String ovKey = immNb.asLong() + "|" + tier.name() + "|" + curJunction.y();
                         if (recordedOvervoltage.add(ovKey)) {
                             overvoltageContacts.add(new OvervoltageContact(
-                                    immNb, dir.getOpposite(), curJunction, tier));
+                                    immNb, attachSide, curJunction, tier));
                         }
                     }
                     continue;
                 }
-                IPowerEndpoint extEp = queryExternalEndpoint(level, immNb, dir.getOpposite());
-                if (extEp != null && extEp.voltageTier() == tier) {
+                IPowerEndpoint extEp = queryExternalEndpoint(level, immNb, attachSide);
+                if (extEp != null && extEp.voltageTier() == tier && extEp.canConnect(attachSide)) {
                     externalSinks.add(immNb);
                     compressor.addDockingEdge(
                             nbNode, curJunction, lane.spec().maxWatts(), lane.spec().lossPerBlock(), 0.5);
+                }
+            }
+        }
+    }
+
+    @FunctionalInterface
+    interface ExternalConduitDockProbe {
+        boolean tryDockExternal(BlockPos neighborPos, Direction attachSideOnNeighbor,
+                                NodePos curConduitNode, GridTopologyCompressor.Builder compressor);
+    }
+
+    static void traceStandaloneConduitGraph(
+            BlockPos start,
+            PowerCableSpec spec,
+            java.util.function.Predicate<BlockPos> isLoaded,
+            java.util.function.Predicate<BlockPos> isStandalone230vConduit,
+            Map<BlockPos, IPowerEndpoint> seedEndpoints,
+            java.util.function.Predicate<BlockPos> isInternalPowerPos,
+            @Nullable ExternalConduitDockProbe externalProbe,
+            Set<BlockPos> visitedGlobal,
+            GridTopologyCompressor.Builder compressor
+    ) {
+        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+        Set<BlockPos> localVisited = new HashSet<>();
+        queue.add(start);
+        localVisited.add(start);
+
+        while (!queue.isEmpty() && localVisited.size() < MAX_CONDUITS_PER_SEARCH) {
+            BlockPos cur = queue.poll();
+            NodePos curNode = PowerMultiblockManager.toNodePos(cur);
+            for (Direction dir : Direction.values()) {
+                BlockPos nbPos = cur.relative(dir);
+                if (!isLoaded.test(nbPos)) {
+                    continue;
+                }
+                BlockPos immNb = nbPos.immutable();
+                NodePos nbNode = PowerMultiblockManager.toNodePos(immNb);
+                if (isStandalone230vConduit.test(immNb)) {
+                    compressor.addConduitEdge(curNode, nbNode, spec.maxWatts(), spec.lossPerBlock(), 1.0);
+                    if (localVisited.add(immNb)) {
+                        visitedGlobal.add(immNb);
+                        queue.add(immNb);
+                    }
+                    continue;
+                }
+                Direction attachSide = dir.getOpposite();
+                IPowerEndpoint seed = seedEndpoints.get(immNb);
+                if (seed != null) {
+                    if (seed.voltageTier() == VoltageTier.AC_230V && seed.canConnect(attachSide)) {
+                        compressor.addDockingEdge(nbNode, curNode, spec.maxWatts(), spec.lossPerBlock(), 0.5);
+                    }
+                    continue;
+                }
+                if (isInternalPowerPos.test(immNb)) {
+                    continue;
+                }
+                if (externalProbe != null) {
+                    externalProbe.tryDockExternal(immNb, attachSide, curNode, compressor);
                 }
             }
         }
@@ -1304,57 +1430,37 @@ public final class PowerGridNetworkBridge {
             Set<BlockPos> externalSources,
             Set<BlockPos> externalSinks
     ) {
-        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
-        Set<BlockPos> localVisited = new HashSet<>();
-        queue.add(start);
-        localVisited.add(start);
-
-        while (!queue.isEmpty() && localVisited.size() < MAX_CONDUITS_PER_SEARCH) {
-            BlockPos cur = queue.poll();
-            NodePos curNode = PowerMultiblockManager.toNodePos(cur);
-            for (Direction dir : Direction.values()) {
-                BlockPos nbPos = cur.relative(dir);
-                if (!level.isLoaded(nbPos)) {
-                    continue;
-                }
-                BlockPos immNb = nbPos.immutable();
-                NodePos nbNode = PowerMultiblockManager.toNodePos(immNb);
-                if (isBlockId(level.getBlockState(immNb), POWER_CABLE_230V_ID)) {
-                    compressor.addConduitEdge(curNode, nbNode, spec.maxWatts(), spec.lossPerBlock(), 1.0);
-                    if (localVisited.add(immNb)) {
-                        visitedGlobal.add(immNb);
-                        queue.add(immNb);
+        traceStandaloneConduitGraph(
+                start,
+                spec,
+                level::isLoaded,
+                pos -> isBlockId(level.getBlockState(pos), POWER_CABLE_230V_ID),
+                seedEndpoints,
+                pos -> isInternalPowerBe(level.getBlockEntity(pos)),
+                (immNb, attachSide, curNode, comp) -> {
+                    NodePos nbNode = PowerMultiblockManager.toNodePos(immNb);
+                    IPowerSource extSrc = queryExternalSource(level, immNb, attachSide);
+                    if (extSrc != null && extSrc.voltageTier() == VoltageTier.AC_230V && extSrc.canConnect(attachSide)) {
+                        externalSources.add(immNb);
+                        comp.addDockingEdge(nbNode, curNode, spec.maxWatts(), spec.lossPerBlock(), 0.5);
+                        return true;
                     }
-                    continue;
-                }
-                IPowerEndpoint seed = seedEndpoints.get(immNb);
-                if (seed != null && seed.voltageTier() == VoltageTier.AC_230V) {
-                    compressor.addDockingEdge(nbNode, curNode, spec.maxWatts(), spec.lossPerBlock(), 0.5);
-                    continue;
-                }
-                BlockEntity nbBe = level.getBlockEntity(immNb);
-                if (isInternalPowerBe(nbBe)) {
-                    continue;
-                }
-                IPowerSource extSrc = queryExternalSource(level, immNb, dir.getOpposite());
-                if (extSrc != null && extSrc.voltageTier() == VoltageTier.AC_230V) {
-                    externalSources.add(immNb);
-                    compressor.addDockingEdge(nbNode, curNode, spec.maxWatts(), spec.lossPerBlock(), 0.5);
-                    continue;
-                }
-                IPowerConsumer extConsumer = queryExternalConsumer(level, immNb, dir.getOpposite());
-                if (extConsumer != null && extConsumer.voltageTier() == VoltageTier.AC_230V) {
-                    externalSinks.add(immNb);
-                    compressor.addDockingEdge(nbNode, curNode, spec.maxWatts(), spec.lossPerBlock(), 0.5);
-                    continue;
-                }
-                IPowerEndpoint extEp = queryExternalEndpoint(level, immNb, dir.getOpposite());
-                if (extEp != null && extEp.voltageTier() == VoltageTier.AC_230V) {
-                    externalSinks.add(immNb);
-                    compressor.addDockingEdge(nbNode, curNode, spec.maxWatts(), spec.lossPerBlock(), 0.5);
-                }
-            }
-        }
+                    IPowerConsumer extConsumer = queryExternalConsumer(level, immNb, attachSide);
+                    if (extConsumer != null && extConsumer.voltageTier() == VoltageTier.AC_230V && extConsumer.canConnect(attachSide)) {
+                        externalSinks.add(immNb);
+                        comp.addDockingEdge(nbNode, curNode, spec.maxWatts(), spec.lossPerBlock(), 0.5);
+                        return true;
+                    }
+                    IPowerEndpoint extEp = queryExternalEndpoint(level, immNb, attachSide);
+                    if (extEp != null && extEp.voltageTier() == VoltageTier.AC_230V && extEp.canConnect(attachSide)) {
+                        externalSinks.add(immNb);
+                        comp.addDockingEdge(nbNode, curNode, spec.maxWatts(), spec.lossPerBlock(), 0.5);
+                        return true;
+                    }
+                    return false;
+                },
+                visitedGlobal,
+                compressor);
     }
 
     private static @Nullable ICableTrayPowerView readTrayView(

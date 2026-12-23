@@ -1,20 +1,21 @@
 {
-  "render_type": "minecraft:cutout",
   "textures": {
-    "particle": "syscore_power:block/switchboard_loto_locked",
-    "switchboard_loto_locked": "syscore_power:block/switchboard_loto_locked"
+    "particle": "syscore_power:block/widget_loto_gold",
+    "gold": "syscore_power:block/widget_loto_gold",
+    "red": "syscore_power:block/widget_loto_red",
+    "steel": "syscore_power:block/widget_steel"
   },
   "elements": [
     {
       "from": [
-        0,
-        0,
-        -0.2
+        4.5,
+        5.0,
+        0.22
       ],
       "to": [
-        16,
-        16,
-        -0.19
+        6.5,
+        5.9,
+        0.68
       ],
       "faces": {
         "north": {
@@ -24,7 +25,161 @@
             16,
             16
           ],
-          "texture": "#switchboard_loto_locked"
+          "texture": "#red"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#red"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#red"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#red"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#red"
+        }
+      }
+    },
+    {
+      "from": [
+        4.5,
+        5.9,
+        0.22
+      ],
+      "to": [
+        6.5,
+        6.8,
+        0.68
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#gold"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#gold"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#gold"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#gold"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#gold"
+        }
+      }
+    },
+    {
+      "from": [
+        4.9,
+        6.8,
+        0.3
+      ],
+      "to": [
+        6.1,
+        7.8,
+        0.56
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#steel"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#steel"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#steel"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#steel"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#steel"
         }
       }
     }

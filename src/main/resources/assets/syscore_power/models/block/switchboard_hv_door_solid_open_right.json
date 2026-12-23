@@ -1,7 +1,11 @@
 {
   "textures": {
-    "particle": "syscore_power:block/switchboard_hv_door_solid_right",
-    "switchboard_hv_door_solid_right": "syscore_power:block/switchboard_hv_door_solid_right"
+    "particle": "syscore_power:block/door_panel_solid",
+    "frame": "syscore_power:block/door_frame_slate",
+    "panel": "syscore_power:block/door_panel_solid",
+    "glass": "syscore_power:block/door_glass_pane",
+    "gold": "syscore_power:block/widget_loto_gold",
+    "steel": "syscore_power:block/widget_steel"
   },
   "elements": [
     {
@@ -23,16 +27,7 @@
             16,
             16
           ],
-          "texture": "#switchboard_hv_door_solid_right"
-        },
-        "east": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#switchboard_hv_door_solid_right"
+          "texture": "#frame"
         },
         "south": {
           "uv": [
@@ -41,7 +36,16 @@
             16,
             16
           ],
-          "texture": "#switchboard_hv_door_solid_right"
+          "texture": "#frame"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#panel"
         },
         "west": {
           "uv": [
@@ -50,7 +54,7 @@
             16,
             16
           ],
-          "texture": "#switchboard_hv_door_solid_right"
+          "texture": "#panel"
         },
         "up": {
           "uv": [
@@ -59,7 +63,7 @@
             16,
             16
           ],
-          "texture": "#switchboard_hv_door_solid_right"
+          "texture": "#frame"
         },
         "down": {
           "uv": [
@@ -68,10 +72,68 @@
             16,
             16
           ],
-          "texture": "#switchboard_hv_door_solid_right"
+          "texture": "#frame"
+        }
+      }
+    },
+    {
+      "from": [
+        13.5,
+        6.8,
+        8.6
+      ],
+      "to": [
+        14,
+        9.6,
+        10.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#gold"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#gold"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#gold"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#gold"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#gold"
         }
       }
     }
-  ],
-  "render_type": "minecraft:cutout"
+  ]
 }

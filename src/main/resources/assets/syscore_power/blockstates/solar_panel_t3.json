@@ -10,15 +10,7 @@
         "north": "false"
       },
       "apply": {
-        "model": "syscore_power:block/solar_border_t3_north"
-      }
-    },
-    {
-      "when": {
-        "east": "false"
-      },
-      "apply": {
-        "model": "syscore_power:block/solar_border_t3_east"
+        "model": "syscore_power:block/solar_rim_t3_north"
       }
     },
     {
@@ -26,7 +18,7 @@
         "south": "false"
       },
       "apply": {
-        "model": "syscore_power:block/solar_border_t3_south"
+        "model": "syscore_power:block/solar_rim_t3_south"
       }
     },
     {
@@ -34,7 +26,51 @@
         "west": "false"
       },
       "apply": {
-        "model": "syscore_power:block/solar_border_t3_west"
+        "model": "syscore_power:block/solar_rim_t3_west"
+      }
+    },
+    {
+      "when": {
+        "east": "false"
+      },
+      "apply": {
+        "model": "syscore_power:block/solar_rim_t3_east"
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "north": "true"
+      },
+      "apply": {
+        "model": "syscore_power:block/solar_rim_t3_nw"
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "south": "true"
+      },
+      "apply": {
+        "model": "syscore_power:block/solar_rim_t3_sw"
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "true"
+      },
+      "apply": {
+        "model": "syscore_power:block/solar_rim_t3_ne"
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "south": "true"
+      },
+      "apply": {
+        "model": "syscore_power:block/solar_rim_t3_se"
       }
     },
     {

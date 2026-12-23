@@ -42,7 +42,7 @@
         "facing": "north"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_hv_off",
+        "model": "syscore_power:block/machine_led_off",
         "y": 0
       }
     },
@@ -52,7 +52,7 @@
         "facing": "east"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_hv_off",
+        "model": "syscore_power:block/machine_led_off",
         "y": 90
       }
     },
@@ -62,7 +62,7 @@
         "facing": "south"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_hv_off",
+        "model": "syscore_power:block/machine_led_off",
         "y": 180
       }
     },
@@ -72,7 +72,7 @@
         "facing": "west"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_hv_off",
+        "model": "syscore_power:block/machine_led_off",
         "y": 270
       }
     },
@@ -82,7 +82,7 @@
         "facing": "north"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_hv_idle",
+        "model": "syscore_power:block/machine_led_idle",
         "y": 0
       }
     },
@@ -92,7 +92,7 @@
         "facing": "east"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_hv_idle",
+        "model": "syscore_power:block/machine_led_idle",
         "y": 90
       }
     },
@@ -102,7 +102,7 @@
         "facing": "south"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_hv_idle",
+        "model": "syscore_power:block/machine_led_idle",
         "y": 180
       }
     },
@@ -112,7 +112,7 @@
         "facing": "west"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_hv_idle",
+        "model": "syscore_power:block/machine_led_idle",
         "y": 270
       }
     },
@@ -122,7 +122,7 @@
         "facing": "north"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_hv_online",
+        "model": "syscore_power:block/machine_led_online",
         "y": 0
       }
     },
@@ -132,7 +132,7 @@
         "facing": "east"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_hv_online",
+        "model": "syscore_power:block/machine_led_online",
         "y": 90
       }
     },
@@ -142,7 +142,7 @@
         "facing": "south"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_hv_online",
+        "model": "syscore_power:block/machine_led_online",
         "y": 180
       }
     },
@@ -152,7 +152,7 @@
         "facing": "west"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_hv_online",
+        "model": "syscore_power:block/machine_led_online",
         "y": 270
       }
     },
@@ -162,7 +162,7 @@
         "facing": "north"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_hv_overload",
+        "model": "syscore_power:block/machine_led_overload",
         "y": 0
       }
     },
@@ -172,7 +172,7 @@
         "facing": "east"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_hv_overload",
+        "model": "syscore_power:block/machine_led_overload",
         "y": 90
       }
     },
@@ -182,7 +182,7 @@
         "facing": "south"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_hv_overload",
+        "model": "syscore_power:block/machine_led_overload",
         "y": 180
       }
     },
@@ -192,7 +192,7 @@
         "facing": "west"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_hv_overload",
+        "model": "syscore_power:block/machine_led_overload",
         "y": 270
       }
     },
@@ -202,7 +202,7 @@
         "facing": "north"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_hv_lockout",
+        "model": "syscore_power:block/machine_led_lockout",
         "y": 0
       }
     },
@@ -212,7 +212,7 @@
         "facing": "east"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_hv_lockout",
+        "model": "syscore_power:block/machine_led_lockout",
         "y": 90
       }
     },
@@ -222,7 +222,7 @@
         "facing": "south"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_hv_lockout",
+        "model": "syscore_power:block/machine_led_lockout",
         "y": 180
       }
     },
@@ -232,7 +232,7 @@
         "facing": "west"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_hv_lockout",
+        "model": "syscore_power:block/machine_led_lockout",
         "y": 270
       }
     },
@@ -242,7 +242,7 @@
         "facing": "north"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_loto_hv_locked",
+        "model": "syscore_power:block/machine_loto_locked",
         "y": 0
       }
     },
@@ -252,7 +252,7 @@
         "facing": "east"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_loto_hv_locked",
+        "model": "syscore_power:block/machine_loto_locked",
         "y": 90
       }
     },
@@ -262,7 +262,7 @@
         "facing": "south"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_loto_hv_locked",
+        "model": "syscore_power:block/machine_loto_locked",
         "y": 180
       }
     },
@@ -272,7 +272,7 @@
         "facing": "west"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_loto_hv_locked",
+        "model": "syscore_power:block/machine_loto_locked",
         "y": 270
       }
     }

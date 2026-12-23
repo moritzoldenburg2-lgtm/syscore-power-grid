@@ -1,20 +1,20 @@
 {
-  "render_type": "minecraft:cutout",
   "textures": {
-    "particle": "syscore_power:block/switchboard_bus_left",
-    "switchboard_bus_left": "syscore_power:block/switchboard_bus_left"
+    "particle": "syscore_power:block/copper_busbar_3d",
+    "bus": "syscore_power:block/copper_busbar_3d",
+    "bezel": "syscore_power:block/machine_bezel_t3"
   },
   "elements": [
     {
       "from": [
-        0,
-        0,
-        -0.05
+        2.2,
+        11.1,
+        0.6
       ],
       "to": [
-        16,
-        16,
-        -0.04
+        16.0,
+        12.3,
+        1.6
       ],
       "faces": {
         "north": {
@@ -24,7 +24,93 @@
             16,
             16
           ],
-          "texture": "#switchboard_bus_left"
+          "texture": "#bus"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#bus"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#bus"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#bus"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#bus"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#bus"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        11,
+        0
+      ],
+      "to": [
+        2,
+        12.4,
+        2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#bezel"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#bezel"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#bezel"
         }
       }
     }

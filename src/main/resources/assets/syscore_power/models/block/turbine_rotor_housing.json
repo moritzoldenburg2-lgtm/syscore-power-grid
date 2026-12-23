@@ -1,7 +1,9 @@
 {
   "textures": {
     "particle": "syscore_power:block/turbine_rotor_housing",
-    "turbine_rotor_housing": "syscore_power:block/turbine_rotor_housing"
+    "side": "syscore_power:block/turbine_rotor_housing",
+    "top": "syscore_power:block/turbine_rotor_housing_top",
+    "bottom": "syscore_power:block/turbine_rotor_housing_bottom"
   },
   "elements": [
     {
@@ -23,16 +25,7 @@
             16,
             16
           ],
-          "texture": "#turbine_rotor_housing"
-        },
-        "east": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#turbine_rotor_housing"
+          "texture": "#side"
         },
         "south": {
           "uv": [
@@ -41,7 +34,16 @@
             16,
             16
           ],
-          "texture": "#turbine_rotor_housing"
+          "texture": "#side"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#side"
         },
         "west": {
           "uv": [
@@ -50,7 +52,7 @@
             16,
             16
           ],
-          "texture": "#turbine_rotor_housing"
+          "texture": "#side"
         },
         "up": {
           "uv": [
@@ -59,7 +61,7 @@
             16,
             16
           ],
-          "texture": "#turbine_rotor_housing"
+          "texture": "#top"
         },
         "down": {
           "uv": [
@@ -68,7 +70,7 @@
             16,
             16
           ],
-          "texture": "#turbine_rotor_housing"
+          "texture": "#bottom"
         }
       }
     }

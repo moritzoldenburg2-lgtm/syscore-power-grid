@@ -1,20 +1,19 @@
 {
-  "render_type": "minecraft:cutout",
   "textures": {
-    "particle": "syscore_power:block/switchboard_led_idle",
-    "switchboard_led_idle": "syscore_power:block/switchboard_led_idle"
+    "particle": "syscore_power:block/widget_led_idle",
+    "led": "syscore_power:block/widget_led_idle"
   },
   "elements": [
     {
       "from": [
-        0,
-        0,
-        1.94
+        10.2,
+        10.2,
+        1.9
       ],
       "to": [
-        16,
-        16,
-        1.95
+        11.8,
+        11.4,
+        2.5
       ],
       "faces": {
         "north": {
@@ -24,7 +23,43 @@
             16,
             16
           ],
-          "texture": "#switchboard_led_idle"
+          "texture": "#led"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
         }
       }
     }

@@ -1,20 +1,19 @@
 {
-  "render_type": "minecraft:cutout",
   "textures": {
-    "particle": "syscore_power:block/switchboard_led_off",
-    "switchboard_led_off": "syscore_power:block/switchboard_led_off"
+    "particle": "syscore_power:block/widget_led_off",
+    "led": "syscore_power:block/widget_led_off"
   },
   "elements": [
     {
       "from": [
-        0,
-        0,
-        -0.1
+        10.2,
+        8.8,
+        0.45
       ],
       "to": [
-        16,
-        16,
-        -0.09
+        11.8,
+        10.0,
+        0.8
       ],
       "faces": {
         "north": {
@@ -24,7 +23,43 @@
             16,
             16
           ],
-          "texture": "#switchboard_led_off"
+          "texture": "#led"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
         }
       }
     }

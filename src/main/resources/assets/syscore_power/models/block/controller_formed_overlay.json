@@ -1,20 +1,19 @@
 {
-  "render_type": "minecraft:cutout",
   "textures": {
-    "particle": "syscore_power:block/controller_formed_overlay",
-    "controller_formed_overlay": "syscore_power:block/controller_formed_overlay"
+    "particle": "syscore_power:block/widget_formed_green",
+    "ok": "syscore_power:block/widget_formed_green"
   },
   "elements": [
     {
       "from": [
-        0,
-        0,
-        -0.05
+        2.4,
+        12.1,
+        0.45
       ],
       "to": [
-        16,
-        16,
-        -0.04
+        4.2,
+        13.3,
+        1.0
       ],
       "faces": {
         "north": {
@@ -24,7 +23,43 @@
             16,
             16
           ],
-          "texture": "#controller_formed_overlay"
+          "texture": "#ok"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#ok"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#ok"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#ok"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#ok"
         }
       }
     }

@@ -693,14 +693,366 @@ BREAKER_VALUES = ["open", "closed", "tripped"]
 DOOR_VARIANT_VALUES = ["none", "solid", "windowed"]
 
 
+WRITTEN_ASSETS = set()
+_PRUNE_SUBDIRS = ("blockstates", "items", "models", "textures")
+
+
+def _track_asset(path):
+    norm = os.path.normpath(path)
+    if norm.startswith(os.path.normpath(ASSETS) + os.sep):
+        WRITTEN_ASSETS.add(norm)
+
+
+def _prune_stale_assets():
+    """Remove any orphaned files under assets/syscore_power not emitted by this run."""
+    removed = 0
+    for sub in _PRUNE_SUBDIRS:
+        base = os.path.join(ASSETS, sub)
+        if not os.path.isdir(base):
+            continue
+        for root, dirs, files in os.walk(base, topdown=False):
+            for fn in files:
+                full = os.path.normpath(os.path.join(root, fn))
+                if full not in WRITTEN_ASSETS:
+                    os.remove(full)
+                    removed += 1
+            for d in dirs:
+                dp = os.path.join(root, d)
+                if not os.listdir(dp):
+                    os.rmdir(dp)
+    if removed:
+        print(f"Pruned {removed} orphaned asset file(s).")
+
+
 def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
+    _track_asset(path)
 
 
 def write_json(path, obj):
     write(path, json.dumps(obj, indent=2, ensure_ascii=False, sort_keys=False) + "\n")
+
+
+def _display_3d_block(gui_translation=(0, 0, 0), gui_scale=0.625):
+    return {
+        "gui": {
+            "rotation": [30, 225, 0],
+            "translation": list(gui_translation),
+            "scale": [gui_scale, gui_scale, gui_scale],
+        },
+        "ground": {
+            "rotation": [0, 0, 0],
+            "translation": [0, 3, 0],
+            "scale": [0.25, 0.25, 0.25],
+        },
+        "fixed": {
+            "rotation": [0, 0, 0],
+            "translation": [0, 0, 0],
+            "scale": [0.5, 0.5, 0.5],
+        },
+        "thirdperson_righthand": {
+            "rotation": [75, 45, 0],
+            "translation": [0, 2.5, 0],
+            "scale": [0.375, 0.375, 0.375],
+        },
+        "thirdperson_lefthand": {
+            "rotation": [75, 45, 0],
+            "translation": [0, 2.5, 0],
+            "scale": [0.375, 0.375, 0.375],
+        },
+        "firstperson_righthand": {
+            "rotation": [0, 45, 0],
+            "translation": [0, 0, 0],
+            "scale": [0.4, 0.4, 0.4],
+        },
+        "firstperson_lefthand": {
+            "rotation": [0, 225, 0],
+            "translation": [0, 0, 0],
+            "scale": [0.4, 0.4, 0.4],
+        },
+    }
+
+
+def write_3d_block_item(item_id, block_model_name, particle_tex, gui_translation=(0, 0, 0), gui_scale=0.625):
+    """Emit MC 26.1.2 items/<id>.json + models/item/<id>.json pointing at a true 3D block model."""
+    write_json(os.path.join(ASSETS, "items", item_id + ".json"),
+               {"model": {"type": "minecraft:model", "model": f"{NS}:item/{item_id}"}})
+    write_json(os.path.join(ASSETS, "models", "item", item_id + ".json"), {
+        "parent": f"{NS}:block/{block_model_name}",
+        "gui_light": "side",
+        "textures": {"particle": f"{NS}:block/{particle_tex}"},
+        "display": _display_3d_block(gui_translation=gui_translation, gui_scale=gui_scale),
+    })
+
+
+def _auto_face_uv(face, x0, y0, z0, x1, y1, z1):
+    def c(v):
+        return max(0.0, min(16.0, round(float(v), 3)))
+    if face == "north":
+        return [c(16 - x1), c(16 - y1), c(16 - x0), c(16 - y0)]
+    if face == "south":
+        return [c(x0), c(16 - y1), c(x1), c(16 - y0)]
+    if face == "west":
+        return [c(z0), c(16 - y1), c(z1), c(16 - y0)]
+    if face == "east":
+        return [c(16 - z1), c(16 - y1), c(16 - z0), c(16 - y0)]
+    if face == "up":
+        return [c(x0), c(z0), c(x1), c(z1)]
+    return [c(x0), c(16 - z1), c(x1), c(16 - z0)]
+
+
+def box_elem(x0, y0, z0, x1, y1, z1, tex, uv_map=None, omit=(), rotation=None, full_uv=False):
+    """Build one axis-aligned (or rotated) element dict with safe [0..16] UVs."""
+    uv_map = uv_map or {}
+    faces = {}
+    for f in ("north", "south", "east", "west", "up", "down"):
+        if f in omit:
+            continue
+        tkey = tex.get(f) if isinstance(tex, dict) else tex
+        if tkey is None:
+            continue
+        if f in uv_map:
+            uv = list(uv_map[f])
+        elif full_uv:
+            uv = [0, 0, 16, 16]
+        else:
+            uv = _auto_face_uv(f, x0, y0, z0, x1, y1, z1)
+        faces[f] = {"uv": uv, "texture": "#" + tkey}
+    el = {"from": [x0, y0, z0], "to": [x1, y1, z1], "faces": faces}
+    if rotation is not None:
+        el["rotation"] = rotation
+    return el
+
+
+def write_block_model(name, textures, elements, render_type=None):
+    """Write a block model JSON ensuring 'particle' and every referenced #key are declared directly."""
+    tex_dict = {k: (v if ":" in v else f"{NS}:block/{v}") for k, v in textures.items()}
+    obj = {"textures": tex_dict, "elements": elements}
+    if render_type:
+        obj["render_type"] = render_type
+    write_json(os.path.join(ASSETS, "models", "block", name + ".json"), obj)
+    return obj
+
+
+def _draw_chassis_face(name, kind, frame_hex=0x536073, accent_hex=0xE0A82E, hv_warn=False,
+                       has_port=False, port_col=0xC87A42, base_hex=0x333D4D):
+    """Procedural opaque 16x16 Industrial Slate multi-face machine panel (zero #000000)."""
+    img = Image.new("RGBA", (16, 16), rgba(base_hex))
+    px = img.load()
+    fr = ramp(frame_hex)
+    sl = ramp(base_hex)
+    st = ramp(STEEL)
+    ar = ramp(accent_hex)
+
+    # Outer 1px micro-chamfer frame (light top/left, cool-dark bottom/right).
+    for i in range(16):
+        px[i, 0] = fr[3]
+        px[i, 15] = fr[0]
+        px[0, i] = fr[3]
+        px[15, i] = fr[0]
+    for (bx, by) in ((1, 1), (14, 1), (1, 14), (14, 14)):
+        px[bx, by] = st[3]
+
+    if kind == "side":
+        # Folded sheet-metal panel with seam, cooling louver bank & optional HV warning skirt.
+        for x in range(2, 14):
+            px[x, 2] = sl[3]
+            px[x, 12] = sl[1]
+        for y in range(4, 11, 2):
+            for x in range(3, 13):
+                px[x, y] = rgba(0x262E3B)
+                px[x, y + 1] = sl[3 if y < 8 else 2]
+        for x in range(2, 14):
+            px[x, 11] = ar[2 if (x % 3 != 0) else 1]
+    elif kind == "top":
+        # Bolted maintenance hatch + lifting-eye corner lugs + cooling grille (NO electrical port).
+        for x in range(3, 13):
+            px[x, 3] = rgba(0x262E3B)
+            px[x, 12] = rgba(0x5B6B85)
+        for y in range(3, 13):
+            px[3, y] = rgba(0x262E3B)
+            px[12, y] = rgba(0x5B6B85)
+        for y in range(4, 12):
+            for x in range(4, 12):
+                px[x, y] = rgba(0x3B4657 if (x + y) % 2 == 0 else 0x333D4D)
+        for y in (5, 7, 9):
+            for x in range(5, 11):
+                px[x, y] = rgba(0x262E3B)
+        for (lx, ly) in ((2, 2), (13, 2), (2, 13), (13, 13)):
+            px[lx, ly] = st[4]
+        for x in range(6, 10):
+            px[x, 13] = ar[2]
+    elif kind == "bottom":
+        # Heavy mounting flange, earthing lug & vibration isolation feet.
+        for y in range(2, 14):
+            for x in range(2, 14):
+                px[x, y] = rgba(0x262E3B if (x in (2, 13) or y in (2, 13)) else 0x333D4D)
+        for (fx, fy) in ((1, 1), (2, 1), (1, 2), (14, 1), (13, 1), (14, 2),
+                         (1, 14), (2, 14), (1, 13), (14, 14), (13, 14), (14, 13)):
+            px[fx, fy] = rgba(0x191F28)
+        for x in range(5, 11):
+            for y in range(5, 11):
+                px[x, y] = rgba(0x414D61 if (x in (5, 10) or y in (5, 10)) else 0x262E3B)
+        if has_port:
+            # Conduit junction boss on solar_panel bottom (where canConnect(DOWN) == true).
+            pr = ramp(port_col)
+            for y in range(6, 10):
+                for x in range(6, 10):
+                    px[x, y] = pr[2 if (x in (6, 9) or y in (6, 9)) else 3]
+        else:
+            # Earthing stud.
+            px[7, 7] = rgba(GOLD)
+            px[8, 8] = rgba(GOLD)
+    elif kind == "back":
+        # Rear sheet panel; electrical port flange drawn ONLY when has_port=True.
+        for x in range(2, 14):
+            px[x, 2] = sl[3]
+            px[x, 13] = sl[1]
+        for y in (3, 12):
+            for x in range(3, 13):
+                px[x, y] = rgba(0x262E3B)
+        if has_port:
+            pr = ramp(port_col)
+            for y in range(5, 11):
+                for x in range(5, 11):
+                    px[x, y] = rgba(0x191F28)
+            for y in range(6, 10):
+                for x in range(6, 10):
+                    px[x, y] = pr[3 if (x == 6 or y == 6) else 1]
+            px[7, 7] = rgba(0x262E3B)
+            px[8, 8] = rgba(0x262E3B)
+            # Corner bolts on port flange.
+            for (bx, by) in ((4, 4), (11, 4), (4, 11), (11, 11)):
+                px[bx, by] = st[4]
+        else:
+            # Structural rear access plate (multiblock backplane / local clamp mount).
+            for y in range(4, 12):
+                for x in range(4, 12):
+                    px[x, y] = rgba(0x414D61)
+            for x in range(4, 12):
+                px[x, 4] = sl[3]
+                px[x, 11] = rgba(0x262E3B)
+            for y in (6, 8, 10):
+                for x in range(5, 11):
+                    px[x, y] = rgba(0x262E3B)
+    elif kind == "interior":
+        # Recessed switchboard cabinet interior backplane (DIN ducting, cable channels).
+        for y in range(16):
+            for x in range(16):
+                if x in (2, 3, 12, 13):
+                    px[x, y] = rgba(0x262E3B)
+                elif y % 3 == 0:
+                    px[x, y] = rgba(0x3D495C)
+                else:
+                    px[x, y] = rgba(0x2B3444)
+        for y in range(2, 14, 2):
+            px[2, y] = rgba(0x4D5B72)
+            px[13, y] = rgba(0x4D5B72)
+        for x in range(4, 12):
+            px[x, 6] = rgba(0x5B6B85)
+            px[x, 9] = rgba(0x191F28)
+    elif kind == "bezel":
+        # Crisp anodized front bezel / frame material.
+        for y in range(16):
+            for x in range(16):
+                if x == 0 or y == 0:
+                    px[x, y] = fr[3]
+                elif x == 15 or y == 15:
+                    px[x, y] = fr[0]
+                elif (x + y) % 5 == 0:
+                    px[x, y] = fr[2]
+                else:
+                    px[x, y] = fr[1]
+        for (bx, by) in ((1, 1), (14, 1), (1, 14), (14, 14)):
+            px[bx, by] = st[4]
+
+    if hv_warn and kind in ("side", "back"):
+        for x in range(1, 15):
+            c = GOLD if (x // 2) % 2 == 0 else 0x191F28
+            px[x, 13] = rgba(c)
+            px[x, 14] = rgba(0x191F28 if c == GOLD else GOLD)
+
+    _save_opaque_block_png(name, img)
+
+
+def _draw_solid_color_tex(name, base_hex, accent_hex=None):
+    img = Image.new("RGBA", (16, 16), rgba(base_hex))
+    px = img.load()
+    rp = ramp(base_hex)
+    for y in range(16):
+        for x in range(16):
+            if x == 0 or y == 0:
+                px[x, y] = rp[3]
+            elif x == 15 or y == 15:
+                px[x, y] = rp[0]
+            else:
+                px[x, y] = rp[2]
+    if accent_hex is not None:
+        ar = ramp(accent_hex)
+        for x in range(2, 14):
+            px[x, 2] = ar[3]
+            px[x, 13] = ar[1]
+    _save_opaque_block_png(name, img)
+
+
+def _draw_shared_m2_textures():
+    """Generate shared Industrial Slate multi-face chassis and widget textures."""
+    _draw_chassis_face("switchboard_interior", "interior")
+    _draw_chassis_face("machine_side_lv", "side", 0x536073, 0xE0A82E, hv_warn=False)
+    _draw_chassis_face("machine_side_hv", "side", 0x28303D, 0xE0A82E, hv_warn=True)
+    _draw_chassis_face("machine_top_lv", "top", 0x536073, 0xC87A42)
+    _draw_chassis_face("machine_top_hv", "top", 0x28303D, 0xE0A82E)
+    _draw_chassis_face("machine_bottom_lv", "bottom", 0x536073, 0xC87A42, has_port=False)
+    _draw_chassis_face("machine_bottom_hv", "bottom", 0x28303D, 0xE0A82E, has_port=False)
+    _draw_chassis_face("machine_back_port_lv", "back", 0x536073, 0xC87A42, hv_warn=False, has_port=True, port_col=0xC87A42)
+    _draw_chassis_face("machine_back_port_hv", "back", 0x28303D, 0xE0A82E, hv_warn=True, has_port=True, port_col=0xD96B27)
+    _draw_chassis_face("machine_back_panel_lv", "back", 0x536073, 0xE0A82E, hv_warn=False, has_port=False)
+    _draw_chassis_face("machine_back_panel_hv", "back", 0x28303D, 0xE0A82E, hv_warn=True, has_port=False)
+    _draw_chassis_face("machine_back_clamp_48v", "back", 0x536073, 0x8A6BA8, hv_warn=False, has_port=False)
+    _draw_chassis_face("machine_bezel_t1", "bezel", TIER_FRAME[1][0])
+    _draw_chassis_face("machine_bezel_t2", "bezel", TIER_FRAME[2][0])
+    _draw_chassis_face("machine_bezel_t3", "bezel", TIER_FRAME[3][0])
+    _draw_chassis_face("machine_bezel_t4", "bezel", TIER_FRAME[4][0])
+    _draw_chassis_face("solar_panel_bottom", "bottom", 0x536073, 0xC87A42, has_port=True, port_col=0xC87A42)
+    _draw_chassis_face("solar_rail_metal", "bezel", 0x4D5B72)
+    _draw_chassis_face("cabinet_din_rail", "bezel", 0x7B8EA6)
+    _draw_chassis_face("copper_busbar_3d", "bezel", COPPER)
+    _draw_solid_color_tex("widget_loto_gold", GOLD)
+    _draw_solid_color_tex("widget_loto_red", 0xE54845)
+    _draw_solid_color_tex("widget_steel", STEEL)
+    _draw_solid_color_tex("widget_breaker_dark", 0x27303E)
+    _draw_solid_color_tex("widget_breaker_red", 0xC93B3B)
+    _draw_solid_color_tex("widget_formed_green", GREEN)
+    _draw_solid_color_tex("widget_soc_green", GREEN)
+    _draw_solid_color_tex("widget_soc_amber", GOLD)
+    _draw_solid_color_tex("widget_soc_red", 0xE54845)
+    _draw_solid_color_tex("widget_soc_cyan", 0x79BAFF)
+    for state, col in (("off", 0x5B6B85), ("idle", 0x5B6B85), ("online", 0x36B34E),
+                       ("overload", 0xE0A82E), ("lockout", 0xE54845)):
+        _draw_solid_color_tex(f"widget_led_{state}", col)
+    # Tinted window glass for 3D door cutouts (semi-transparent allowed on glass per design system).
+    glass = Image.new("RGBA", (16, 16), (0x6B, 0x8A, 0xA8, 72))
+    gpx = glass.load()
+    for i in range(16):
+        gpx[i, 0] = (0x93, 0xA6, 0xC0, 140)
+        gpx[i, 15] = (0x27, 0x30, 0x3E, 140)
+        gpx[0, i] = (0x93, 0xA6, 0xC0, 140)
+        gpx[15, i] = (0x27, 0x30, 0x3E, 140)
+    for i in range(3, 12):
+        gpx[i, 14 - i] = (0xCB, 0xD9, 0xEB, 160)
+        if i + 1 < 15:
+            gpx[i + 1, 14 - i] = (0xA9, 0xD4, 0xE6, 110)
+    _save_block_image("door_glass_pane", glass)
+    _draw_chassis_face("door_frame_slate", "bezel", 0x414D61)
+    _draw_chassis_face("door_panel_solid", "side", 0x414D61, 0x5B6B85, hv_warn=False, base_hex=0x3A4557)
+
+
+def _draw_casing_variants(block_id, frame_hex=0x536073, accent_hex=0x65768F, is_hv=False):
+    """Create multi-face top/bottom/side variants for a structural casing block (keeping <block_id>.png intact)."""
+    _draw_chassis_face(f"{block_id}_top", "top", frame_hex, accent_hex)
+    _draw_chassis_face(f"{block_id}_bottom", "bottom", frame_hex, accent_hex)
 
 
 def _strip_outline(img, mask):
@@ -722,6 +1074,7 @@ def save_png(name, canvas):
     path = os.path.join(ASSETS, "textures", "item", name + ".png")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     canvas.render().save(path)
+    _track_asset(path)
 
 
 def _jappa_shade(base_rgb, factor):
@@ -735,19 +1088,14 @@ def _jappa_shade(base_rgb, factor):
 
 
 def save_fluid_png(name, base_rgb):
-    """Render a 16x16 fluid still texture: full-alpha liquid surface with soft JAPPA waves.
-
-    Used as the 'particle' texture of the fluid block models (LiquidBlock renders via this
-    particle texture; without real geometry/textures the block shows missing-texture lila-schwarz).
-    """
+    """Render a 16x16 fluid still texture: full-alpha liquid surface with soft JAPPA waves."""
     img = Image.new("RGBA", (16, 16), (0, 0, 0, 255))
     px = img.load()
     for y in range(16):
         for x in range(16):
-            # soft horizontal wave bands (2-3px coherent structure, max ~18% contrast)
             wave = 1.0 + 0.09 * ((x + y * 3) % 7 - 3) / 3.0
             if (x * 5 + y * 2) % 11 == 0:
-                wave *= 0.94  # subtle speckle, coherent with neighbours
+                wave *= 0.94
             r, g, b = _jappa_shade(base_rgb, wave)
             if r == 0 and g == 0 and b == 0:
                 r, g, b = 10, 12, 16
@@ -755,12 +1103,11 @@ def save_fluid_png(name, base_rgb):
     path = os.path.join(ASSETS, "textures", "block", name + ".png")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     img.save(path)
+    _track_asset(path)
 
 
 def fluid_block_model(fid):
-    """Fluid particle model: real 'elements' cube (fluid-particle exception) whose faces use the
-    #particle variable only, plus a non-blank 'particle' texture key. This renders correctly for
-    LiquidBlock and satisfies REQ-02/REQ-03/REQ-04 (no direct syscore_power:block/... face paths)."""
+    """Fluid particle model: real 'elements' cube whose faces use #particle only."""
     return {
         "textures": {"particle": f"{NS}:block/{fid}_still"},
         "elements": [{
@@ -779,12 +1126,7 @@ def fluid_block_model(fid):
 
 
 def save_core_parity_png(name, canvas, mask):
-    """Render a canvas and force its alpha silhouette to EXACTLY the given core mask (IoU 1.0).
-
-    Used for items with a direct syscore-core template counterpart (ingot/foil/plate/dust,
-    buckets): shading stays JAPPA, but the auto-outline ring is stripped and every mask pixel
-    is forced opaque, so IoU against the core reference is 1.0.
-    """
+    """Render a canvas and force its alpha silhouette to EXACTLY the given core mask (IoU 1.0)."""
     img = _strip_outline(canvas.render(), mask)
     px = img.load()
     for (x, y) in sorted(mask, key=lambda p: (p[1], p[0])):
@@ -792,11 +1134,11 @@ def save_core_parity_png(name, canvas, mask):
             continue
         cur = px[x, y]
         if cur[3] == 0:
-            # pixel missing inside the mask -> fall back to base tone of whatever ramp was used
             px[x, y] = (0x65, 0x76, 0x8F, 255)
     path = os.path.join(ASSETS, "textures", "item", name + ".png")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     img.save(path)
+    _track_asset(path)
 
 
 def item_files(item_id):
@@ -815,6 +1157,7 @@ def _save_block_image(name, img):
     path = os.path.join(ASSETS, "textures", "block", name + ".png")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     img.save(path)
+    _track_asset(path)
 
 
 def _save_opaque_block_png(name, img):
@@ -832,11 +1175,7 @@ def _save_opaque_block_png(name, img):
 
 
 def _quad_model(name, quads, render_type=None):
-    """Write a real cuboid-geometry block model (no 'multipart', no empty 'elements').
-
-    Each quad: (from[x,y,z], to[x,y,z], texture_key). Coordinates in 0..16 px space.
-    Every face references ONLY '#key' variables (never direct paths).
-    """
+    """Write a real cuboid-geometry block model."""
     textures = {"particle": f"{NS}:block/{quads[0][2]}"}
     for (_, _, tex) in quads:
         textures.setdefault(tex, f"{NS}:block/{tex}")
@@ -853,28 +1192,21 @@ def _quad_model(name, quads, render_type=None):
                 "down": {"uv": [0, 0, 16, 16], "texture": "#" + tex},
             },
         })
-    obj = {"textures": textures, "elements": elements}
-    if render_type:
-        obj["render_type"] = render_type
-    write_json(os.path.join(ASSETS, "models", "block", name + ".json"), obj)
+    write_block_model(name, textures, elements, render_type=render_type)
 
 
 def _north_overlay_model(name, z_from, z_to, texture):
-    """Single-face north-front cutout overlay plane (zero Z-fighting on sides/back/top/bottom)."""
-    write_json(os.path.join(ASSETS, "models", "block", name + ".json"), {
-        "render_type": "minecraft:cutout",
-        "textures": {
-            "particle": f"{NS}:block/{texture}",
-            texture: f"{NS}:block/{texture}",
+    """Single-face north-front cutout overlay plane."""
+    write_block_model(name, {
+        "particle": f"{NS}:block/{texture}",
+        texture: f"{NS}:block/{texture}",
+    }, [{
+        "from": [0, 0, z_from],
+        "to": [16, 16, z_to],
+        "faces": {
+            "north": {"uv": [0, 0, 16, 16], "texture": "#" + texture},
         },
-        "elements": [{
-            "from": [0, 0, z_from],
-            "to": [16, 16, z_to],
-            "faces": {
-                "north": {"uv": [0, 0, 16, 16], "texture": "#" + texture},
-            },
-        }],
-    })
+    }], render_type="minecraft:cutout")
 
 
 def _draw_bus_segment(base_col, seg_type):
@@ -1293,78 +1625,317 @@ def _draw_pt_base(bid):
     _save_opaque_block_png(bid + "_base", img)
 
 
+def _switchboard_frame_elements(z0, include_composite_bus=False, include_composite_widgets=False):
+    """Disjoint 3D recessed cabinet enclosure: rear body, 2px front frame, DIN rail, breaker module."""
+    back = {"north": "interior", "south": "back", "east": "side", "west": "side", "up": "top", "down": "bottom"}
+    front_tex = {"north": "base", "south": "bezel", "east": "side", "west": "side", "up": "top", "down": "bottom"}
+    elems = [
+        # Recessed back enclosure body (front interior face at z = z0 + 2).
+        box_elem(0, 0, z0 + 2, 16, 16, 16, back, uv_map={
+            "north": [0, 0, 16, 16],
+            "south": [0, 0, 16, 16],
+            "east": [z0 + 2, 0, 16, 16],
+            "west": [z0 + 2, 0, 16, 16],
+            "up": [0, z0 + 2, 16, 16],
+            "down": [0, z0 + 2, 16, 16],
+        }),
+        # Top header beam (alloy frame + voltage banderole on north face).
+        box_elem(0, 13, z0, 16, 16, z0 + 2, front_tex, omit=("south",), uv_map={
+            "north": [0, 0, 16, 3],
+            "up": [0, z0, 16, z0 + 2],
+        }),
+        # Bottom plinth beam (alloy frame / 2px HV warning skirt on north face).
+        box_elem(0, 0, z0, 16, 3, z0 + 2, front_tex, omit=("south",), uv_map={
+            "north": [0, 13, 16, 16],
+            "down": [0, 16 - (z0 + 2), 16, 16 - z0],
+        }),
+        # West (right) vertical pillar split around busbar slot y=[11..12.4].
+        box_elem(0, 3, z0, 2, 11, z0 + 2, {"north": "base", "south": "bezel", "east": "bezel", "west": "side", "up": "bezel", "down": "bezel"},
+                 omit=("south", "down"), uv_map={"north": [14, 5, 16, 13]}),
+        box_elem(0, 12.4, z0, 2, 13, z0 + 2, {"north": "base", "south": "bezel", "east": "bezel", "west": "side", "up": "bezel", "down": "bezel"},
+                 omit=("south", "up"), uv_map={"north": [14, 3, 16, 3.6]}),
+        # East (left) vertical pillar split around busbar slot y=[11..12.4].
+        box_elem(14, 3, z0, 16, 11, z0 + 2, {"north": "base", "south": "bezel", "east": "side", "west": "bezel", "up": "bezel", "down": "bezel"},
+                 omit=("south", "down"), uv_map={"north": [0, 5, 2, 13]}),
+        box_elem(14, 12.4, z0, 16, 13, z0 + 2, {"north": "base", "south": "bezel", "east": "side", "west": "bezel", "up": "bezel", "down": "bezel"},
+                 omit=("south", "up"), uv_map={"north": [0, 3, 2, 3.6]}),
+        # Internal 3D DIN top-hat mounting rail inside cavity.
+        box_elem(2, 6.6, z0 + 1.4, 14, 8.4, z0 + 2.0, "din", omit=("south", "east", "west"), full_uv=True),
+        # Internal 3D breaker/relay module carrying the 8x3 Tier Nameplate.
+        box_elem(3.5, 4.5, z0 + 0.8, 12.5, 10.5, z0 + 1.4,
+                 {"north": "base", "east": "bezel", "west": "bezel", "up": "bezel", "down": "bezel"},
+                 uv_map={"north": [3.5, 5.5, 12.5, 11.5]}),
+    ]
+    if include_composite_bus:
+        elems += [
+            box_elem(2.2, 11.1, z0 + 0.6, 13.8, 12.3, z0 + 1.6, "bus", full_uv=True),
+            box_elem(0, 11, z0, 2, 12.4, z0 + 2, "bezel", omit=("south", "up", "down"), full_uv=True),
+            box_elem(14, 11, z0, 16, 12.4, z0 + 2, "bezel", omit=("south", "up", "down"), full_uv=True),
+        ]
+    if include_composite_widgets:
+        elems += [
+            box_elem(10.2, 8.8, z0 + 0.45, 11.8, 10.0, z0 + 0.80, "led_on", omit=("south",), full_uv=True),
+            box_elem(7.0, 6.8, z0 + 0.50, 9.0, 8.0, z0 + 0.80, "brk_dark", omit=("south",), full_uv=True),
+            box_elem(7.2, 8.0, z0 + 0.28, 8.8, 9.6, z0 + 0.68, "brk_red", full_uv=True),
+        ]
+    return elems
+
+
 def switchboard_base_model(bid):
-    """Real cuboid base model: LV half-block (z=8..16) or HV full block (z=0..16)."""
+    """3D recessed switchboard enclosure: LV half-block (z=8..16) or HV full block (z=0..16)."""
     half = bid in ("switchboard_pt1", "switchboard_pt2", "switchboard_pt3")
+    tier = PT_TIER[bid]
+    cls = "lv" if half else "hv"
     z0 = 8 if half else 0
-    _quad_model(bid + "_base", [((0, 0, z0), (16, 16, 16), bid + "_base")])
+    base_textures = {
+        "particle": f"{NS}:block/{bid}_base",
+        "base": f"{NS}:block/{bid}_base",
+        "interior": f"{NS}:block/switchboard_interior",
+        "side": f"{NS}:block/machine_side_{cls}",
+        "back": f"{NS}:block/machine_back_port_{cls}",
+        "top": f"{NS}:block/machine_top_{cls}",
+        "bottom": f"{NS}:block/machine_bottom_{cls}",
+        "bezel": f"{NS}:block/machine_bezel_t{tier}",
+        "din": f"{NS}:block/cabinet_din_rail",
+    }
+    write_block_model(bid + "_base", base_textures, _switchboard_frame_elements(z0))
+    # Composite 3D inventory/hand item model (frame + busbar + online LED + closed breaker).
+    item_textures = dict(base_textures)
+    item_textures.update({
+        "bus": f"{NS}:block/copper_busbar_3d",
+        "led_on": f"{NS}:block/widget_led_online",
+        "brk_dark": f"{NS}:block/widget_breaker_dark",
+        "brk_red": f"{NS}:block/widget_breaker_red",
+    })
+    write_block_model(
+        bid + "_item_3d",
+        item_textures,
+        _switchboard_frame_elements(z0, include_composite_bus=True, include_composite_widgets=True),
+    )
 
 
 def switchboard_item_model(bid):
-    """Item model pointing at the real base block model."""
-    write_json(os.path.join(ASSETS, "items", bid + ".json"),
-               {"model": {"type": "minecraft:model", "model": f"{NS}:item/{bid}"}})
-    write_json(os.path.join(ASSETS, "models", "item", bid + ".json"),
-               {"parent": f"{NS}:block/{bid}_base",
-                "textures": {"particle": f"{NS}:block/{bid}_base"}})
+    """Item model pointing at the composite 3D switchboard preview model."""
+    half = bid in ("switchboard_pt1", "switchboard_pt2", "switchboard_pt3")
+    write_3d_block_item(
+        bid,
+        bid + "_item_3d",
+        bid + "_base",
+        gui_translation=(0, 0, -2) if half else (0, 0, 0),
+    )
+
+
+def _door_3d_elements(variant, hinge_left, open_state, z_closed_front, z_open_start, z_open_end, tall_half=False):
+    """Disjoint 3D door leaf with solid frame bars around windowed cutout + 3D handle."""
+    elems = []
+    if not open_state:
+        z0, z1 = z_closed_front, z_closed_front + 2
+        if variant == "windowed":
+            # 4-bar solid 3D steel door frame around recessed glass pane.
+            elems.append(box_elem(0, 0, z0, 16, 4, z1, "frame", full_uv=True))
+            elems.append(box_elem(0, 12, z0, 16, 16, z1, "frame", full_uv=True))
+            elems.append(box_elem(0, 4, z0, 4, 12, z1, "frame", omit=("up", "down"), full_uv=True))
+            elems.append(box_elem(12, 4, z0, 16, 12, z1, "frame", omit=("up", "down"), full_uv=True))
+            elems.append(box_elem(4, 4, z0 + 0.7, 12, 12, z0 + 1.3, "glass",
+                                  omit=("up", "down", "east", "west"), full_uv=True))
+        else:
+            elems.append(box_elem(0, 0, z0, 16, 16, z1,
+                                  {"north": "panel", "south": "panel", "east": "frame", "west": "frame", "up": "frame", "down": "frame"},
+                                  full_uv=True))
+        # 3D rotary latch handle on the non-hinged stile.
+        hx0, hx1 = (12.6, 14.0) if hinge_left else (2.0, 3.4)
+        elems.append(box_elem(hx0, 6.8, z0 - 0.6, hx1, 9.6, z0, "gold", omit=("south",), full_uv=True))
+        # 3D hinges on hinged edge.
+        gx0, gx1 = (0.0, 1.0) if hinge_left else (15.0, 16.0)
+        elems.append(box_elem(gx0, 2.2, z0 - 0.4, gx1, 3.8, z0, "steel", omit=("south",), full_uv=True))
+        elems.append(box_elem(gx0, 12.2, z0 - 0.4, gx1, 13.8, z0, "steel", omit=("south",), full_uv=True))
+    else:
+        x0, x1 = (0, 2) if hinge_left else (14, 16)
+        z0, z1 = z_open_start, z_open_end
+        if variant == "windowed":
+            elems.append(box_elem(x0, 0, z0, x1, 4, z1, "frame", full_uv=True))
+            elems.append(box_elem(x0, 12, z0, x1, 16, z1, "frame", full_uv=True))
+            elems.append(box_elem(x0, 4, z0, x1, 12, z0 + 2, "frame", omit=("up", "down"), full_uv=True))
+            elems.append(box_elem(x0, 4, z1 - 2, x1, 12, z1, "frame", omit=("up", "down"), full_uv=True))
+            elems.append(box_elem(x0 + 0.7, 4, z0 + 2, x0 + 1.3, 12, z1 - 2, "glass",
+                                  omit=("up", "down", "north", "south"), full_uv=True))
+        else:
+            elems.append(box_elem(x0, 0, z0, x1, 16, z1,
+                                  {"north": "frame", "south": "frame", "east": "panel", "west": "panel", "up": "frame", "down": "frame"},
+                                  full_uv=True))
+        # Handle on free edge.
+        if hinge_left:
+            elems.append(box_elem(x1, 6.8, z0 + 0.6, x1 + 0.5, 9.6, z0 + 2.0, "gold", omit=("west",), full_uv=True))
+        else:
+            elems.append(box_elem(x0 - 0.5, 6.8, z0 + 0.6, x0, 9.6, z0 + 2.0, "gold", omit=("east",), full_uv=True))
+    return elems
+
+
+def _write_door_item_3d(did, variant, tall):
+    """3D door item preview model centered in the block space."""
+    tex = {
+        "particle": f"{NS}:block/door_panel_solid",
+        "frame": f"{NS}:block/door_frame_slate",
+        "panel": f"{NS}:block/door_panel_solid",
+        "glass": f"{NS}:block/door_glass_pane",
+        "gold": f"{NS}:block/widget_loto_gold",
+        "steel": f"{NS}:block/widget_steel",
+    }
+    if tall:
+        # 2-block-tall door scaled down to fit cleanly inside 0..16 Y.
+        if variant == "windowed":
+            elems = [
+                box_elem(2, 0, 7, 14, 3, 9, "frame", full_uv=True),
+                box_elem(2, 13, 7, 14, 16, 9, "frame", full_uv=True),
+                box_elem(2, 3, 7, 4, 13, 9, "frame", omit=("up", "down"), full_uv=True),
+                box_elem(12, 3, 7, 14, 13, 9, "frame", omit=("up", "down"), full_uv=True),
+                box_elem(4, 3, 7.7, 12, 13, 8.3, "glass", omit=("up", "down", "east", "west"), full_uv=True),
+                box_elem(10.8, 6.5, 6.4, 12.0, 9.0, 7, "gold", omit=("south",), full_uv=True),
+            ]
+        else:
+            elems = [
+                box_elem(2, 0, 7, 14, 16, 9,
+                         {"north": "panel", "south": "panel", "east": "frame", "west": "frame", "up": "frame", "down": "frame"},
+                         full_uv=True),
+                box_elem(10.8, 6.5, 6.4, 12.0, 9.0, 7, "gold", omit=("south",), full_uv=True),
+            ]
+        write_block_model(f"switchboard_door_item_{did}", tex, elems, render_type="minecraft:translucent")
+    else:
+        elems = _door_3d_elements(variant, True, False, 7, 0, 8)
+        write_block_model(f"switchboard_door_item_{did}", tex, elems, render_type="minecraft:translucent")
+    write_3d_block_item(did, f"switchboard_door_item_{did}", "door_panel_solid")
 
 
 def shared_overlay_models():
-    """Generate all shared overlay textures and Z-fighting-free LV/HV north-front models."""
-    # Bus segments (seamless horizontal copper rail).
-    for seg in ("single", "left", "center", "right"):
-        _draw_bus_segment(COPPER, seg)
-        _north_overlay_model(f"switchboard_bus_lv_{seg}", 7.95, 7.96, f"switchboard_bus_{seg}")
-        _north_overlay_model(f"switchboard_bus_hv_{seg}", -0.05, -0.04, f"switchboard_bus_{seg}")
-    # Status LEDs per add-on design system (off/idle=#5B6B85, online=#36B34E, overload=#E0A82E, lockout=#E54845).
-    led_colors = {
-        "off": 0x5B6B85,
-        "idle": 0x5B6B85,
-        "online": 0x36B34E,
-        "overload": 0xE0A82E,
-        "lockout": 0xE54845,
+    """Generate shared Industrial Slate multi-face textures and disjoint 3D overlay models."""
+    _draw_shared_m2_textures()
+
+    # 3D seamless copper busbars for LV (z0=8) and HV (z0=0).
+    # NORTH facing: left neighbor (CW) = +X (East), right neighbor (CCW) = -X (West).
+    for cls, z0 in (("lv", 8), ("hv", 0)):
+        bus_tex = {
+            "particle": f"{NS}:block/copper_busbar_3d",
+            "bus": f"{NS}:block/copper_busbar_3d",
+            "bezel": f"{NS}:block/machine_bezel_t{'1' if cls == 'lv' else '3'}",
+        }
+        for seg in ("single", "left", "center", "right"):
+            x0 = 0.0 if seg in ("right", "center") else 2.2
+            x1 = 16.0 if seg in ("left", "center") else 13.8
+            elems = [box_elem(x0, 11.1, z0 + 0.6, x1, 12.3, z0 + 1.6, "bus", full_uv=True)]
+            if seg in ("single", "left"):
+                # Seal West (-X) pass-through slot.
+                elems.append(box_elem(0, 11, z0, 2, 12.4, z0 + 2, "bezel", omit=("south", "up", "down"), full_uv=True))
+            if seg in ("single", "right"):
+                # Seal East (+X) pass-through slot.
+                elems.append(box_elem(14, 11, z0, 16, 12.4, z0 + 2, "bezel", omit=("south", "up", "down"), full_uv=True))
+            write_block_model(f"switchboard_bus_{cls}_{seg}", bus_tex, elems)
+
+        # 3D status LED bezel inside cavity (x=[10.2..11.8], y=[8.8..10.0], z=[z0+0.45..z0+0.80]).
+        for state in ("off", "idle", "online", "overload", "lockout"):
+            write_block_model(
+                f"switchboard_led_{cls}_{state}",
+                {"particle": f"{NS}:block/widget_led_{state}", "led": f"{NS}:block/widget_led_{state}"},
+                [box_elem(10.2, 8.8, z0 + 0.45, 11.8, 10.0, z0 + 0.80, "led", omit=("south",), full_uv=True)],
+            )
+
+        # 3D breaker handle (disjoint from LED and LOTO).
+        brk_tex = {
+            "particle": f"{NS}:block/widget_breaker_dark",
+            "dark": f"{NS}:block/widget_breaker_dark",
+            "red": f"{NS}:block/widget_breaker_red",
+            "amber": f"{NS}:block/widget_loto_gold",
+        }
+        write_block_model(
+            f"switchboard_breaker_{cls}_closed",
+            brk_tex,
+            [
+                box_elem(7.0, 6.8, z0 + 0.50, 9.0, 8.0, z0 + 0.80, "dark", omit=("south",), full_uv=True),
+                box_elem(7.2, 8.0, z0 + 0.28, 8.8, 9.6, z0 + 0.68, "red", full_uv=True),
+            ],
+        )
+        write_block_model(
+            f"switchboard_breaker_{cls}_open",
+            brk_tex,
+            [
+                box_elem(7.0, 6.8, z0 + 0.50, 9.0, 8.0, z0 + 0.80, "dark", omit=("south",), full_uv=True),
+                box_elem(7.2, 5.2, z0 + 0.28, 8.8, 6.8, z0 + 0.68, "dark", full_uv=True),
+            ],
+        )
+        write_block_model(
+            f"switchboard_breaker_{cls}_tripped",
+            brk_tex,
+            [
+                box_elem(7.2, 6.7, z0 + 0.25, 8.8, 8.1, z0 + 0.80, "amber", full_uv=True,
+                         rotation={"origin": [8.0, 7.4, z0 + 0.80], "axis": "x", "angle": 45}),
+            ],
+        )
+
+        # 3D yellow-red LOTO padlock inside cavity (x=[4.5..6.5], y=[5.0..7.8], z=[z0+0.22..z0+0.68]).
+        loto_tex = {
+            "particle": f"{NS}:block/widget_loto_gold",
+            "gold": f"{NS}:block/widget_loto_gold",
+            "red": f"{NS}:block/widget_loto_red",
+            "steel": f"{NS}:block/widget_steel",
+        }
+        write_block_model(
+            f"switchboard_loto_{cls}_locked",
+            loto_tex,
+            [
+                box_elem(4.5, 5.0, z0 + 0.22, 6.5, 5.9, z0 + 0.68, "red", omit=("up",), full_uv=True),
+                box_elem(4.5, 5.9, z0 + 0.22, 6.5, 6.8, z0 + 0.68, "gold", omit=("down",), full_uv=True),
+                box_elem(4.9, 6.8, z0 + 0.30, 6.1, 7.8, z0 + 0.56, "steel", omit=("down",), full_uv=True),
+            ],
+        )
+
+    # Shared 3D front widgets for full-block machines/controllers (recessed front face at z=1.0).
+    # Mutually disjoint AND clear of GeneratorKineticRenderer flywheel [5.12..10.88, 5.12..10.88, -1.12..0.48].
+    for state in ("off", "idle", "online", "overload", "lockout"):
+        write_block_model(
+            f"machine_led_{state}",
+            {"particle": f"{NS}:block/widget_led_{state}", "led": f"{NS}:block/widget_led_{state}"},
+            [box_elem(11.8, 12.1, 0.45, 13.6, 13.3, 1.0, "led", omit=("south",), full_uv=True)],
+        )
+    write_block_model(
+        "machine_loto_locked",
+        {
+            "particle": f"{NS}:block/widget_loto_gold",
+            "gold": f"{NS}:block/widget_loto_gold",
+            "red": f"{NS}:block/widget_loto_red",
+            "steel": f"{NS}:block/widget_steel",
+        },
+        [
+            box_elem(2.3, 4.3, 0.30, 4.1, 5.0, 0.95, "red", omit=("up",), full_uv=True),
+            box_elem(2.3, 5.0, 0.30, 4.1, 5.7, 0.95, "gold", omit=("down",), full_uv=True),
+            box_elem(2.7, 5.7, 0.45, 3.7, 6.4, 0.80, "steel", omit=("down",), full_uv=True),
+        ],
+    )
+    write_block_model(
+        "controller_formed_overlay",
+        {"particle": f"{NS}:block/widget_formed_green", "ok": f"{NS}:block/widget_formed_green"},
+        [box_elem(2.4, 12.1, 0.45, 4.2, 13.3, 1.0, "ok", omit=("south",), full_uv=True)],
+    )
+
+    # 3D doors for LV integrated cabinets (closed z=6..8, open x=0..2 z=0..8) and HV standalone door block (z=14..16, open z=8..16).
+    door_tex = {
+        "particle": f"{NS}:block/door_panel_solid",
+        "frame": f"{NS}:block/door_frame_slate",
+        "panel": f"{NS}:block/door_panel_solid",
+        "glass": f"{NS}:block/door_glass_pane",
+        "gold": f"{NS}:block/widget_loto_gold",
+        "steel": f"{NS}:block/widget_steel",
     }
-    for state, color in led_colors.items():
-        _draw_led(color, state)
-        _north_overlay_model(f"switchboard_led_lv_{state}", 7.90, 7.91, f"switchboard_led_{state}")
-        _north_overlay_model(f"switchboard_led_hv_{state}", -0.10, -0.09, f"switchboard_led_{state}")
-    # Breaker levers (open, closed, 45-degree tripped).
-    for state in ("open", "closed", "tripped"):
-        _draw_breaker(state)
-        _north_overlay_model(f"switchboard_breaker_lv_{state}", 7.85, 7.86, f"switchboard_breaker_{state}")
-        _north_overlay_model(f"switchboard_breaker_hv_{state}", -0.15, -0.14, f"switchboard_breaker_{state}")
-    # LOTO padlock.
-    _draw_loto()
-    _north_overlay_model("switchboard_loto_lv_locked", 7.80, 7.81, "switchboard_loto_locked")
-    _north_overlay_model("switchboard_loto_hv_locked", -0.20, -0.19, "switchboard_loto_locked")
-    # Integrated LV doors (PT1..PT3): closed at z=6..8, open swung forward at x=0..2, z=0..8.
     for variant in ("solid", "windowed"):
-        tex_name = f"switchboard_door_lv_{variant}"
-        _draw_door_texture(tex_name, variant, hinge_left=True)
-        _quad_model(f"switchboard_door_lv_{variant}",
-                    [((0, 0, 6), (16, 16, 8), tex_name)],
-                    render_type="minecraft:cutout")
-        _quad_model(f"switchboard_door_lv_{variant}_open",
-                    [((0, 0, 0), (2, 16, 8), tex_name)],
-                    render_type="minecraft:cutout")
-    # Standalone HV doors (switchboard_door block): closed at z=14..16, open anchored to cabinet at z=8..16.
-    for variant in ("solid", "windowed"):
-        tex_left = f"switchboard_hv_door_{variant}_left"
-        tex_right = f"switchboard_hv_door_{variant}_right"
-        _draw_door_texture(tex_left, variant, hinge_left=True)
-        _draw_door_texture(tex_right, variant, hinge_left=False)
-        _quad_model(f"switchboard_hv_door_{variant}_left",
-                    [((0, 0, 14), (16, 16, 16), tex_left)],
-                    render_type="minecraft:cutout")
-        _quad_model(f"switchboard_hv_door_{variant}_right",
-                    [((0, 0, 14), (16, 16, 16), tex_right)],
-                    render_type="minecraft:cutout")
-        _quad_model(f"switchboard_hv_door_{variant}_open_left",
-                    [((0, 0, 8), (2, 16, 16), tex_left)],
-                    render_type="minecraft:cutout")
-        _quad_model(f"switchboard_hv_door_{variant}_open_right",
-                    [((14, 0, 8), (16, 16, 16), tex_right)],
-                    render_type="minecraft:cutout")
+        rt = "minecraft:translucent" if variant == "windowed" else None
+        write_block_model(f"switchboard_door_lv_{variant}", door_tex,
+                          _door_3d_elements(variant, True, False, 6, 0, 8), render_type=rt)
+        write_block_model(f"switchboard_door_lv_{variant}_open", door_tex,
+                          _door_3d_elements(variant, True, True, 6, 0, 8), render_type=rt)
+        for hinge_left, suffix in ((True, "left"), (False, "right")):
+            write_block_model(f"switchboard_hv_door_{variant}_{suffix}", door_tex,
+                              _door_3d_elements(variant, hinge_left, False, 14, 8, 16), render_type=rt)
+            write_block_model(f"switchboard_hv_door_{variant}_open_{suffix}", door_tex,
+                              _door_3d_elements(variant, hinge_left, True, 14, 8, 16), render_type=rt)
+
     # E-Stop pillar opaque 3D models.
     _draw_estop_textures()
     _estop_model("e_stop_pillar_closed", pressed=False)
@@ -1372,13 +1943,8 @@ def shared_overlay_models():
 
 
 def estop_item_model():
-    """E-Stop item model inheriting the opaque 3D closed block model."""
-    write_json(os.path.join(ASSETS, "items", "e_stop_pillar.json"),
-               {"model": {"type": "minecraft:model", "model": f"{NS}:item/e_stop_pillar"}})
-    write_json(os.path.join(ASSETS, "models", "item", "e_stop_pillar.json"), {
-        "parent": f"{NS}:block/e_stop_pillar_closed",
-        "textures": {"particle": f"{NS}:block/e_stop_pillar_closed"},
-    })
+    """E-Stop item model inheriting the opaque 3D closed block model with display rig."""
+    write_3d_block_item("e_stop_pillar", "e_stop_pillar_closed", "e_stop_pillar_closed")
 
 
 def loot_self(block_id):
@@ -1598,18 +2164,11 @@ def main():
         lang_en[f"item.{NS}.{cid}"] = en
         lang_de[f"item.{NS}.{cid}"] = de
 
-    # ---- phase 2: switchboard door items
-    door_tpls = {
-        "switchboard_door_small_solid": t_door_small_solid,
-        "switchboard_door_small_windowed": t_door_small_windowed,
-        "switchboard_door_tall_solid": t_door_tall_solid,
-        "switchboard_door_tall_windowed": t_door_tall_windowed,
-    }
-    for did, (en, de, col) in DOORS.items():
-        c = Canvas()
-        door_tpls[did](c, col, STEEL)
-        save_png(did, c)
-        item_files(did)
+    # ---- phase 2: switchboard door items (3D door leaf models)
+    for did, (en, de, _col) in DOORS.items():
+        variant = "windowed" if "windowed" in did else "solid"
+        tall = "tall" in did
+        _write_door_item_3d(did, variant, tall)
         lang_en[f"item.{NS}.{did}"] = en
         lang_de[f"item.{NS}.{did}"] = de
 
@@ -1767,6 +2326,8 @@ def main():
     ns_item_tag("terminal_clamps/lv", list(CLAMPS)[:5])
     ns_item_tag("terminal_clamps/hv", list(CLAMPS)[5:])
     ns_item_tag("switchboard_doors", list(DOORS))
+
+    _prune_stale_assets()
 
     print(f"items={len(ITEMS)} cables={len(CABLES)} fluids={len(FLUIDS)} lockouts={len(LOCKOUTS)} "
           f"switchboards={len(SWITCHBOARDS)} clamps={len(CLAMPS)} doors={len(DOORS)} "
@@ -1936,16 +2497,6 @@ def _draw_phase3_structure_textures():
     for bid, (_, _, _, col, _) in PHASE3_BUSHINGS.items():
         _save_opaque_block_png(bid + "_band", _make_panel_img(col, col, 0xCBD9EB, seam=False))
 
-    # Formed status overlay (north-front thin cutout frame border).
-    formed_img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    fpx = formed_img.load()
-    for x in range(2, 14):
-        fpx[x, 1] = rgba(GREEN)
-    fpx[2, 2] = rgba(0x6CE681)
-    fpx[13, 2] = rgba(0x6CE681)
-    _save_block_image("controller_formed_overlay", formed_img)
-    _north_overlay_model("controller_formed_overlay", -0.05, -0.04, "controller_formed_overlay")
-
 
 def _draw_controller_base(kind, lvl):
     """3-Axis CI 16x16 controller base texture (pairwise distinct across PT1..PT8 and device kinds)."""
@@ -2019,198 +2570,206 @@ def _draw_controller_base(kind, lvl):
     _save_opaque_block_png(name, img)
 
 
-def _write_cube_block(block_id):
-    _quad_model(block_id, [((0, 0, 0), (16, 16, 16), block_id)])
+def _write_cube_block(block_id, frame_hex=0x536073, accent_hex=0x65768F, is_hv=False):
+    """Multi-face Industrial Slate structural casing block with 3D item display rig."""
+    _draw_casing_variants(block_id, frame_hex=frame_hex, accent_hex=accent_hex, is_hv=is_hv)
+    write_block_model(block_id, {
+        "particle": f"{NS}:block/{block_id}",
+        "side": f"{NS}:block/{block_id}",
+        "top": f"{NS}:block/{block_id}_top",
+        "bottom": f"{NS}:block/{block_id}_bottom",
+    }, [
+        box_elem(0, 0, 0, 16, 16, 16, {
+            "north": "side", "south": "side", "east": "side", "west": "side",
+            "up": "top", "down": "bottom",
+        }, full_uv=True),
+    ])
     write_json(os.path.join(ASSETS, "blockstates", block_id + ".json"),
                {"variants": {"": {"model": f"{NS}:block/{block_id}"}}})
-    write_json(os.path.join(ASSETS, "items", block_id + ".json"),
-               {"model": {"type": "minecraft:model", "model": f"{NS}:item/{block_id}"}})
-    write_json(os.path.join(ASSETS, "models", "item", block_id + ".json"),
-               {"parent": f"{NS}:block/{block_id}", "textures": {"particle": f"{NS}:block/{block_id}"}})
+    write_3d_block_item(block_id, block_id, block_id)
     loot_self(block_id)
 
 
 def _write_fe_port_block():
-    write_json(os.path.join(ASSETS, "models", "block", "fe_converter_port.json"), {
-        "textures": {
-            "particle": f"{NS}:block/fe_converter_port_front",
-            "front": f"{NS}:block/fe_converter_port_front",
-            "side": f"{NS}:block/fe_converter_port_side",
-        },
-        "elements": [{
-            "from": [0, 0, 0], "to": [16, 16, 16],
-            "faces": {
-                "north": {"uv": [0, 0, 16, 16], "texture": "#front"},
-                "south": {"uv": [0, 0, 16, 16], "texture": "#side"},
-                "east": {"uv": [0, 0, 16, 16], "texture": "#side"},
-                "west": {"uv": [0, 0, 16, 16], "texture": "#side"},
-                "up": {"uv": [0, 0, 16, 16], "texture": "#side"},
-                "down": {"uv": [0, 0, 16, 16], "texture": "#side"},
-            },
-        }],
-    })
+    """3D FE converter port with recessed north bus socket framed by a 4-bar industrial flange collar."""
+    write_block_model("fe_converter_port", {
+        "particle": f"{NS}:block/fe_converter_port_front",
+        "front": f"{NS}:block/fe_converter_port_front",
+        "side": f"{NS}:block/fe_converter_port_side",
+        "top": f"{NS}:block/machine_top_lv",
+        "bottom": f"{NS}:block/machine_bottom_lv",
+        "back": f"{NS}:block/machine_back_panel_lv",
+        "bezel": f"{NS}:block/machine_bezel_t2",
+    }, [
+        # Main housing recessed 1px behind front flange.
+        box_elem(0, 0, 1, 16, 16, 16, {
+            "north": "front", "south": "back", "east": "side", "west": "side",
+            "up": "top", "down": "bottom",
+        }, full_uv=True),
+        # 4-bar front flange collar (z=0..1, zero coplanar overlap).
+        box_elem(0, 12, 0, 16, 16, 1, "bezel", omit=("south",), full_uv=True),
+        box_elem(0, 0, 0, 16, 4, 1, "bezel", omit=("south",), full_uv=True),
+        box_elem(0, 4, 0, 4, 12, 1, "bezel", omit=("south", "up", "down"), full_uv=True),
+        box_elem(12, 4, 0, 16, 12, 1, "bezel", omit=("south", "up", "down"), full_uv=True),
+    ])
     write_json(os.path.join(ASSETS, "blockstates", "fe_converter_port.json"), {
         "variants": {
             f"facing={f}": {"model": f"{NS}:block/fe_converter_port", "y": y}
             for f, y in _FACING_Y.items()
         }
     })
-    write_json(os.path.join(ASSETS, "items", "fe_converter_port.json"),
-               {"model": {"type": "minecraft:model", "model": f"{NS}:item/fe_converter_port"}})
-    write_json(os.path.join(ASSETS, "models", "item", "fe_converter_port.json"),
-               {"parent": f"{NS}:block/fe_converter_port",
-                "textures": {"particle": f"{NS}:block/fe_converter_port_front"}})
+    write_3d_block_item("fe_converter_port", "fe_converter_port", "fe_converter_port_front")
     loot_self("fe_converter_port")
 
 
 def _write_radiator_model():
-    # 11 px deep finned radiator: back manifold + top/bottom header pipes + 5 vertical fins.
+    """Finned radiator: fins end at z=13 and butt cleanly against manifolds z=13..16 (zero overlap)."""
     elements = [
-        {"from": [1, 1, 13], "to": [15, 3, 16], "faces": {f: {"uv": [0, 0, 16, 4], "texture": "#pipe"}
-                                                          for f in ("north", "south", "east", "west", "up", "down")}},
-        {"from": [1, 13, 13], "to": [15, 15, 16], "faces": {f: {"uv": [0, 0, 16, 4], "texture": "#pipe"}
-                                                            for f in ("north", "south", "east", "west", "up", "down")}},
+        box_elem(1, 1, 13, 15, 3, 16, "pipe", full_uv=True),
+        box_elem(1, 13, 13, 15, 15, 16, "pipe", full_uv=True),
     ]
     for fx in (1, 4, 7, 10, 13):
-        elements.append({
-            "from": [fx, 0, 5], "to": [fx + 2, 16, 14],
-            "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#fin"}
-                      for f in ("north", "south", "east", "west", "up", "down")},
-        })
-    write_json(os.path.join(ASSETS, "models", "block", "transformer_radiator.json"), {
-        "textures": {
-            "particle": f"{NS}:block/transformer_radiator_fin",
-            "fin": f"{NS}:block/transformer_radiator_fin",
-            "pipe": f"{NS}:block/transformer_tank_casing",
-        },
-        "elements": elements,
-    })
+        elements.append(box_elem(fx, 0, 5, fx + 2, 16, 13, "fin", full_uv=True))
+    write_block_model("transformer_radiator", {
+        "particle": f"{NS}:block/transformer_radiator_fin",
+        "fin": f"{NS}:block/transformer_radiator_fin",
+        "pipe": f"{NS}:block/transformer_tank_casing",
+    }, elements)
     write_json(os.path.join(ASSETS, "blockstates", "transformer_radiator.json"), {
         "variants": {
             f"facing={f}": {"model": f"{NS}:block/transformer_radiator", "y": y}
             for f, y in _FACING_Y.items()
         }
     })
-    write_json(os.path.join(ASSETS, "items", "transformer_radiator.json"),
-               {"model": {"type": "minecraft:model", "model": f"{NS}:item/transformer_radiator"}})
-    write_json(os.path.join(ASSETS, "models", "item", "transformer_radiator.json"),
-               {"parent": f"{NS}:block/transformer_radiator",
-                "textures": {"particle": f"{NS}:block/transformer_radiator_fin"}})
+    write_3d_block_item("transformer_radiator", "transformer_radiator", "transformer_radiator_fin")
     loot_self("transformer_radiator")
 
 
 def _write_conservator_model():
-    # Stepped horizontal cylinder on twin brackets + sight-glass end cap.
+    """Disjoint octagonal horizontal expansion drum on twin stanchions + front sight-gauge collar."""
     elements = [
-        {"from": [4, 0, 3], "to": [12, 4, 5], "faces": {f: {"uv": [0, 0, 8, 8], "texture": "#body"}
-                                                        for f in ("north", "south", "east", "west", "up", "down")}},
-        {"from": [4, 0, 11], "to": [12, 4, 13], "faces": {f: {"uv": [0, 0, 8, 8], "texture": "#body"}
-                                                          for f in ("north", "south", "east", "west", "up", "down")}},
-        # Chamfered octagonal horizontal drum body.
-        {"from": [2, 6, 2], "to": [14, 12, 14], "faces": {
-            "north": {"uv": [0, 0, 16, 16], "texture": "#cap"},
-            "south": {"uv": [0, 0, 16, 16], "texture": "#body"},
-            "east": {"uv": [0, 0, 16, 16], "texture": "#body"},
-            "west": {"uv": [0, 0, 16, 16], "texture": "#body"},
-            "up": {"uv": [0, 0, 16, 16], "texture": "#body"},
-            "down": {"uv": [0, 0, 16, 16], "texture": "#body"},
-        }},
-        {"from": [4, 4, 2.5], "to": [12, 14, 13.5], "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#body"}
-                                                              for f in ("north", "south", "east", "west", "up", "down")}},
+        # Twin support stanchions (y=0..4).
+        box_elem(4, 0, 3, 12, 4, 5, "body", omit=("up",), full_uv=True),
+        box_elem(4, 0, 11, 12, 4, 13, "body", omit=("up",), full_uv=True),
+        # Center vertical slab of octagonal drum (x=4..12, y=4..14, z=2..14).
+        box_elem(4, 4, 2, 12, 14, 14, {
+            "north": "cap", "south": "body", "east": "body", "west": "body",
+            "up": "body", "down": "body",
+        }, full_uv=True),
+        # West & east beveled lobes (disjoint from center slab!).
+        box_elem(2, 6, 2, 4, 12, 14, "body", omit=("east",), full_uv=True),
+        box_elem(12, 6, 2, 14, 12, 14, "body", omit=("west",), full_uv=True),
+        # Protruding oil sight-glass boss on north end cap.
+        box_elem(6, 7, 1, 10, 11, 2, {"north": "cap", "east": "pipe", "west": "pipe", "up": "pipe", "down": "pipe"},
+                 full_uv=True),
     ]
-    write_json(os.path.join(ASSETS, "models", "block", "transformer_conservator.json"), {
-        "textures": {
-            "particle": f"{NS}:block/transformer_conservator_body",
-            "body": f"{NS}:block/transformer_conservator_body",
-            "cap": f"{NS}:block/transformer_conservator_cap",
-        },
-        "elements": elements,
-    })
+    write_block_model("transformer_conservator", {
+        "particle": f"{NS}:block/transformer_conservator_body",
+        "body": f"{NS}:block/transformer_conservator_body",
+        "cap": f"{NS}:block/transformer_conservator_cap",
+        "pipe": f"{NS}:block/machine_bezel_t2",
+    }, elements)
     write_json(os.path.join(ASSETS, "blockstates", "transformer_conservator.json"), {
         "variants": {
             f"facing={f}": {"model": f"{NS}:block/transformer_conservator", "y": y}
             for f, y in _FACING_Y.items()
         }
     })
-    write_json(os.path.join(ASSETS, "items", "transformer_conservator.json"),
-               {"model": {"type": "minecraft:model", "model": f"{NS}:item/transformer_conservator"}})
-    write_json(os.path.join(ASSETS, "models", "item", "transformer_conservator.json"),
-               {"parent": f"{NS}:block/transformer_conservator",
-                "textures": {"particle": f"{NS}:block/transformer_conservator_body"}})
+    write_3d_block_item("transformer_conservator", "transformer_conservator", "transformer_conservator_body")
     loot_self("transformer_conservator")
 
 
 def _write_heatsink_model():
-    # Extruded heatsink backplate + 6 vertical blades (12 px total depth).
-    elements = [
-        {"from": [0, 0, 12], "to": [16, 16, 16], "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#plate"}
-                                                           for f in ("north", "south", "east", "west", "up", "down")}},
-    ]
+    """Extruded heatsink backplate (z=12..16) + 6 disjoint fins (z=4..12)."""
+    elements = [box_elem(0, 0, 12, 16, 16, 16, "plate", full_uv=True)]
     for x in (0, 3, 6, 9, 12, 15):
-        elements.append({
-            "from": [x, 0, 4], "to": [x + 1, 16, 12],
-            "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#fin"}
-                      for f in ("north", "south", "east", "west", "up", "down")},
-        })
-    write_json(os.path.join(ASSETS, "models", "block", "converter_heatsink.json"), {
-        "textures": {
-            "particle": f"{NS}:block/converter_heatsink_fin",
-            "fin": f"{NS}:block/converter_heatsink_fin",
-            "plate": f"{NS}:block/converter_casing",
-        },
-        "elements": elements,
-    })
+        elements.append(box_elem(x, 0, 4, x + 1, 16, 12, "fin", omit=("south",), full_uv=True))
+    write_block_model("converter_heatsink", {
+        "particle": f"{NS}:block/converter_heatsink_fin",
+        "fin": f"{NS}:block/converter_heatsink_fin",
+        "plate": f"{NS}:block/converter_casing",
+    }, elements)
     write_json(os.path.join(ASSETS, "blockstates", "converter_heatsink.json"), {
         "variants": {
             f"facing={f}": {"model": f"{NS}:block/converter_heatsink", "y": y}
             for f, y in _FACING_Y.items()
         }
     })
-    write_json(os.path.join(ASSETS, "items", "converter_heatsink.json"),
-               {"model": {"type": "minecraft:model", "model": f"{NS}:item/converter_heatsink"}})
-    write_json(os.path.join(ASSETS, "models", "item", "converter_heatsink.json"),
-               {"parent": f"{NS}:block/converter_heatsink",
-                "textures": {"particle": f"{NS}:block/converter_heatsink_fin"}})
+    write_3d_block_item("converter_heatsink", "converter_heatsink", "converter_heatsink_fin")
     loot_self("converter_heatsink")
 
 
 def _write_bushing_model(bid, height_px, porcelain):
+    """Voltage-scaled 3D bushing built from strictly stacked disjoint axial Y-slices (zero Z-fighting)."""
     ins_tex = "bushing_porcelain" if porcelain else "bushing_rubber"
-    elements = [
-        # Mounting flange
-        {"from": [4, 0, 4], "to": [12, 2, 12], "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#metal"}
-                                                         for f in ("north", "south", "east", "west", "up", "down")}},
-        # Central insulator core
-        {"from": [6, 2, 6], "to": [10, height_px - 1, 10], "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#ins"}
-                                                                     for f in ("north", "south", "east", "west", "up", "down")}},
-        # Top terminal stud
-        {"from": [6.5, height_px - 1, 6.5], "to": [9.5, height_px, 9.5], "faces": {
-            f: {"uv": [0, 0, 16, 16], "texture": "#metal"}
-            for f in ("north", "south", "east", "west", "up", "down")}},
-    ]
-    # Voltage color band ring
-    band_y = 2 if height_px <= 6 else 3
-    elements.append({
-        "from": [5, band_y, 5], "to": [11, band_y + 1, 11],
-        "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#band"}
-                  for f in ("north", "south", "east", "west", "up", "down")},
-    })
-    # Shed discs on taller MV/HV/EHV insulators.
-    shed_ys = [6] if height_px == 10 else ([5, 8] if height_px == 12 else ([5, 8, 11] if height_px == 14 else ([5, 8, 11, 13] if height_px == 16 else [])))
-    for sy in shed_ys:
-        w = 4 if porcelain else 4.5
-        elements.append({
-            "from": [w, sy, w], "to": [16 - w, sy + 1, 16 - w],
-            "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#ins"}
-                      for f in ("north", "south", "east", "west", "up", "down")},
-        })
-    if bid == "transformer_bushing_380kv":
-        # Deep-red 380 kV signal ring.
-        elements.append({
-            "from": [4.5, 13.5, 4.5], "to": [11.5, 14.5, 11.5],
-            "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#sig"}
-                      for f in ("north", "south", "east", "west", "up", "down")},
-        })
+    # Build ordered (y0, y1, half_width, tex_key) slices from y=0 to y=height_px.
+    slices = []
+    if height_px <= 6:
+        # Compact LV flange + voltage band + brass/steel stud.
+        slices = [
+            (0.0, 2.0, 4.0, "metal"),
+            (2.0, 3.0, 3.0, "band"),
+            (3.0, 4.5, 2.2, "ins"),
+            (4.5, 6.0, 1.5, "metal"),
+        ]
+    elif height_px == 10:
+        # 1 kV ribbed silicone bushing.
+        slices = [
+            (0.0, 2.0, 4.0, "metal"),
+            (2.0, 3.0, 3.0, "band"),
+            (3.0, 5.0, 2.0, "ins"),
+            (5.0, 6.2, 3.5, "ins"),
+            (6.2, 8.2, 2.0, "ins"),
+            (8.2, 10.0, 1.5, "metal"),
+        ]
+    elif height_px == 12:
+        # 20 kV MV shed insulator.
+        slices = [
+            (0.0, 2.0, 4.0, "metal"),
+            (2.0, 3.0, 3.0, "band"),
+            (3.0, 4.5, 2.0, "ins"),
+            (4.5, 5.5, 3.5, "ins"),
+            (5.5, 7.2, 2.0, "ins"),
+            (7.2, 8.2, 3.5, "ins"),
+            (8.2, 10.2, 2.0, "ins"),
+            (10.2, 12.0, 1.5, "metal"),
+        ]
+    elif height_px == 14:
+        # 110 kV HV porcelain shed insulator.
+        slices = [
+            (0.0, 2.0, 4.5, "metal"),
+            (2.0, 3.0, 3.2, "band"),
+            (3.0, 4.5, 2.0, "ins"),
+            (4.5, 5.5, 4.2, "ins"),
+            (5.5, 7.0, 2.0, "ins"),
+            (7.0, 8.0, 4.0, "ins"),
+            (8.0, 9.5, 2.0, "ins"),
+            (9.5, 10.5, 3.8, "ins"),
+            (10.5, 12.0, 2.0, "ins"),
+            (12.0, 14.0, 1.5, "metal"),
+        ]
+    else:
+        # 380 kV EHV porcelain stack with signal-red corona ring.
+        slices = [
+            (0.0, 2.0, 5.0, "metal"),
+            (2.0, 3.0, 3.5, "band"),
+            (3.0, 4.2, 2.0, "ins"),
+            (4.2, 5.2, 4.5, "ins"),
+            (5.2, 6.6, 2.0, "ins"),
+            (6.6, 7.6, 4.2, "ins"),
+            (7.6, 9.0, 2.0, "ins"),
+            (9.0, 10.0, 4.0, "ins"),
+            (10.0, 11.4, 2.0, "ins"),
+            (11.4, 12.4, 3.8, "ins"),
+            (12.4, 13.4, 2.0, "ins"),
+            (13.4, 14.4, 3.6, "sig"),
+            (14.4, 16.0, 1.6, "metal"),
+        ]
+
+    elements = []
+    for idx, (y0, y1, hw, tkey) in enumerate(slices):
+        elements.append(box_elem(8.0 - hw, y0, 8.0 - hw, 8.0 + hw, y1, 8.0 + hw, tkey, full_uv=True))
+
     textures = {
         "particle": f"{NS}:block/{ins_tex}",
         "ins": f"{NS}:block/{ins_tex}",
@@ -2219,10 +2778,7 @@ def _write_bushing_model(bid, height_px, porcelain):
     }
     if bid == "transformer_bushing_380kv":
         textures["sig"] = f"{NS}:block/bushing_signal_red"
-    write_json(os.path.join(ASSETS, "models", "block", bid + ".json"), {
-        "textures": textures,
-        "elements": elements,
-    })
+    write_block_model(bid, textures, elements)
     write_json(os.path.join(ASSETS, "blockstates", bid + ".json"), {
         "variants": {
             "facing=up": {"model": f"{NS}:block/{bid}"},
@@ -2233,35 +2789,71 @@ def _write_bushing_model(bid, height_px, porcelain):
             "facing=west": {"model": f"{NS}:block/{bid}", "x": 90, "y": 270},
         }
     })
-    write_json(os.path.join(ASSETS, "items", bid + ".json"),
-               {"model": {"type": "minecraft:model", "model": f"{NS}:item/{bid}"}})
-    write_json(os.path.join(ASSETS, "models", "item", bid + ".json"),
-               {"parent": f"{NS}:block/{bid}", "textures": {"particle": f"{NS}:block/{ins_tex}"}})
+    write_3d_block_item(bid, bid, ins_tex, gui_translation=(0, 1.5 if height_px <= 10 else 0, 0))
     loot_self(bid)
 
 
+def _bezeled_machine_elements(include_composite_led=False, include_formed_badge=False,
+                              include_soc_bar=False):
+    """Full-block 3D machine with recessed front faceplate (z=1) and 4-bar alloy bezel (z=0..1)."""
+    elems = [
+        box_elem(0, 0, 1, 16, 16, 16, {
+            "north": "base", "south": "back", "east": "side", "west": "side",
+            "up": "top", "down": "bottom",
+        }, full_uv=True),
+        # 4-bar front alloy bezel frame (z=0..1).
+        box_elem(0, 14, 0, 16, 16, 1, "bezel", omit=("south",), full_uv=True),
+        box_elem(0, 0, 0, 16, 2, 1, "bezel", omit=("south",), full_uv=True),
+        box_elem(0, 2, 0, 2, 14, 1, "bezel", omit=("south", "up", "down"), full_uv=True),
+        box_elem(14, 2, 0, 16, 14, 1, "bezel", omit=("south", "up", "down"), full_uv=True),
+    ]
+    if include_composite_led:
+        elems.append(box_elem(11.8, 12.1, 0.45, 13.6, 13.3, 1.0, "led_on", omit=("south",), full_uv=True))
+    if include_formed_badge:
+        elems.append(box_elem(2.4, 12.1, 0.45, 4.2, 13.3, 1.0, "ok", omit=("south",), full_uv=True))
+    if include_soc_bar:
+        for i in range(3):
+            sx0 = 5.0 + i * 1.55
+            elems.append(box_elem(sx0, 2.4, 0.55, sx0 + 1.35, 3.5, 1.0, "soc", omit=("south",), full_uv=True))
+    return elems
+
+
 def _write_controller_block(kind, lvl):
+    """3D bezeled multiblock controller with multi-face textures and disjoint 3D widgets."""
     bid = f"{'transformer' if kind == 'transformer' else 'fe_converter'}_controller_pt{lvl}"
     _draw_controller_base(kind, lvl)
-    _quad_model(bid + "_base", [((0, 0, 0), (16, 16, 16), bid + "_base")])
-    write_json(os.path.join(ASSETS, "items", bid + ".json"),
-               {"model": {"type": "minecraft:model", "model": f"{NS}:item/{bid}"}})
-    write_json(os.path.join(ASSETS, "models", "item", bid + ".json"),
-               {"parent": f"{NS}:block/{bid}_base", "textures": {"particle": f"{NS}:block/{bid}_base"}})
+    tier = P3_PT_TIER[lvl]
+    cls = "hv" if lvl >= 4 else "lv"
+    tex = {
+        "particle": f"{NS}:block/{bid}_base",
+        "base": f"{NS}:block/{bid}_base",
+        "side": f"{NS}:block/machine_side_{cls}",
+        "back": f"{NS}:block/machine_back_panel_{cls}",
+        "top": f"{NS}:block/machine_top_{cls}",
+        "bottom": f"{NS}:block/machine_bottom_{cls}",
+        "bezel": f"{NS}:block/machine_bezel_t{tier}",
+    }
+    write_block_model(bid + "_base", tex, _bezeled_machine_elements())
+    item_tex = dict(tex)
+    item_tex["led_on"] = f"{NS}:block/widget_led_online"
+    item_tex["ok"] = f"{NS}:block/widget_formed_green"
+    write_block_model(bid + "_item_3d", item_tex,
+                      _bezeled_machine_elements(include_composite_led=True, include_formed_badge=True))
+    write_3d_block_item(bid, bid + "_item_3d", bid + "_base")
     parts = []
     parts += _facing_parts(f"{NS}:block/{bid}_base")
     parts += _facing_parts(f"{NS}:block/controller_formed_overlay", {"formed": "true"})
     for led in ("off", "idle", "online", "overload", "lockout"):
-        parts += _facing_parts(f"{NS}:block/switchboard_led_hv_{led}", {"power_visual_state": led})
-    parts += _facing_parts(f"{NS}:block/switchboard_loto_hv_locked", {"loto_locked": "true"})
+        parts += _facing_parts(f"{NS}:block/machine_led_{led}", {"power_visual_state": led})
+    parts += _facing_parts(f"{NS}:block/machine_loto_locked", {"loto_locked": "true"})
     write_json(os.path.join(ASSETS, "blockstates", bid + ".json"), {"multipart": parts})
     loot_self(bid)
 
 
 def generate_phase3(lang_en, lang_de):
     _draw_phase3_structure_textures()
-    _write_cube_block("transformer_tank_casing")
-    _write_cube_block("transformer_core_block")
+    _write_cube_block("transformer_tank_casing", 0x536073, 0xC87A42)
+    _write_cube_block("transformer_core_block", 0x414D61, 0xC87A42)
     _write_radiator_model()
     _write_conservator_model()
     for bid, (en, de) in PHASE3_TRANSFORMER_BLOCKS.items():
@@ -2273,8 +2865,8 @@ def generate_phase3(lang_en, lang_de):
         lang_en[f"block.{NS}.{bid}"] = en
         lang_de[f"block.{NS}.{bid}"] = de
 
-    _write_cube_block("converter_casing")
-    _write_cube_block("converter_power_module")
+    _write_cube_block("converter_casing", 0x414D61, 0x79BAFF)
+    _write_cube_block("converter_power_module", 0x28303D, 0x3B8DF8)
     _write_heatsink_model()
     _write_fe_port_block()
     for bid, (en, de) in PHASE3_CONVERTER_BLOCKS.items():
@@ -2482,40 +3074,178 @@ def _draw_phase4_machine_tex(bid, tier_lvl, accent_hex, hv_warn, tag_code, is_st
     _save_opaque_block_png(bid + "_base", img)
 
 
+def _diesel_genset_elements(include_composite_led=False):
+    elems = [
+        # Heavy steel base skid.
+        box_elem(0, 0, 0, 16, 3, 16, {"north": "bezel", "south": "back", "east": "side", "west": "side", "up": "top", "down": "bottom"}, full_uv=True),
+        # Acoustic genset hood (front recessed to z=1).
+        box_elem(0.5, 3, 1, 15.5, 14.5, 16, {"north": "base", "south": "back", "east": "side", "west": "side", "up": "top", "down": "bottom"}, full_uv=True),
+        # 4-bar front control bezel (z=0..1).
+        box_elem(0.5, 13.5, 0, 15.5, 14.5, 1, "bezel", omit=("south",), full_uv=True),
+        box_elem(0.5, 3, 0, 15.5, 4.0, 1, "bezel", omit=("south", "down"), full_uv=True),
+        box_elem(0.5, 4.0, 0, 2.0, 13.5, 1, "bezel", omit=("south", "up", "down"), full_uv=True),
+        box_elem(14.0, 4.0, 0, 15.5, 13.5, 1, "bezel", omit=("south", "up", "down"), full_uv=True),
+        # Top radiator vent deck & exhaust stack/muffler.
+        box_elem(2, 14.5, 3, 11, 15.5, 14, "top", omit=("down",), full_uv=True),
+        box_elem(12, 14.5, 10, 14.5, 16, 13, "steel", omit=("down",), full_uv=True),
+    ]
+    if include_composite_led:
+        elems.append(box_elem(11.8, 12.1, 0.45, 13.6, 13.3, 1.0, "led_on", omit=("south",), full_uv=True))
+    return elems
+
+
+def _condenser_elements(include_composite_led=False):
+    elems = [
+        # Heavy concrete/steel foundation skid.
+        box_elem(0, 0, 0, 16, 3, 16, {"north": "bezel", "south": "back", "east": "side", "west": "side", "up": "top", "down": "bottom"}, full_uv=True),
+        # Center stator drum (front recessed to z=1 behind GeneratorKineticRenderer flywheel).
+        box_elem(2, 3, 1, 14, 15, 16, {"north": "base", "south": "back", "east": "side", "west": "side", "up": "top", "down": "bottom"}, full_uv=True),
+        # Octagonal side cooling ribs (z=0..16, disjoint from center drum).
+        box_elem(0.5, 5, 1, 2, 13, 16, "side", omit=("east",), full_uv=True),
+        box_elem(14, 5, 1, 15.5, 13, 16, "side", omit=("west",), full_uv=True),
+        # Front bezel top/bottom + side caps (leaves x=[2..14], y=[4..13.8] open for widgets + BER flywheel).
+        box_elem(2, 13.8, 0, 14, 15, 1, "bezel", omit=("south",), full_uv=True),
+        box_elem(2, 3, 0, 14, 4.0, 1, "bezel", omit=("south", "down"), full_uv=True),
+        box_elem(0.5, 5, 0, 2, 13, 1, "bezel", omit=("south",), full_uv=True),
+        box_elem(14, 5, 0, 15.5, 13, 1, "bezel", omit=("south",), full_uv=True),
+        # Top exciter hood.
+        box_elem(4, 15, 2, 12, 16, 15, "top", omit=("down",), full_uv=True),
+    ]
+    if include_composite_led:
+        elems.append(box_elem(11.8, 12.1, 0.45, 13.6, 13.3, 1.0, "led_on", omit=("south",), full_uv=True))
+    return elems
+
+
+def _ups_tower_elements(include_composite_led=False, include_soc_bar=False):
+    """Floor-standing 3D tower/rack cabinet for 230V Online UPS and PT2/PT3 battery cabinets."""
+    elems = [
+        # Base plinth (z=1..15.5 so front bezel sits cleanly at z=0..1).
+        box_elem(0.5, 0, 1, 15.5, 2, 15.5, "bottom", full_uv=True),
+        # Main rack enclosure.
+        box_elem(0.5, 2, 1, 15.5, 15, 15.5, {
+            "north": "base", "south": "back", "east": "side", "west": "side",
+            "up": "top", "down": "bottom",
+        }, omit=("down",), full_uv=True),
+        # Top cooling plenum.
+        box_elem(1, 15, 1, 15, 16, 15, "top", omit=("down",), full_uv=True),
+        # 4-bar front alloy bezel (z=0..1).
+        box_elem(0.5, 14, 0, 15.5, 15, 1, "bezel", omit=("south",), full_uv=True),
+        box_elem(0.5, 0, 0, 15.5, 2, 1, "bezel", omit=("south",), full_uv=True),
+        box_elem(0.5, 2, 0, 2, 14, 1, "bezel", omit=("south", "up", "down"), full_uv=True),
+        box_elem(14, 2, 0, 15.5, 14, 1, "bezel", omit=("south", "up", "down"), full_uv=True),
+    ]
+    if include_composite_led:
+        elems.append(box_elem(11.8, 12.1, 0.45, 13.6, 13.3, 1.0, "led_on", omit=("south",), full_uv=True))
+    if include_soc_bar:
+        for i in range(3):
+            sx0 = 5.0 + i * 1.55
+            elems.append(box_elem(sx0, 2.4, 0.55, sx0 + 1.35, 3.5, 1.0, "soc", omit=("south",), full_uv=True))
+    return elems
+
+
+def _exotic_48v_elements(include_composite_led=False, include_soc_bar=False):
+    """Compact wall-mount 3D 48V Exotic UPS matching EXOTIC_NORTH VoxelShape [2,1,6]..[14,15,16]."""
+    elems = [
+        box_elem(2, 1, 7, 14, 15, 16, {
+            "north": "base", "south": "back", "east": "side", "west": "side",
+            "up": "top", "down": "bottom",
+        }, full_uv=True),
+        box_elem(2, 13.5, 6, 14, 15, 7, "bezel", omit=("south",), full_uv=True),
+        box_elem(2, 1, 6, 14, 2.5, 7, "bezel", omit=("south",), full_uv=True),
+        box_elem(2, 2.5, 6, 3.5, 13.5, 7, "bezel", omit=("south", "up", "down"), full_uv=True),
+        box_elem(12.5, 2.5, 6, 14, 13.5, 7, "bezel", omit=("south", "up", "down"), full_uv=True),
+    ]
+    if include_composite_led:
+        elems.append(box_elem(10.5, 11.8, 6.45, 12.0, 13.0, 7.0, "led_on", omit=("south",), full_uv=True))
+    if include_soc_bar:
+        for i in range(3):
+            sx0 = 4.6 + i * 1.75
+            elems.append(box_elem(sx0, 3.0, 6.55, sx0 + 1.45, 4.0, 7.0, "soc", omit=("south",), full_uv=True))
+    return elems
+
+
 def _write_phase4_generator_block(bid, tier_lvl, accent_hex, hv_warn, tag_code, is_multiblock):
     _draw_phase4_machine_tex(bid, tier_lvl, accent_hex, hv_warn, tag_code, is_storage=False)
-    _quad_model(bid + "_base", [((0, 0, 0), (16, 16, 16), bid + "_base")])
-    write_json(os.path.join(ASSETS, "items", bid + ".json"),
-               {"model": {"type": "minecraft:model", "model": f"{NS}:item/{bid}"}})
-    write_json(os.path.join(ASSETS, "models", "item", bid + ".json"),
-               {"parent": f"{NS}:block/{bid}_base", "textures": {"particle": f"{NS}:block/{bid}_base"}})
+    t_idx = min(4, max(1, (tier_lvl + 1) // 2))
+    cls = "hv" if hv_warn else "lv"
+    back_tex = f"machine_back_panel_{cls}" if is_multiblock else f"machine_back_port_{cls}"
+    tex = {
+        "particle": f"{NS}:block/{bid}_base",
+        "base": f"{NS}:block/{bid}_base",
+        "side": f"{NS}:block/machine_side_{cls}",
+        "back": f"{NS}:block/{back_tex}",
+        "top": f"{NS}:block/machine_top_{cls}",
+        "bottom": f"{NS}:block/machine_bottom_{cls}",
+        "bezel": f"{NS}:block/machine_bezel_t{t_idx}",
+        "steel": f"{NS}:block/widget_steel",
+    }
+    item_tex = dict(tex)
+    item_tex["led_on"] = f"{NS}:block/widget_led_online"
+    item_tex["ok"] = f"{NS}:block/widget_formed_green"
+    if bid.startswith("diesel_generator"):
+        write_block_model(bid + "_base", tex, _diesel_genset_elements())
+        write_block_model(bid + "_item_3d", item_tex, _diesel_genset_elements(include_composite_led=True))
+    elif bid.startswith("synchronous_condenser"):
+        write_block_model(bid + "_base", tex, _condenser_elements())
+        write_block_model(bid + "_item_3d", item_tex, _condenser_elements(include_composite_led=True))
+    else:
+        write_block_model(bid + "_base", tex, _bezeled_machine_elements())
+        write_block_model(bid + "_item_3d", item_tex,
+                          _bezeled_machine_elements(include_composite_led=True, include_formed_badge=is_multiblock))
+    write_3d_block_item(bid, bid + "_item_3d", bid + "_base")
     parts = []
     parts += _facing_parts(f"{NS}:block/{bid}_base")
     if is_multiblock:
         parts += _facing_parts(f"{NS}:block/controller_formed_overlay", {"formed": "true"})
     for led in ("off", "idle", "online", "overload", "lockout"):
-        parts += _facing_parts(f"{NS}:block/switchboard_led_hv_{led}", {"power_visual_state": led})
-    parts += _facing_parts(f"{NS}:block/switchboard_loto_hv_locked", {"loto_locked": "true"})
+        parts += _facing_parts(f"{NS}:block/machine_led_{led}", {"power_visual_state": led})
+    parts += _facing_parts(f"{NS}:block/machine_loto_locked", {"loto_locked": "true"})
     write_json(os.path.join(ASSETS, "blockstates", bid + ".json"), {"multipart": parts})
     loot_self(bid)
 
 
 def _write_phase4_storage_block(bid, tier_lvl, accent_hex, hv_warn, tag_code, is_multiblock, compact_48v=False):
     _draw_phase4_machine_tex(bid, tier_lvl, accent_hex, hv_warn, tag_code, is_storage=True)
+    t_idx = min(4, max(1, (tier_lvl + 1) // 2))
+    cls = "hv" if hv_warn else "lv"
     if compact_48v:
-        _quad_model(bid + "_base", [((2, 1, 6), (14, 15, 16), bid + "_base")])
+        back_tex = "machine_back_clamp_48v"
         soc_prefix = "exotic_ups_soc"
-        led_model = "switchboard_led_lv"
-        loto_model = "switchboard_loto_lv_locked"
+        led_model = "exotic_ups_led"
+        loto_model = "exotic_ups_loto_locked"
     else:
-        _quad_model(bid + "_base", [((0, 0, 0), (16, 16, 16), bid + "_base")])
+        back_tex = f"machine_back_panel_{cls}" if is_multiblock else f"machine_back_port_{cls}"
         soc_prefix = "storage_soc"
-        led_model = "switchboard_led_hv"
-        loto_model = "switchboard_loto_hv_locked"
-    write_json(os.path.join(ASSETS, "items", bid + ".json"),
-               {"model": {"type": "minecraft:model", "model": f"{NS}:item/{bid}"}})
-    write_json(os.path.join(ASSETS, "models", "item", bid + ".json"),
-               {"parent": f"{NS}:block/{bid}_base", "textures": {"particle": f"{NS}:block/{bid}_base"}})
+        led_model = "machine_led"
+        loto_model = "machine_loto_locked"
+    tex = {
+        "particle": f"{NS}:block/{bid}_base",
+        "base": f"{NS}:block/{bid}_base",
+        "side": f"{NS}:block/machine_side_{cls}",
+        "back": f"{NS}:block/{back_tex}",
+        "top": f"{NS}:block/machine_top_{cls}",
+        "bottom": f"{NS}:block/machine_bottom_{cls}",
+        "bezel": f"{NS}:block/machine_bezel_t{t_idx}",
+    }
+    item_tex = dict(tex)
+    item_tex["led_on"] = f"{NS}:block/widget_led_online"
+    item_tex["ok"] = f"{NS}:block/widget_formed_green"
+    item_tex["soc"] = f"{NS}:block/widget_soc_green"
+    if compact_48v:
+        write_block_model(bid + "_base", tex, _exotic_48v_elements())
+        write_block_model(bid + "_item_3d", item_tex,
+                          _exotic_48v_elements(include_composite_led=True, include_soc_bar=True))
+        write_3d_block_item(bid, bid + "_item_3d", bid + "_base", gui_translation=(0, 0, -1.5))
+    elif not is_multiblock:
+        write_block_model(bid + "_base", tex, _ups_tower_elements())
+        write_block_model(bid + "_item_3d", item_tex,
+                          _ups_tower_elements(include_composite_led=True, include_soc_bar=True))
+        write_3d_block_item(bid, bid + "_item_3d", bid + "_base")
+    else:
+        write_block_model(bid + "_base", tex, _bezeled_machine_elements())
+        write_block_model(bid + "_item_3d", item_tex,
+                          _bezeled_machine_elements(include_composite_led=True, include_formed_badge=True, include_soc_bar=True))
+        write_3d_block_item(bid, bid + "_item_3d", bid + "_base")
     parts = []
     parts += _facing_parts(f"{NS}:block/{bid}_base")
     if is_multiblock:
@@ -2530,24 +3260,45 @@ def _write_phase4_storage_block(bid, tier_lvl, accent_hex, hv_warn, tag_code, is
 
 
 def generate_phase4(lang_en, lang_de):
-    # Shared SoC cutout overlays
+    # Shared 3D SoC bar segments (disjoint from LED, formed badge, LOTO padlock, and flywheel).
+    soc_tex_names = {1: "widget_soc_red", 2: "widget_soc_amber", 3: "widget_soc_green", 4: "widget_soc_cyan"}
     for lvl in (1, 2, 3, 4):
-        _draw_soc_overlay(f"storage_soc_{lvl}", lvl, x0=2, x1=14, y_bot=13)
-        _north_overlay_model(f"storage_soc_{lvl}", -0.05, -0.04, f"storage_soc_{lvl}")
-        _draw_soc_overlay(f"exotic_ups_soc_{lvl}", lvl, x0=4, x1=12, y_bot=12)
-        write_json(os.path.join(ASSETS, "models", "block", f"exotic_ups_soc_{lvl}.json"), {
-            "render_type": "minecraft:cutout",
-            "textures": {
-                "particle": f"{NS}:block/exotic_ups_soc_{lvl}",
-                "tex": f"{NS}:block/exotic_ups_soc_{lvl}",
-            },
-            "elements": [{
-                "from": [2, 1, 5.95], "to": [14, 15, 5.96],
-                "faces": {"north": {"uv": [0, 0, 16, 16], "texture": "#tex"}},
-            }],
-        })
+        tname = soc_tex_names[lvl]
+        st_elems = []
+        ex_elems = []
+        for i in range(lvl):
+            sx0 = 5.0 + i * 1.55
+            st_elems.append(box_elem(sx0, 2.4, 0.55, sx0 + 1.35, 3.5, 1.0, "soc", omit=("south",), full_uv=True))
+            ex0 = 4.6 + i * 1.75
+            ex_elems.append(box_elem(ex0, 3.0, 6.55, ex0 + 1.45, 4.0, 7.0, "soc", omit=("south",), full_uv=True))
+        write_block_model(f"storage_soc_{lvl}",
+                          {"particle": f"{NS}:block/{tname}", "soc": f"{NS}:block/{tname}"}, st_elems)
+        write_block_model(f"exotic_ups_soc_{lvl}",
+                          {"particle": f"{NS}:block/{tname}", "soc": f"{NS}:block/{tname}"}, ex_elems)
 
-    # Structure blocks
+    # Compact 48V exotic UPS LED & LOTO 3D widgets (north face at z=7.0).
+    for state in ("off", "idle", "online", "overload", "lockout"):
+        write_block_model(
+            f"exotic_ups_led_{state}",
+            {"particle": f"{NS}:block/widget_led_{state}", "led": f"{NS}:block/widget_led_{state}"},
+            [box_elem(10.5, 11.8, 6.45, 12.0, 13.0, 7.0, "led", omit=("south",), full_uv=True)],
+        )
+    write_block_model(
+        "exotic_ups_loto_locked",
+        {
+            "particle": f"{NS}:block/widget_loto_gold",
+            "gold": f"{NS}:block/widget_loto_gold",
+            "red": f"{NS}:block/widget_loto_red",
+            "steel": f"{NS}:block/widget_steel",
+        },
+        [
+            box_elem(4.0, 10.6, 6.30, 5.6, 11.3, 6.95, "red", omit=("up",), full_uv=True),
+            box_elem(4.0, 11.3, 6.30, 5.6, 12.0, 6.95, "gold", omit=("down",), full_uv=True),
+            box_elem(4.35, 12.0, 6.45, 5.25, 12.6, 6.80, "steel", omit=("down",), full_uv=True),
+        ],
+    )
+
+    # Structure blocks (multi-face Industrial Slate casings)
     structs = [
         ("turbine_casing", "Turbine Casing", "Turbinengehaeuse", 0x3D495C, 0xD6A832, "turbine_casing"),
         ("turbine_rotor_housing", "Turbine Rotor Housing", "Turbinen-Rotorgehaeuse", 0x354052, 0xC87A42, "rotor"),
@@ -2557,7 +3308,7 @@ def generate_phase4(lang_en, lang_de):
     ]
     for bid, en, de, base_c, acc_c, kind in structs:
         _draw_phase4_structure_tex(bid, base_c, acc_c, kind)
-        _write_cube_block(bid)
+        _write_cube_block(bid, frame_hex=base_c, accent_hex=acc_c)
         lang_en[f"block.{NS}.{bid}"] = en
         lang_de[f"block.{NS}.{bid}"] = de
 
@@ -2757,48 +3508,90 @@ def _write_solar_up_overlay(model_name, tex_name, y0, y1):
     })
 
 
+def _solar_deck_elements(include_all_rims=False, include_led=False):
+    elems = [
+        # Bottom mounting rails (left & right).
+        box_elem(1, 0, 0, 3, 1.5, 16, "rail", omit=("up",), full_uv=True),
+        box_elem(13, 0, 0, 15, 1.5, 16, "rail", omit=("up",), full_uv=True),
+        # Underside conduit junction box (where canConnect(DOWN) == true).
+        box_elem(5, 0, 5, 11, 1.5, 11, {"north": "side", "south": "side", "east": "side", "west": "side", "down": "bottom"}, full_uv=True),
+        # Main PV module deck (y=1.5..5.2; zero ports on UP!).
+        box_elem(0, 1.5, 0, 16, 5.2, 16, {"north": "side", "south": "side", "east": "side", "west": "side", "up": "top", "down": "bottom"},
+                 uv_map={"north": [0, 10, 16, 16], "south": [0, 10, 16, 16], "east": [0, 10, 16, 16], "west": [0, 10, 16, 16],
+                         "up": [0, 0, 16, 16], "down": [0, 0, 16, 16]}),
+    ]
+    if include_all_rims:
+        elems += [
+            box_elem(0, 5.2, 0, 16, 6.0, 1, "rim", omit=("down",), full_uv=True),
+            box_elem(0, 5.2, 15, 16, 6.0, 16, "rim", omit=("down",), full_uv=True),
+            box_elem(0, 5.2, 1, 1, 6.0, 15, "rim", omit=("down", "north", "south"), full_uv=True),
+            box_elem(15, 5.2, 1, 16, 6.0, 15, "rim", omit=("down", "north", "south"), full_uv=True),
+        ]
+    if include_led:
+        elems.append(box_elem(6.4, 5.2, 13.0, 7.8, 5.65, 14.2, "led_on", omit=("down",), full_uv=True))
+    return elems
+
+
 def _write_solar_panel(tier, cell_hex, grid_hex, frame_hex, hv_warn):
     bid = f"solar_panel_t{tier}"
     top_tex = f"{bid}_top"
     side_tex = f"{bid}_side"
+    rim_tex = f"{bid}_rim"
     _draw_solar_top_tex(top_tex, cell_hex, grid_hex, frame_hex, hv_warn)
     _draw_solar_side_tex(side_tex, frame_hex, grid_hex, hv_warn)
+    _draw_chassis_face(rim_tex, "bezel", frame_hex)
 
-    write_json(os.path.join(ASSETS, "models", "block", bid + "_base.json"), {
-        "textures": {
-            "particle": f"{NS}:block/{top_tex}",
-            "top": f"{NS}:block/{top_tex}",
-            "side": f"{NS}:block/{side_tex}",
-        },
-        "elements": [{
-            "from": [0, 0, 0], "to": [16, 6, 16],
-            "faces": {
-                "up": {"uv": [0, 0, 16, 16], "texture": "#top"},
-                "down": {"uv": [0, 0, 16, 16], "texture": "#side"},
-                "north": {"uv": [0, 10, 16, 16], "texture": "#side"},
-                "south": {"uv": [0, 10, 16, 16], "texture": "#side"},
-                "east": {"uv": [0, 10, 16, 16], "texture": "#side"},
-                "west": {"uv": [0, 10, 16, 16], "texture": "#side"},
-            },
-        }],
-    })
+    base_tex = {
+        "particle": f"{NS}:block/{top_tex}",
+        "top": f"{NS}:block/{top_tex}",
+        "side": f"{NS}:block/{side_tex}",
+        "bottom": f"{NS}:block/solar_panel_bottom",
+        "rail": f"{NS}:block/solar_rail_metal",
+    }
+    write_block_model(bid + "_base", base_tex, _solar_deck_elements())
 
-    parts = [{"apply": {"model": f"{NS}:block/{bid}_base"}}]
-    for edge in ("north", "east", "south", "west"):
-        tex_name = f"solar_border_t{tier}_{edge}"
-        _draw_solar_border_overlay(tex_name, edge, frame_hex, 0x3B8DF8 if hv_warn else grid_hex)
-        _write_solar_up_overlay(tex_name, tex_name, 6.02, 6.03)
-        parts.append({"when": {edge: "false"}, "apply": {"model": f"{NS}:block/{tex_name}"}})
+    item_tex = dict(base_tex)
+    item_tex["rim"] = f"{NS}:block/{rim_tex}"
+    item_tex["led_on"] = f"{NS}:block/widget_led_online"
+    write_block_model(bid + "_item_3d", item_tex, _solar_deck_elements(include_all_rims=True, include_led=True))
+
+    # Disjoint 3D connected rim bars (y=5.2..6.0) matching ALL 16 (N,E,S,W) combinations with zero overlap.
+    rim_tex_dict = {"particle": f"{NS}:block/{rim_tex}", "rim": f"{NS}:block/{rim_tex}"}
+    write_block_model(f"solar_rim_t{tier}_north", rim_tex_dict,
+                      [box_elem(0, 5.2, 0, 16, 6.0, 1, "rim", omit=("down",), full_uv=True)])
+    write_block_model(f"solar_rim_t{tier}_south", rim_tex_dict,
+                      [box_elem(0, 5.2, 15, 16, 6.0, 16, "rim", omit=("down",), full_uv=True)])
+    write_block_model(f"solar_rim_t{tier}_west", rim_tex_dict,
+                      [box_elem(0, 5.2, 1, 1, 6.0, 15, "rim", omit=("down",), full_uv=True)])
+    write_block_model(f"solar_rim_t{tier}_east", rim_tex_dict,
+                      [box_elem(15, 5.2, 1, 16, 6.0, 15, "rim", omit=("down",), full_uv=True)])
+    write_block_model(f"solar_rim_t{tier}_nw", rim_tex_dict,
+                      [box_elem(0, 5.2, 0, 1, 6.0, 1, "rim", omit=("down",), full_uv=True)])
+    write_block_model(f"solar_rim_t{tier}_sw", rim_tex_dict,
+                      [box_elem(0, 5.2, 15, 1, 6.0, 16, "rim", omit=("down",), full_uv=True)])
+    write_block_model(f"solar_rim_t{tier}_ne", rim_tex_dict,
+                      [box_elem(15, 5.2, 0, 16, 6.0, 1, "rim", omit=("down",), full_uv=True)])
+    write_block_model(f"solar_rim_t{tier}_se", rim_tex_dict,
+                      [box_elem(15, 5.2, 15, 16, 6.0, 16, "rim", omit=("down",), full_uv=True)])
+
+    parts = [
+        {"apply": {"model": f"{NS}:block/{bid}_base"}},
+        {"when": {"north": "false"}, "apply": {"model": f"{NS}:block/solar_rim_t{tier}_north"}},
+        {"when": {"south": "false"}, "apply": {"model": f"{NS}:block/solar_rim_t{tier}_south"}},
+        {"when": {"west": "false"}, "apply": {"model": f"{NS}:block/solar_rim_t{tier}_west"}},
+        {"when": {"east": "false"}, "apply": {"model": f"{NS}:block/solar_rim_t{tier}_east"}},
+        {"when": {"west": "false", "north": "true"}, "apply": {"model": f"{NS}:block/solar_rim_t{tier}_nw"}},
+        {"when": {"west": "false", "south": "true"}, "apply": {"model": f"{NS}:block/solar_rim_t{tier}_sw"}},
+        {"when": {"east": "false", "north": "true"}, "apply": {"model": f"{NS}:block/solar_rim_t{tier}_ne"}},
+        {"when": {"east": "false", "south": "true"}, "apply": {"model": f"{NS}:block/solar_rim_t{tier}_se"}},
+    ]
     for led in ("off", "idle", "online", "overload", "lockout"):
         parts.append({"when": {"power_visual_state": led},
                       "apply": {"model": f"{NS}:block/solar_led_{led}"}})
     parts.append({"when": {"loto_locked": "true"}, "apply": {"model": f"{NS}:block/solar_loto_locked"}})
     write_json(os.path.join(ASSETS, "blockstates", bid + ".json"), {"multipart": parts})
 
-    write_json(os.path.join(ASSETS, "items", bid + ".json"),
-               {"model": {"type": "minecraft:model", "model": f"{NS}:item/{bid}"}})
-    write_json(os.path.join(ASSETS, "models", "item", bid + ".json"),
-               {"parent": f"{NS}:block/{bid}_base", "textures": {"particle": f"{NS}:block/{top_tex}"}})
+    write_3d_block_item(bid, bid + "_item_3d", top_tex, gui_translation=(0, 2.0, 0))
     loot_self(bid)
 
 
@@ -2878,45 +3671,84 @@ def _draw_wind_textures():
 
 
 def _write_small_wind_turbine():
-    # Base model
-    _quad_model("small_wind_turbine_base", [((2, 0, 2), (14, 16, 14), "small_wind_base")])
-    # Mast model
-    _quad_model("small_wind_turbine_mast", [((5, 0, 5), (11, 16, 11), "wind_mast_steel")])
-    # Rotor model (3D Darrieus blade cage with warning tips)
-    write_json(os.path.join(ASSETS, "models", "block", "small_wind_turbine_rotor.json"), {
-        "textures": {
-            "particle": f"{NS}:block/wind_blade_tex",
-            "mast": f"{NS}:block/wind_mast_steel",
-            "blade": f"{NS}:block/wind_blade_tex",
-        },
-        "elements": [
-            {"from": [6.5, 0, 6.5], "to": [9.5, 16, 9.5],
-             "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#mast"}
-                       for f in ("north", "south", "east", "west", "up", "down")}},
-            {"from": [2, 2, 7], "to": [4, 14, 9],
-             "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#blade"}
-                       for f in ("north", "south", "east", "west", "up", "down")}},
-            {"from": [12, 2, 7], "to": [14, 14, 9],
-             "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#blade"}
-                       for f in ("north", "south", "east", "west", "up", "down")}},
-            {"from": [4, 7, 7], "to": [12, 9, 9],
-             "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#mast"}
-                       for f in ("north", "south", "east", "west", "up", "down")}},
-            {"from": [7, 2, 2], "to": [9, 14, 4],
-             "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#blade"}
-                       for f in ("north", "south", "east", "west", "up", "down")}},
-            {"from": [7, 2, 12], "to": [9, 14, 14],
-             "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#blade"}
-                       for f in ("north", "south", "east", "west", "up", "down")}},
-            {"from": [7, 7, 4], "to": [9, 9, 12],
-             "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#mast"}
-                       for f in ("north", "south", "east", "west", "up", "down")}},
-        ],
-    })
-    # Inset LED & LOTO overlays on north face of base (z=1.95)
+    # Stepped 3D inverter pedestal base (zero port on UP!).
+    base_tex = {
+        "particle": f"{NS}:block/small_wind_base",
+        "base": f"{NS}:block/small_wind_base",
+        "side": f"{NS}:block/machine_side_lv",
+        "back": f"{NS}:block/machine_back_port_lv",
+        "top": f"{NS}:block/machine_top_lv",
+        "bottom": f"{NS}:block/machine_bottom_lv",
+        "mast": f"{NS}:block/wind_mast_steel",
+    }
+    write_block_model("small_wind_turbine_base", base_tex, [
+        box_elem(1, 0, 1, 15, 3, 15, {"north": "side", "south": "side", "east": "side", "west": "side", "up": "top", "down": "bottom"}, full_uv=True),
+        box_elem(2.5, 3, 2.5, 13.5, 12.5, 13.5, {"north": "base", "south": "back", "east": "side", "west": "side", "up": "top", "down": "bottom"}, omit=("down",), full_uv=True),
+        box_elem(4.5, 12.5, 4.5, 11.5, 16, 11.5, "mast", omit=("down",), full_uv=True),
+    ])
+    # Flanged tubular mast (stacked disjoint Y-slices).
+    write_block_model("small_wind_turbine_mast", {
+        "particle": f"{NS}:block/wind_mast_steel",
+        "mast": f"{NS}:block/wind_mast_steel",
+        "flange": f"{NS}:block/machine_bezel_t1",
+    }, [
+        box_elem(5.5, 0, 5.5, 10.5, 7, 10.5, "mast", full_uv=True),
+        box_elem(4.5, 7, 4.5, 11.5, 9, 11.5, "flange", full_uv=True),
+        box_elem(5.5, 9, 5.5, 10.5, 16, 10.5, "mast", full_uv=True),
+    ])
+    # Clean bearing & slip-ring spindle (disjoint Y-slices; zero static blade clipping against SmallWindTurbineRenderer!).
+    write_block_model("small_wind_turbine_rotor", {
+        "particle": f"{NS}:block/wind_mast_steel",
+        "mast": f"{NS}:block/wind_mast_steel",
+        "cap": f"{NS}:block/machine_bezel_t1",
+    }, [
+        box_elem(5.2, 0, 5.2, 10.8, 5, 10.8, "cap", full_uv=True),
+        box_elem(6.4, 5, 6.4, 9.6, 12, 9.6, "mast", full_uv=True),
+        box_elem(5.2, 12, 5.2, 10.8, 15.5, 10.8, "cap", full_uv=True),
+    ])
+    # Miniature 1-block-scaled 3D Darrieus wind turbine for inventory/hand item (strictly disjoint arms & blades).
+    write_block_model("small_wind_turbine_item_3d", {
+        "particle": f"{NS}:block/wind_blade_tex",
+        "base": f"{NS}:block/small_wind_base",
+        "mast": f"{NS}:block/wind_mast_steel",
+        "blade": f"{NS}:block/wind_blade_tex",
+    }, [
+        box_elem(4, 0, 4, 12, 2.5, 12, "base", full_uv=True),
+        box_elem(6.5, 2.5, 6.5, 9.5, 7.5, 9.5, "mast", omit=("down",), full_uv=True),
+        box_elem(7.0, 7.5, 7.0, 9.0, 15.5, 9.0, "mast", omit=("down",), full_uv=True),
+        # 4 disjoint horizontal strut arms butt-jointed to central shaft.
+        box_elem(3.5, 10.5, 7.4, 7.0, 11.5, 8.6, "mast", omit=("east",), full_uv=True),
+        box_elem(9.0, 10.5, 7.4, 12.5, 11.5, 8.6, "mast", omit=("west",), full_uv=True),
+        box_elem(7.4, 10.5, 3.5, 8.6, 11.5, 7.0, "mast", omit=("south",), full_uv=True),
+        box_elem(7.4, 10.5, 9.0, 8.6, 11.5, 12.5, "mast", omit=("north",), full_uv=True),
+        # 4 outer vertical blades with warning tips.
+        box_elem(2.2, 7.5, 7.2, 3.5, 15.0, 8.8, "blade", full_uv=True),
+        box_elem(12.5, 7.5, 7.2, 13.8, 15.0, 8.8, "blade", full_uv=True),
+        box_elem(7.2, 7.5, 2.2, 8.8, 15.0, 3.5, "blade", full_uv=True),
+        box_elem(7.2, 7.5, 12.5, 8.8, 15.0, 13.8, "blade", full_uv=True),
+    ])
+
+    # Disjoint 3D LED & LOTO widgets on north face of middle pedestal (z=2.5).
     for led in ("off", "idle", "online", "overload", "lockout"):
-        _north_overlay_model(f"small_wind_led_{led}", 1.94, 1.95, f"switchboard_led_{led}")
-    _north_overlay_model("small_wind_loto_locked", 1.90, 1.91, "switchboard_loto_locked")
+        write_block_model(
+            f"small_wind_led_{led}",
+            {"particle": f"{NS}:block/widget_led_{led}", "led": f"{NS}:block/widget_led_{led}"},
+            [box_elem(10.2, 10.2, 1.9, 11.8, 11.4, 2.5, "led", omit=("south",), full_uv=True)],
+        )
+    write_block_model(
+        "small_wind_loto_locked",
+        {
+            "particle": f"{NS}:block/widget_loto_gold",
+            "gold": f"{NS}:block/widget_loto_gold",
+            "red": f"{NS}:block/widget_loto_red",
+            "steel": f"{NS}:block/widget_steel",
+        },
+        [
+            box_elem(4.2, 9.2, 1.8, 5.8, 9.9, 2.45, "red", omit=("up",), full_uv=True),
+            box_elem(4.2, 9.9, 1.8, 5.8, 10.6, 2.45, "gold", omit=("down",), full_uv=True),
+            box_elem(4.55, 10.6, 1.95, 5.45, 11.2, 2.30, "steel", omit=("down",), full_uv=True),
+        ],
+    )
 
     parts = []
     parts += _facing_parts(f"{NS}:block/small_wind_turbine_base", {"part": "base"})
@@ -2927,11 +3759,7 @@ def _write_small_wind_turbine():
     parts += _facing_parts(f"{NS}:block/small_wind_loto_locked", {"part": "base", "loto_locked": "true"})
     write_json(os.path.join(ASSETS, "blockstates", "small_wind_turbine.json"), {"multipart": parts})
 
-    write_json(os.path.join(ASSETS, "items", "small_wind_turbine.json"),
-               {"model": {"type": "minecraft:model", "model": f"{NS}:item/small_wind_turbine"}})
-    write_json(os.path.join(ASSETS, "models", "item", "small_wind_turbine.json"),
-               {"parent": f"{NS}:block/small_wind_turbine_rotor",
-                "textures": {"particle": f"{NS}:block/wind_blade_tex"}})
+    write_3d_block_item("small_wind_turbine", "small_wind_turbine_item_3d", "wind_blade_tex")
 
     # Conditional loot table: ONLY part=base drops the item (no dupes on mast/rotor break).
     write_json(os.path.join(DATA, NS, "loot_table", "blocks", "small_wind_turbine.json"), {
@@ -2948,33 +3776,62 @@ def _write_small_wind_turbine():
     })
 
 
-def generate_phase5(lang_en, lang_de):
-    # Shared solar top LED & LOTO overlays (reusing switchboard LED / LOTO colors cleanly)
-    for led in ("off", "idle", "online", "overload", "lockout"):
-        led_img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-        col_map = {"off": 0x5B6B85, "idle": 0x5B6B85, "online": 0x36B34E,
-                   "overload": 0xE0A82E, "lockout": 0xE54845}
-        lp = led_img.load()
-        c = rgba(col_map[led])
-        b = rgba(0x191F28)
-        for y in (11, 14):
-            for x in range(11, 15):
-                lp[x, y] = b
-        for y in (12, 13):
-            lp[11, y] = b
-            lp[14, y] = b
-            lp[12, y] = c
-            lp[13, y] = c
-        _save_block_image(f"solar_led_{led}", led_img)
-        _write_solar_up_overlay(f"solar_led_{led}", f"solar_led_{led}", 6.04, 6.05)
+def _write_wind_tower_and_nacelle():
+    # 3D bolted octagonal steel tower segment.
+    write_block_model("wind_turbine_tower", {
+        "particle": f"{NS}:block/wind_turbine_tower",
+        "tower": f"{NS}:block/wind_turbine_tower",
+        "flange": f"{NS}:block/machine_bezel_t2",
+    }, [
+        box_elem(2, 0, 2, 14, 2, 14, "flange", full_uv=True),
+        box_elem(4, 2, 2, 12, 14, 14, "tower", omit=("up", "down"), full_uv=True),
+        box_elem(2, 2, 4, 4, 14, 12, "tower", omit=("east", "up", "down"), full_uv=True),
+        box_elem(12, 2, 4, 14, 14, 12, "tower", omit=("west", "up", "down"), full_uv=True),
+        box_elem(2, 14, 2, 14, 16, 14, "flange", full_uv=True),
+    ])
+    write_json(os.path.join(ASSETS, "blockstates", "wind_turbine_tower.json"),
+               {"variants": {"": {"model": f"{NS}:block/wind_turbine_tower"}}})
+    write_3d_block_item("wind_turbine_tower", "wind_turbine_tower", "wind_turbine_tower")
+    loot_self("wind_turbine_tower")
 
-    loto_img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    lp = loto_img.load()
-    for y in range(2, 6):
-        for x in range(2, 6):
-            lp[x, y] = rgba(0xE0A82E if (x + y) % 2 == 0 else 0xE54845)
-    _save_block_image("solar_loto_locked", loto_img)
-    _write_solar_up_overlay("solar_loto_locked", "solar_loto_locked", 6.06, 6.07)
+    # 3D chamfered heavy nacelle housing (strictly inside [0..16]^3).
+    write_block_model("wind_turbine_nacelle", {
+        "particle": f"{NS}:block/wind_turbine_nacelle",
+        "nacelle": f"{NS}:block/wind_turbine_nacelle",
+        "top": f"{NS}:block/machine_top_hv",
+        "bottom": f"{NS}:block/machine_bottom_hv",
+        "frame": f"{NS}:block/machine_bezel_t2",
+    }, [
+        box_elem(0, 0, 0, 16, 2, 16, {"north": "frame", "south": "frame", "east": "frame", "west": "frame", "up": "frame", "down": "bottom"}, full_uv=True),
+        box_elem(0.5, 2, 0.5, 15.5, 14.5, 15.5, "nacelle", omit=("down",), full_uv=True),
+        box_elem(2, 14.5, 2, 14, 16, 14, "top", omit=("down",), full_uv=True),
+    ])
+    write_json(os.path.join(ASSETS, "blockstates", "wind_turbine_nacelle.json"),
+               {"variants": {"": {"model": f"{NS}:block/wind_turbine_nacelle"}}})
+    write_3d_block_item("wind_turbine_nacelle", "wind_turbine_nacelle", "wind_turbine_nacelle")
+    loot_self("wind_turbine_nacelle")
+
+
+def generate_phase5(lang_en, lang_de):
+    # Shared disjoint 3D solar LED & LOTO widgets (sitting on top of deck y=5.2, clear of south rim z=15..16).
+    for led in ("off", "idle", "online", "overload", "lockout"):
+        write_block_model(
+            f"solar_led_{led}",
+            {"particle": f"{NS}:block/widget_led_{led}", "led": f"{NS}:block/widget_led_{led}"},
+            [box_elem(6.4, 5.2, 13.0, 7.8, 5.65, 14.2, "led", omit=("down",), full_uv=True)],
+        )
+    write_block_model(
+        "solar_loto_locked",
+        {
+            "particle": f"{NS}:block/widget_loto_gold",
+            "gold": f"{NS}:block/widget_loto_gold",
+            "red": f"{NS}:block/widget_loto_red",
+        },
+        [
+            box_elem(8.4, 5.2, 12.8, 9.8, 5.55, 14.2, "red", omit=("down", "up"), full_uv=True),
+            box_elem(8.4, 5.55, 12.8, 9.8, 5.80, 14.2, "gold", omit=("down",), full_uv=True),
+        ],
+    )
 
     # Solar panels T1..T4 (exact §2.D palette)
     solar_specs = [
@@ -2994,8 +3851,7 @@ def generate_phase5(lang_en, lang_de):
     # Wind turbines & structures
     _draw_wind_textures()
     _write_small_wind_turbine()
-    _write_cube_block("wind_turbine_tower")
-    _write_cube_block("wind_turbine_nacelle")
+    _write_wind_tower_and_nacelle()
     lang_en[f"block.{NS}.small_wind_turbine"] = "Small Vertical Wind Turbine (PT1)"
     lang_de[f"block.{NS}.small_wind_turbine"] = "Vertikale Kleinwindanlage (PT1)"
     lang_en[f"block.{NS}.wind_turbine_tower"] = "Wind Turbine Tower Segment"

@@ -1,20 +1,19 @@
 {
-  "render_type": "minecraft:cutout",
   "textures": {
-    "particle": "syscore_power:block/switchboard_led_overload",
-    "switchboard_led_overload": "syscore_power:block/switchboard_led_overload"
+    "particle": "syscore_power:block/widget_led_overload",
+    "led": "syscore_power:block/widget_led_overload"
   },
   "elements": [
     {
       "from": [
-        0,
-        0,
-        7.9
+        10.2,
+        8.8,
+        8.45
       ],
       "to": [
-        16,
-        16,
-        7.91
+        11.8,
+        10.0,
+        8.8
       ],
       "faces": {
         "north": {
@@ -24,7 +23,43 @@
             16,
             16
           ],
-          "texture": "#switchboard_led_overload"
+          "texture": "#led"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
         }
       }
     }

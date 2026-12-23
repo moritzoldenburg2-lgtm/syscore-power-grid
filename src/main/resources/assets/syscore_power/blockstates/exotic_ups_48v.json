@@ -202,7 +202,7 @@
         "facing": "north"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_lv_off",
+        "model": "syscore_power:block/exotic_ups_led_off",
         "y": 0
       }
     },
@@ -212,7 +212,7 @@
         "facing": "east"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_lv_off",
+        "model": "syscore_power:block/exotic_ups_led_off",
         "y": 90
       }
     },
@@ -222,7 +222,7 @@
         "facing": "south"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_lv_off",
+        "model": "syscore_power:block/exotic_ups_led_off",
         "y": 180
       }
     },
@@ -232,7 +232,7 @@
         "facing": "west"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_lv_off",
+        "model": "syscore_power:block/exotic_ups_led_off",
         "y": 270
       }
     },
@@ -242,7 +242,7 @@
         "facing": "north"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_lv_idle",
+        "model": "syscore_power:block/exotic_ups_led_idle",
         "y": 0
       }
     },
@@ -252,7 +252,7 @@
         "facing": "east"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_lv_idle",
+        "model": "syscore_power:block/exotic_ups_led_idle",
         "y": 90
       }
     },
@@ -262,7 +262,7 @@
         "facing": "south"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_lv_idle",
+        "model": "syscore_power:block/exotic_ups_led_idle",
         "y": 180
       }
     },
@@ -272,7 +272,7 @@
         "facing": "west"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_lv_idle",
+        "model": "syscore_power:block/exotic_ups_led_idle",
         "y": 270
       }
     },
@@ -282,7 +282,7 @@
         "facing": "north"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_lv_online",
+        "model": "syscore_power:block/exotic_ups_led_online",
         "y": 0
       }
     },
@@ -292,7 +292,7 @@
         "facing": "east"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_lv_online",
+        "model": "syscore_power:block/exotic_ups_led_online",
         "y": 90
       }
     },
@@ -302,7 +302,7 @@
         "facing": "south"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_lv_online",
+        "model": "syscore_power:block/exotic_ups_led_online",
         "y": 180
       }
     },
@@ -312,7 +312,7 @@
         "facing": "west"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_lv_online",
+        "model": "syscore_power:block/exotic_ups_led_online",
         "y": 270
       }
     },
@@ -322,7 +322,7 @@
         "facing": "north"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_lv_overload",
+        "model": "syscore_power:block/exotic_ups_led_overload",
         "y": 0
       }
     },
@@ -332,7 +332,7 @@
         "facing": "east"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_lv_overload",
+        "model": "syscore_power:block/exotic_ups_led_overload",
         "y": 90
       }
     },
@@ -342,7 +342,7 @@
         "facing": "south"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_lv_overload",
+        "model": "syscore_power:block/exotic_ups_led_overload",
         "y": 180
       }
     },
@@ -352,7 +352,7 @@
         "facing": "west"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_lv_overload",
+        "model": "syscore_power:block/exotic_ups_led_overload",
         "y": 270
       }
     },
@@ -362,7 +362,7 @@
         "facing": "north"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_lv_lockout",
+        "model": "syscore_power:block/exotic_ups_led_lockout",
         "y": 0
       }
     },
@@ -372,7 +372,7 @@
         "facing": "east"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_lv_lockout",
+        "model": "syscore_power:block/exotic_ups_led_lockout",
         "y": 90
       }
     },
@@ -382,7 +382,7 @@
         "facing": "south"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_lv_lockout",
+        "model": "syscore_power:block/exotic_ups_led_lockout",
         "y": 180
       }
     },
@@ -392,7 +392,7 @@
         "facing": "west"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_led_lv_lockout",
+        "model": "syscore_power:block/exotic_ups_led_lockout",
         "y": 270
       }
     },
@@ -402,7 +402,7 @@
         "facing": "north"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_loto_lv_locked",
+        "model": "syscore_power:block/exotic_ups_loto_locked",
         "y": 0
       }
     },
@@ -412,7 +412,7 @@
         "facing": "east"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_loto_lv_locked",
+        "model": "syscore_power:block/exotic_ups_loto_locked",
         "y": 90
       }
     },
@@ -422,7 +422,7 @@
         "facing": "south"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_loto_lv_locked",
+        "model": "syscore_power:block/exotic_ups_loto_locked",
         "y": 180
       }
     },
@@ -432,7 +432,7 @@
         "facing": "west"
       },
       "apply": {
-        "model": "syscore_power:block/switchboard_loto_lv_locked",
+        "model": "syscore_power:block/exotic_ups_loto_locked",
         "y": 270
       }
     }

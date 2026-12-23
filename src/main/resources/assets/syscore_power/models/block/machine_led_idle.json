@@ -1,0 +1,67 @@
+{
+  "textures": {
+    "particle": "syscore_power:block/widget_led_idle",
+    "led": "syscore_power:block/widget_led_idle"
+  },
+  "elements": [
+    {
+      "from": [
+        11.8,
+        12.1,
+        0.45
+      ],
+      "to": [
+        13.6,
+        13.3,
+        1.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#led"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "textures": {
+    "particle": "syscore_power:block/solar_panel_t1_rim",
+    "rim": "syscore_power:block/solar_panel_t1_rim"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        5.2,
+        1
+      ],
+      "to": [
+        1,
+        6.0,
+        15
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#rim"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#rim"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#rim"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#rim"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#rim"
+        }
+      }
+    }
+  ]
+}

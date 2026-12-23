@@ -1,20 +1,19 @@
 {
-  "render_type": "minecraft:cutout",
   "textures": {
-    "particle": "syscore_power:block/storage_soc_1",
-    "storage_soc_1": "syscore_power:block/storage_soc_1"
+    "particle": "syscore_power:block/widget_soc_red",
+    "soc": "syscore_power:block/widget_soc_red"
   },
   "elements": [
     {
       "from": [
-        0,
-        0,
-        -0.05
+        5.0,
+        2.4,
+        0.55
       ],
       "to": [
-        16,
-        16,
-        -0.04
+        6.35,
+        3.5,
+        1.0
       ],
       "faces": {
         "north": {
@@ -24,7 +23,43 @@
             16,
             16
           ],
-          "texture": "#storage_soc_1"
+          "texture": "#soc"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#soc"
         }
       }
     }

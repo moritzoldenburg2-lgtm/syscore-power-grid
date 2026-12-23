@@ -1,22 +1,108 @@
 {
-  "render_type": "minecraft:cutout",
   "textures": {
-    "particle": "syscore_power:block/solar_loto_locked",
-    "tex": "syscore_power:block/solar_loto_locked"
+    "particle": "syscore_power:block/widget_loto_gold",
+    "gold": "syscore_power:block/widget_loto_gold",
+    "red": "syscore_power:block/widget_loto_red"
   },
   "elements": [
     {
       "from": [
-        0,
-        6.06,
-        0
+        8.4,
+        5.2,
+        12.8
       ],
       "to": [
-        16,
-        6.07,
-        16
+        9.8,
+        5.55,
+        14.2
       ],
       "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#red"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#red"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#red"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#red"
+        }
+      }
+    },
+    {
+      "from": [
+        8.4,
+        5.55,
+        12.8
+      ],
+      "to": [
+        9.8,
+        5.8,
+        14.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#gold"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#gold"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#gold"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#gold"
+        },
         "up": {
           "uv": [
             0,
@@ -24,7 +110,7 @@
             16,
             16
           ],
-          "texture": "#tex"
+          "texture": "#gold"
         }
       }
     }

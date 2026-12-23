@@ -260,6 +260,7 @@ public final class PowerBlocks {
     private static BlockBehaviour.Properties solidMetalProps(BlockBehaviour.Properties props) {
         return props.strength(3.5f, 6.0f)
                 .sound(SoundType.METAL)
+                .noOcclusion()
                 .requiresCorrectToolForDrops();
     }
 
